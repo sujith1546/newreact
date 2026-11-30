@@ -1150,6 +1150,8 @@ export default function Projects() {
         {selectedProject && (
           <ProjectModal
             project={selectedProject}
+            projects={projectsData}
+            onSelectProject={setSelectedProject}
             onClose={() => setSelectedProject(null)}
             isMobile={isMobile}
           />

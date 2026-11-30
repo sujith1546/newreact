@@ -56,9 +56,20 @@ const ExternalIcon = () => (
 export default function CertificationPanel({ cert, onClose }) {
   const panelRef = useRef(null);
   const returnFocusRef = useRef(null);
+  const imgRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  const [docRatio, setDocRatio] = useState(1.414);
   const open = Boolean(cert);
+
+  // Sync natural aspect ratio for current certificate image (including cached images)
+  useEffect(() => {
+    setDocRatio(1.414);
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth && img.naturalHeight) {
+      setDocRatio(Number((img.naturalWidth / img.naturalHeight).toFixed(4)));
+    }
+  }, [cert?.image]);
 
   // Scroll lock and focus restoration for panel open/close
   useEffect(() => {
@@ -177,20 +188,34 @@ export default function CertificationPanel({ cert, onClose }) {
                 onContextMenu={(e) => { e.preventDefault(); return false; }}
                 onDragStart={(e) => { e.preventDefault(); return false; }}
               >
-                <img
-                  src={cert.image}
-                  alt={`${cert.title} certificate`}
-                  draggable={false}
-                  onContextMenu={(e) => { e.preventDefault(); return false; }}
-                  onDragStart={(e) => { e.preventDefault(); return false; }}
-                />
-                <div
-                  className="cv-preview-glass"
-                  onClick={() => setZoomed(true)}
-                  onContextMenu={(e) => { e.preventDefault(); return false; }}
-                  onDragStart={(e) => { e.preventDefault(); return false; }}
-                  title="Click to zoom in"
-                />
+                <div className="cv-preview-stage">
+                  <div
+                    className="cv-doc-frame"
+                    style={{ '--cv-doc-ratio': docRatio }}
+                  >
+                    <img
+                      ref={imgRef}
+                      src={cert.image}
+                      alt={`${cert.title} certificate`}
+                      draggable={false}
+                      onLoad={(e) => {
+                        const { naturalWidth, naturalHeight } = e.currentTarget;
+                        if (naturalWidth && naturalHeight) {
+                          setDocRatio(Number((naturalWidth / naturalHeight).toFixed(4)));
+                        }
+                      }}
+                      onContextMenu={(e) => { e.preventDefault(); return false; }}
+                      onDragStart={(e) => { e.preventDefault(); return false; }}
+                    />
+                    <div
+                      className="cv-preview-glass"
+                      onClick={() => setZoomed(true)}
+                      onContextMenu={(e) => { e.preventDefault(); return false; }}
+                      onDragStart={(e) => { e.preventDefault(); return false; }}
+                      title="Click to zoom in"
+                    />
+                  </div>
+                </div>
               </div>
             </section>
           )}
@@ -206,8 +231,10 @@ export default function CertificationPanel({ cert, onClose }) {
             <dl className="cv-grid">
               <div>
                 <dt>RECIPIENT</dt>
-                <dd>{cert.recipient}</dd>
-                {cert.rollNo && <dd className="cv-muted">{cert.rollNo}</dd>}
+                <dd className="cv-recipient-val">
+                  <span>{cert.recipient}</span>
+                  {cert.rollNo && <span className="cv-roll-chip">{cert.rollNo}</span>}
+                </dd>
               </div>
               <div>
                 <dt>CREDENTIAL ID</dt>

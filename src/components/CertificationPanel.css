@@ -1,7 +1,11 @@
 .cv-root {
-  --cv-panel-w: 640px;
+  --cv-panel-w: 660px;
   --cv-bg: var(--bg-secondary, #ffffff);
   --cv-bg-soft: var(--bg-primary, #f8fafc);
+  --cv-stage-bg: #eef2f6;
+  --cv-stage-dot: rgba(15, 23, 42, 0.085);
+  --cv-frame-border: rgba(15, 23, 42, 0.14);
+  --cv-frame-shadow: 0 8px 22px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.06);
   --cv-border: var(--border-color, #e2e8f0);
   --cv-divider: var(--border-color, #e2e8f0);
   --cv-text: var(--text-primary, #0f172a);
@@ -29,6 +33,10 @@
 :root[data-theme='dark'] .cv-root {
   --cv-bg: var(--bg-secondary, #18191d);
   --cv-bg-soft: var(--bg-primary, #0f1115);
+  --cv-stage-bg: #0b0d12;
+  --cv-stage-dot: rgba(255, 255, 255, 0.085);
+  --cv-frame-border: rgba(255, 255, 255, 0.18);
+  --cv-frame-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.3);
   --cv-border: var(--border-color, rgba(255, 255, 255, 0.12));
   --cv-divider: var(--border-color, rgba(255, 255, 255, 0.12));
   --cv-text: var(--text-primary, #ffffff);
@@ -84,7 +92,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px 12px;
+  padding: 12px 18px 10px;
   border-bottom: 1px solid var(--cv-divider);
   flex-shrink: 0;
 }
@@ -152,15 +160,15 @@
   transform: scale(0.92);
 }
 
-/* Body - dynamically fills viewport height with zero wasted space and no scrolling */
+/* Body - dynamically fills viewport height cleanly without scrolling */
 .cv-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px 18px 14px;
+  padding: 10px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   overscroll-behavior: contain;
 }
 
@@ -168,7 +176,7 @@
   border: 1px solid var(--cv-border);
   border-radius: var(--cv-radius);
   background: var(--cv-bg-soft);
-  padding: 12px 16px;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -234,28 +242,45 @@
   color: var(--cv-accent, var(--primary-blue));
 }
 
-/* Preview Box - Light card that expands cleanly */
+/* Preview Stage - architectural showcase mat centering an aspect-locked paper sheet */
 .cv-preview {
-  margin-top: 10px;
+  margin-top: 8px;
   border: 1px solid var(--cv-border);
-  border-radius: 8px;
-  background: #ffffff;
+  border-radius: 10px;
+  background-color: var(--cv-stage-bg);
+  background-image: radial-gradient(var(--cv-stage-dot) 1px, transparent 1px);
+  background-size: 14px 14px;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex: 1;
-  min-height: 180px;
+  min-height: 185px;
   position: relative;
   user-select: none;
   -webkit-user-select: none;
 }
 
-.cv-preview img {
+.cv-preview-stage {
+  position: absolute;
+  inset: 10px 12px;
+  display: grid;
+  place-items: center;
+}
+
+.cv-doc-frame {
+  position: relative;
   width: 100%;
   height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.cv-doc-frame img {
   max-width: 100%;
   max-height: 100%;
+  width: auto;
+  height: auto;
   display: block;
   object-fit: contain;
   pointer-events: none;
@@ -263,12 +288,44 @@
   -webkit-user-select: none;
 }
 
+@supports (width: 1cqw) and (height: 1cqh) {
+  .cv-preview-stage {
+    container-type: size;
+  }
+
+  .cv-doc-frame {
+    width: min(100cqw, calc(100cqh * var(--cv-doc-ratio, 1.414)));
+    height: min(100cqh, calc(100cqw / var(--cv-doc-ratio, 1.414)));
+    max-width: 100%;
+    max-height: 100%;
+    background: #ffffff;
+    border: 1px solid var(--cv-frame-border);
+    box-shadow: var(--cv-frame-shadow);
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 0.2s ease,
+                border-color 0.2s ease;
+  }
+
+  .cv-doc-frame:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--cv-accent, var(--primary-blue)) 55%, var(--cv-frame-border));
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16),
+                0 0 0 3px color-mix(in srgb, var(--cv-accent, var(--primary-blue)) 14%, transparent);
+  }
+
+  .cv-doc-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
 .cv-preview-glass {
   position: absolute;
   inset: 0;
   background: transparent;
   z-index: 5;
-  cursor: pointer;
+  cursor: zoom-in;
 }
 
 /* Authenticity Card */
@@ -304,9 +361,9 @@
 .cv-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 14px;
-  margin: 9px 0 0;
-  padding-top: 9px;
+  gap: 6px 14px;
+  margin: 7px 0 0;
+  padding-top: 7px;
   border-top: 1px solid var(--cv-divider);
 }
 
@@ -323,6 +380,24 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--cv-text);
+}
+
+.cv-recipient-val {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cv-roll-chip {
+  font-family: ui-monospace, 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--cv-muted);
+  background: var(--cv-code-bg);
+  border: 1px solid var(--cv-border);
+  border-radius: 4px;
+  padding: 1px 5px;
 }
 
 .cv-grid dd.cv-muted {
@@ -348,6 +423,8 @@
   border-radius: 4px;
   padding: 1.5px 5px;
   color: var(--cv-text);
+  max-width: 100%;
+  word-break: break-all;
 }
 
 .cv-icon-btn {
@@ -378,13 +455,13 @@
 .cv-text {
   margin: 4px 0 0;
   font-size: 11.5px;
-  line-height: 1.5;
+  line-height: 1.44;
   color: var(--cv-text-2);
 }
 
 /* Footer card pinned at the bottom - matches FAQ drawer "Have another question?" card */
 .cv-footer {
-  padding: 10px 18px 14px;
+  padding: 8px 16px 11px;
   flex-shrink: 0;
   background: var(--cv-bg);
   border-top: 1px solid var(--cv-divider);
@@ -398,7 +475,7 @@
   border: 1px solid var(--cv-footer-border);
   background: var(--cv-footer-bg);
   border-radius: 10px;
-  padding: 10px 14px;
+  padding: 8px 12px;
 }
 
 .cv-verify-title {
@@ -511,12 +588,18 @@
 
 @media (max-width: 520px) {
   .cv-header, .cv-footer {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: 14px;
+    padding-right: 14px;
   }
   .cv-body {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .cv-preview-stage {
+    inset: 8px;
+  }
+  .cv-code {
+    font-size: 10px;
   }
   .cv-verify {
     flex-direction: column;
@@ -530,5 +613,8 @@
 @media (prefers-reduced-motion: reduce) {
   .cv-panel, .cv-backdrop {
     animation: none;
+  }
+  .cv-doc-frame {
+    transition: none;
   }
 }
