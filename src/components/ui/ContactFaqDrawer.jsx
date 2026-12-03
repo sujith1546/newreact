@@ -1,8 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import * as Accordion from '@radix-ui/react-accordion';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronDown, HelpCircle, X, ArrowUpRight, Sparkles, MessageSquare } from 'lucide-react';
+import { motion, AnimatePresence, useDragControls } from 'framer-motion';
+import { ChevronDown, HelpCircle, X, ArrowUpRight } from 'lucide-react';
+import useBottomSheetBehavior from '../../hooks/useBottomSheetBehavior';
+import { SPRINGS, useReducedMotion } from '../../styles/motion';
+
+const DESK_COLORS = {
+  rec: '#3b82f6',
+  col: '#10b981',
+  frl: '#8b5cf6',
+  gen: '#06b6d4',
+};
 
 const FAQ_ITEMS = [
   {
@@ -58,158 +67,282 @@ const FAQ_ITEMS = [
 export default function ContactFaqDrawer({ isOpen, onClose, onSelectDesk }) {
   const [openItem, setOpenItem] = useState('roles');
   const [mounted, setMounted] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches
+  );
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const sheetRef = useRef(null);
+  const dragControls = useDragControls();
+  const reduced = useReducedMotion();
+  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
+    open: Boolean(isOpen && isMobile),
+    onClose,
+    sheetRef,
+    sheetKey: 'contact-faq',
+  });
 
   useEffect(() => {
     setMounted(true);
+    const mq = window.matchMedia('(max-width: 900px)');
+    const onChange = (e) => setIsMobile(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Close on Escape key press
+  // Desktop Escape + body scroll lock (mobile handled cleanly by useBottomSheetBehavior)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isMobile) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current?.();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  // Prevent background body scroll when drawer is open
-  useEffect(() => {
-    if (isOpen) {
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = prevOverflow;
-      };
-    }
-  }, [isOpen]);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen, isMobile]);
 
   if (!mounted || typeof document === 'undefined') return null;
+
+  const panelVariants = reduced
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.14 } }
+    : isMobile
+      ? { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: SPRINGS.snappy }
+      : { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' }, transition: { type: 'spring', damping: 30, stiffness: 320, mass: 0.9 } };
 
   return createPortal(
     <AnimatePresence>
       {isOpen && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 99999 }}>
-          {/* Glassmorphism Backdrop Overlay */}
+          {/* Backdrop Overlay */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
+            transition={{ duration: reduced ? 0.12 : 0.22, ease: 'easeOut' }}
             onClick={onClose}
             style={{
               position: 'fixed',
               inset: 0,
-              backgroundColor: 'rgba(0, 0, 0, 0.55)',
-              backdropFilter: 'blur(6px)',
-              WebkitBackdropFilter: 'blur(6px)',
+              backgroundColor: isMobile ? 'rgba(15, 23, 42, 0.44)' : 'rgba(0, 0, 0, 0.55)',
+              backdropFilter: isMobile ? 'blur(8px)' : 'blur(6px)',
+              WebkitBackdropFilter: isMobile ? 'blur(8px)' : 'blur(6px)',
+              ...(isMobile && !reduced ? { opacity: backdropOpacity } : {}),
             }}
           />
 
-          {/* Slide-over Drawer Panel */}
+          {/* Slide-over Drawer (Desktop) / Bottom Sheet (Mobile matching ContactMobile) */}
           <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 30, stiffness: 320, mass: 0.9 }}
-            style={{
-              position: 'fixed',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              width: '100%',
-              maxWidth: '460px',
-              backgroundColor: 'var(--bg-secondary)',
-              borderLeft: '1px solid var(--border-color)',
-              boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.22)',
-              display: 'flex',
-              flexDirection: 'column',
-              zIndex: 100000,
-              boxSizing: 'border-box',
-            }}
+            ref={sheetRef}
+            tabIndex={-1}
+            {...panelVariants}
+            drag={isMobile && !reduced ? 'y' : false}
+            dragListener={false}
+            dragControls={dragControls}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.05, bottom: 0.42 }}
+            onDragEnd={isMobile ? handleDragEnd : undefined}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Frequently Asked Questions"
+            style={
+              isMobile
+                ? {
+                    position: 'fixed',
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    margin: '0 auto',
+                    width: '100%',
+                    maxWidth: '500px',
+                    height: 'auto',
+                    maxHeight: '49dvh',
+                    backgroundColor: 'var(--bg-secondary)',
+                    borderTop: '1px solid var(--border-color)',
+                    borderLeft: '1px solid var(--border-color)',
+                    borderRight: '1px solid var(--border-color)',
+                    borderRadius: '24px 24px 0 0',
+                    boxShadow: '0 -16px 44px rgba(15, 23, 42, 0.16)',
+                    paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    zIndex: 100000,
+                    boxSizing: 'border-box',
+                    ...(reduced ? {} : { y: dragY }),
+                  }
+                : {
+                    position: 'fixed',
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                    width: '100%',
+                    maxWidth: '460px',
+                    backgroundColor: 'var(--bg-secondary)',
+                    borderLeft: '1px solid var(--border-color)',
+                    boxShadow: '-10px 0 40px rgba(0, 0, 0, 0.22)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    zIndex: 100000,
+                    boxSizing: 'border-box',
+                  }
+            }
           >
-            {/* Drawer Header */}
+            {isMobile && (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: '0 0 auto 0',
+                  height: '68px',
+                  pointerEvents: 'none',
+                  borderRadius: '24px 24px 0 0',
+                  background: 'linear-gradient(180deg, color-mix(in srgb, var(--primary-blue, #3b82f6) 9%, transparent), transparent)',
+                }}
+              />
+            )}
+
+            {/* Drawer / Sheet Header */}
             <div
+              onPointerDown={isMobile ? (e) => dragControls.start(e) : undefined}
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '20px 22px 16px',
+                position: 'relative',
+                zIndex: 1,
+                touchAction: isMobile ? 'none' : undefined,
+                cursor: isMobile ? 'grab' : undefined,
                 borderBottom: '1px solid var(--border-color)',
                 flexShrink: 0,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
+              {isMobile && (
+                <div style={{ padding: '6px 0 3px' }}>
+                  <div
+                    style={{
+                      width: '34px',
+                      height: '3.5px',
+                      margin: '0 auto',
+                      borderRadius: '99px',
+                      backgroundColor: 'var(--border-color)',
+                    }}
+                  />
+                </div>
+              )}
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: isMobile ? '9px' : '10px',
+                  padding: isMobile ? '2px 14px 8px' : '20px 22px 16px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '9px' : '10px', minWidth: 0, flex: 1 }}>
+                  <div
+                    style={{
+                      width: isMobile ? '31px' : '32px',
+                      height: isMobile ? '31px' : '32px',
+                      borderRadius: isMobile ? '9px' : '8px',
+                      backgroundColor: 'color-mix(in srgb, var(--primary-blue) 12%, transparent)',
+                      border: isMobile ? '1px solid color-mix(in srgb, var(--primary-blue) 22%, transparent)' : 'none',
+                      color: 'var(--primary-blue)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <HelpCircle size={isMobile ? 16 : 18} />
+                  </div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                      <h2
+                        style={{
+                          fontSize: isMobile ? '14.5px' : '16px',
+                          fontWeight: 800,
+                          color: 'var(--text-primary)',
+                          margin: 0,
+                          letterSpacing: '-0.02em',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        Frequently Asked Questions
+                      </h2>
+                      {isMobile && (
+                        <span
+                          style={{
+                            fontSize: '8.5px',
+                            fontWeight: 800,
+                            letterSpacing: '0.06em',
+                            padding: '1.5px 5.5px',
+                            borderRadius: '5px',
+                            color: 'var(--primary-blue)',
+                            backgroundColor: 'color-mix(in srgb, var(--primary-blue) 11%, transparent)',
+                            flexShrink: 0,
+                          }}
+                        >
+                          FAQ
+                        </span>
+                      )}
+                    </div>
+                    {!isMobile && (
+                      <p
+                        style={{
+                          fontSize: '11.5px',
+                          color: 'var(--text-secondary)',
+                          margin: '2px 0 0',
+                        }}
+                      >
+                        Quick answers before reaching out
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Close Button */}
+                <motion.button
+                  whileHover={{ scale: 1.08 }}
+                  whileTap={{ scale: 0.92 }}
+                  type="button"
+                  onClick={onClose}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  aria-label="Close FAQ drawer"
                   style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    backgroundColor: 'color-mix(in srgb, var(--primary-blue) 12%, transparent)',
-                    color: 'var(--primary-blue)',
+                    width: isMobile ? '27px' : '32px',
+                    height: isMobile ? '27px' : '32px',
+                    borderRadius: '50%',
+                    border: '1px solid var(--border-color)',
+                    backgroundColor: isMobile ? 'var(--bg-secondary)' : 'var(--bg-primary)',
+                    color: 'var(--text-secondary)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    transition: 'color 0.15s ease, background-color 0.15s ease',
                   }}
                 >
-                  <HelpCircle size={18} />
-                </div>
-                <div>
-                  <h2
-                    style={{
-                      fontSize: '16px',
-                      fontWeight: 800,
-                      color: 'var(--text-primary)',
-                      margin: 0,
-                      letterSpacing: '-0.015em',
-                    }}
-                  >
-                    Frequently Asked Questions
-                  </h2>
-                  <p
-                    style={{
-                      fontSize: '11.5px',
-                      color: 'var(--text-secondary)',
-                      margin: '2px 0 0',
-                    }}
-                  >
-                    Quick answers before reaching out
-                  </p>
-                </div>
+                  <X size={isMobile ? 14 : 16} />
+                </motion.button>
               </div>
-
-              {/* Close Button */}
-              <motion.button
-                whileHover={{ scale: 1.08 }}
-                whileTap={{ scale: 0.92 }}
-                type="button"
-                onClick={onClose}
-                aria-label="Close FAQ drawer"
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: 'var(--bg-primary)',
-                  color: 'var(--text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  transition: 'color 0.15s ease, background-color 0.15s ease',
-                }}
-              >
-                <X size={16} />
-              </motion.button>
             </div>
 
             {/* Drawer Body (Scrollable inside drawer without affecting main page) */}
             <div
               style={{
+                position: 'relative',
+                zIndex: 1,
                 flex: 1,
+                minHeight: 0,
                 overflowY: 'auto',
-                padding: '16px 20px 30px',
+                padding: isMobile ? '9px 14px 12px' : '16px 20px 30px',
                 overscrollBehavior: 'contain',
+                WebkitOverflowScrolling: 'touch',
               }}
             >
               {/* Radix UI Accordion with Framer Motion height animation */}
@@ -221,7 +354,7 @@ export default function ContactFaqDrawer({ isOpen, onClose, onSelectDesk }) {
                 style={{
                   backgroundColor: 'var(--bg-primary)',
                   border: '1px solid var(--border-color)',
-                  borderRadius: '16px',
+                  borderRadius: isMobile ? '12px' : '16px',
                   overflow: 'hidden',
                 }}
               >
@@ -244,7 +377,7 @@ export default function ContactFaqDrawer({ isOpen, onClose, onSelectDesk }) {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            padding: '15px 18px',
+                            padding: isMobile ? '10px 13px' : '15px 18px',
                             background: 'none',
                             border: 'none',
                             cursor: 'pointer',
@@ -258,12 +391,12 @@ export default function ContactFaqDrawer({ isOpen, onClose, onSelectDesk }) {
                         >
                           <span
                             style={{
-                              fontSize: '13.5px',
+                              fontSize: isMobile ? '12.5px' : '13.5px',
                               fontWeight: 700,
                               letterSpacing: '-0.01em',
                               paddingRight: '12px',
                               color: isOpen ? 'var(--text-primary)' : 'var(--text-secondary)',
-                              lineHeight: 1.4,
+                              lineHeight: 1.35,
                             }}
                           >
                             {item.question}
@@ -309,44 +442,47 @@ export default function ContactFaqDrawer({ isOpen, onClose, onSelectDesk }) {
                             >
                               <div
                                 style={{
-                                  padding: '0 18px 16px',
-                                  fontSize: '12.5px',
-                                  lineHeight: 1.6,
+                                  padding: isMobile ? '0 13px 11px' : '0 18px 16px',
+                                  fontSize: isMobile ? '11.5px' : '12.5px',
+                                  lineHeight: isMobile ? 1.48 : 1.6,
                                   color: 'var(--text-secondary)',
                                 }}
                               >
-                                <p style={{ margin: '0 0 10px' }}>{item.answer}</p>
+                                <p style={{ margin: isMobile ? '0 0 8px' : '0 0 10px' }}>{item.answer}</p>
 
                                 {/* Interactive Quick Action Chip */}
-                                {item.actionLabel && onSelectDesk && (
-                                  <motion.button
-                                    whileHover={{ scale: 1.02 }}
-                                    whileTap={{ scale: 0.96 }}
-                                    type="button"
-                                    onClick={() => {
-                                      onClose();
-                                      onSelectDesk(item.deskId);
-                                    }}
-                                    style={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '5px',
-                                      padding: '5px 12px',
-                                      borderRadius: '999px',
-                                      border: '1px solid color-mix(in srgb, var(--primary-blue) 30%, transparent)',
-                                      backgroundColor: 'color-mix(in srgb, var(--primary-blue) 8%, transparent)',
-                                      color: 'var(--primary-blue)',
-                                      fontSize: '11px',
-                                      fontWeight: 700,
-                                      cursor: 'pointer',
-                                      marginTop: '2px',
-                                      transition: 'all 0.15s ease',
-                                    }}
-                                  >
-                                    <span>{item.actionLabel}</span>
-                                    <ArrowUpRight size={12} />
-                                  </motion.button>
-                                )}
+                                {item.actionLabel && onSelectDesk && (() => {
+                                  const chipColor = DESK_COLORS[item.deskId] || 'var(--primary-blue)';
+                                  return (
+                                    <motion.button
+                                      whileHover={{ scale: 1.02 }}
+                                      whileTap={{ scale: 0.96 }}
+                                      type="button"
+                                      onClick={() => {
+                                        onClose();
+                                        onSelectDesk(item.deskId);
+                                      }}
+                                      style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        padding: '5px 12px',
+                                        borderRadius: '999px',
+                                        border: `1px solid color-mix(in srgb, ${chipColor} 30%, transparent)`,
+                                        backgroundColor: `color-mix(in srgb, ${chipColor} 10%, transparent)`,
+                                        color: chipColor,
+                                        fontSize: '11px',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        marginTop: '2px',
+                                        transition: 'all 0.15s ease',
+                                      }}
+                                    >
+                                      <span>{item.actionLabel}</span>
+                                      <ArrowUpRight size={12} />
+                                    </motion.button>
+                                  );
+                                })()}
                               </div>
                             </motion.div>
                           </Accordion.Content>
@@ -360,15 +496,15 @@ export default function ContactFaqDrawer({ isOpen, onClose, onSelectDesk }) {
               {/* Bottom Quick Help Card */}
               <div
                 style={{
-                  marginTop: '20px',
-                  padding: '14px 16px',
-                  borderRadius: '12px',
+                  marginTop: isMobile ? '10px' : '20px',
+                  padding: isMobile ? '10px 12px' : '14px 16px',
+                  borderRadius: isMobile ? '11px' : '12px',
                   backgroundColor: 'color-mix(in srgb, var(--primary-blue) 4%, var(--bg-primary))',
                   border: '1px solid color-mix(in srgb, var(--primary-blue) 18%, var(--border-color))',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: '12px',
+                  gap: '10px',
                 }}
               >
                 <div>
@@ -386,8 +522,8 @@ export default function ContactFaqDrawer({ isOpen, onClose, onSelectDesk }) {
                     onSelectDesk('gen');
                   }}
                   style={{
-                    padding: '6px 12px',
-                    borderRadius: '8px',
+                    padding: isMobile ? '6px 13px' : '6px 12px',
+                    borderRadius: isMobile ? '999px' : '8px',
                     border: 'none',
                     backgroundColor: 'var(--primary-blue)',
                     color: '#ffffff',

@@ -1,0 +1,189 @@
+/* ==========================================================================
+   MOBILE SCROLL-DRAWN VERTICAL TIMELINE (Experience + Education)
+   ========================================================================== */
+
+.mst-root {
+  position: relative;
+  width: 100%;
+  padding-left: 26px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mst-rail-track {
+  position: absolute;
+  top: 10px;
+  bottom: 12px;
+  left: 9px;
+  width: 2px;
+  background: var(--mob-line, rgba(15, 23, 42, 0.1));
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.mst-rail-svg {
+  position: absolute;
+  top: 10px;
+  bottom: 12px;
+  left: 4px;
+  width: 12px;
+  height: calc(100% - 22px);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.mst-item {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.mst-node {
+  position: absolute;
+  left: -23px;
+  top: 18px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mob-surface-1, #ffffff);
+  border: 2.2px solid var(--mst-accent, var(--accent-primary, #2563eb));
+  transform: scale(0.86);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+  z-index: 2;
+}
+
+.mst-node.is-lit {
+  background: var(--mst-accent, var(--accent-primary, #2563eb));
+  transform: scale(1.16);
+}
+
+.mst-node-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--mst-accent, var(--accent-primary, #2563eb));
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  pointer-events: none;
+}
+
+.mst-node.is-lit .mst-node-ring {
+  opacity: 0.36;
+  transform: scale(1.15);
+}
+
+.mst-card {
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px 12px;
+  border-radius: var(--r-12, 12px);
+  background: var(--mob-surface-1, var(--bg-secondary));
+  border: 1px solid var(--mob-line, var(--border-color));
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mst-card:focus-visible {
+  outline: 2px solid var(--mst-accent, var(--accent-primary));
+  outline-offset: 2px;
+}
+
+.mst-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mst-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--r-pill, 999px);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--mst-accent, var(--accent-primary));
+  background: color-mix(in srgb, var(--mst-accent, var(--accent-primary)) 12%, transparent);
+}
+
+.mst-period {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--mob-muted);
+  white-space: nowrap;
+}
+
+.mst-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fluid-h3, 1.05rem);
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  color: var(--mob-ink, var(--text-primary));
+}
+
+.mst-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mob-ink-2, var(--text-secondary));
+}
+
+.mst-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mob-ink-2, var(--text-secondary));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mst-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mst-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2.5px 8px;
+  border-radius: var(--r-8, 8px);
+  background: var(--mob-surface-2);
+  color: var(--mob-ink-2);
+  border: 1px solid var(--mob-line);
+}
+
+.mst-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px dashed var(--mob-line);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mst-accent, var(--accent-primary));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mst-node,
+  .mst-node-ring {
+    transition: none;
+  }
+}

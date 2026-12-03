@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { m } from "framer-motion";
+import { ChevronRight } from "lucide-react";
 import "./SkillsMobile.css";
 import { categoryIconMap } from "../components/ui/skillIcons";
+import { PRESS_TAP, useReducedMotion } from "../styles/motion";
 
 export const CATEGORY_STYLES = {
   languages: { name: "Languages", short: "Languages", color: "#3b82f6", mark: "</>" },
@@ -90,6 +93,8 @@ const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function SkillsMobile({ categories = CATEGORIES, selectedKey = null, onSelectCategory, showIntro = true }) {
+  const reduced = useReducedMotion();
+  const chartWrapRef = useRef(null);
   const [hover, setHover] = useState(null);
   const [ready, setReady] = useState(false);
   const [count, setCount] = useState(0);
@@ -106,25 +111,50 @@ export default function SkillsMobile({ categories = CATEGORIES, selectedKey = nu
     };
   }, [categories]);
 
-  // Sweep-in trigger
+  // Trigger arc sweep-in and count-up once when entering viewport
   useEffect(() => {
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => setReady(true)));
-    return () => cancelAnimationFrame(id);
-  }, []);
+    if (reduced || typeof IntersectionObserver === "undefined") {
+      setReady(true);
+      setCount(overall);
+      return undefined;
+    }
 
-  // Count the overall number up from 0
+    const node = chartWrapRef.current;
+    if (!node) {
+      setReady(true);
+      return undefined;
+    }
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          requestAnimationFrame(() => requestAnimationFrame(() => setReady(true)));
+          io.disconnect();
+        }
+      },
+      { threshold: 0.25 }
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, [reduced, overall]);
+
+  // Count the overall number up from 0 once ready
   useEffect(() => {
-    if (prefersReducedMotion()) { setCount(overall); return; }
+    if (!ready) return undefined;
+    if (reduced || prefersReducedMotion()) {
+      setCount(overall);
+      return undefined;
+    }
     let raf, t0 = null;
     const tick = (t) => {
       if (t0 === null) t0 = t;
-      const p = Math.min(1, (t - t0) / 1200);
+      const p = Math.min(1, (t - t0) / 960);
       setCount(Math.round(overall * (1 - Math.pow(1 - p, 3))));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [overall]);
+  }, [ready, overall, reduced]);
 
   const slices = useMemo(() => {
     let cur = -90;
@@ -146,7 +176,7 @@ export default function SkillsMobile({ categories = CATEGORIES, selectedKey = nu
   };
 
   return (
-    <main className="sp">
+    <div className="sp">
       {showIntro && (
         <header className="sp-intro">
           <h1>Tech Stack &amp; Proficiencies</h1>
@@ -154,7 +184,7 @@ export default function SkillsMobile({ categories = CATEGORIES, selectedKey = nu
         </header>
       )}
 
-      <div className="sp-wrap">
+      <div className="sp-wrap" ref={chartWrapRef}>
         <div className={`sp-chart${selected !== null ? " dim" : ""}`}>
           <svg viewBox="0 0 360 360" role="group" aria-label="Skill areas">
             <circle className="sp-disc" cx="180" cy="180" r="128" />
@@ -162,27 +192,33 @@ export default function SkillsMobile({ categories = CATEGORIES, selectedKey = nu
               <line key={k} className="sp-tk" x1={t.p.x} y1={t.p.y} x2={t.q.x} y2={t.q.y} style={{ opacity: t.major ? 1 : 0.55 }} />
             ))}
             {slices.map(({ c, i, d, s0, s1, tx, ty }) => (
-              <g
+              <m.g
                 key={c.key}
                 className={`sp-seg${selected === i ? " sel" : ""}`}
                 tabIndex={0} role="button"
+                whileTap={reduced ? undefined : PRESS_TAP}
                 aria-label={`${c.short}, average proficiency ${avgs[i]} percent`}
                 style={{ "--c": c.color, "--tx": `${tx}px`, "--ty": `${ty}px` }}
-                onClick={() => pick(i)} onKeyDown={onKey(i)}
-                onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
+                onClick={() => {
+                  setHover(i);
+                  pick(i);
+                }}
+                onKeyDown={onKey(i)}
+                onMouseEnter={() => setHover(i)}
+                onMouseLeave={() => setHover(null)}
               >
                 <path className="sp-f" d={d} pathLength="100"
-                  style={{ strokeDashoffset: ready ? 0 : 100, transitionDelay: `${i * 140}ms` }} />
+                  style={{ strokeDashoffset: ready ? 0 : 100, transitionDelay: reduced ? "0ms" : `${i * 120}ms` }} />
                 <line className="sp-sep" x1={s0.x} y1={s0.y} x2={s1.x} y2={s1.y} />
                 <path className="sp-hit" d={d} />
-              </g>
+              </m.g>
             ))}
           </svg>
 
           <div className="sp-center">
             <span className="sp-cn" style={ac ? { color: ac.color } : undefined}>{ac ? ac.short : "Overall"}</span>
-            <span className="sp-cp">{ac ? avgs[active] : count}<small>%</small></span>
-            <span className="sp-cs">
+            <span className="sp-cp tnum">{ac ? avgs[active] : count}<small>%</small></span>
+            <span className="sp-cs tnum">
               {ac ? `${ac.skills.length} skills · ${levelOf(avgs[active])}` : `${total} skills · ${categories.length} areas`}
             </span>
           </div>
@@ -190,24 +226,40 @@ export default function SkillsMobile({ categories = CATEGORIES, selectedKey = nu
       </div>
 
       <div className="sp-insight" style={{ "--ic": categories[best]?.color }}>
-        <i />Strongest area <b>{categories[best]?.short}</b> · <b>{avgs[best]}%</b>
+        <i />Strongest area <b>{categories[best]?.short}</b> · <b className="tnum">{avgs[best]}%</b>
       </div>
 
-      <div className="sp-pills">
+      <div className="sp-ledger" role="list" aria-label="Skill categories">
         {categories.map((c, i) => (
-          <button
-            key={c.key} type="button" className={`sp-p${selected === i ? " sel" : ""}`}
-            style={{ "--c": c.color }} onClick={() => pick(i)}
+          <m.button
+            key={c.key}
+            type="button"
+            role="listitem"
+            whileTap={reduced ? undefined : PRESS_TAP}
+            className={`sp-row${selected === i ? " sel" : ""}`}
+            style={{ "--c": c.color }}
+            onClick={() => {
+              setHover(i);
+              pick(i);
+            }}
+            onMouseEnter={() => setHover(i)}
+            onMouseLeave={() => setHover(null)}
             aria-label={`${c.short}, average ${avgs[i]} percent, ${c.skills.length} skills`}
           >
-            <span className="sp-pt"><i />{c.short}<em>{c.skills.length}</em></span>
-            <span className="sp-pb">
-              <b>{avgs[i]}%</b>
-              <span className="sp-bar"><i style={{ width: ready ? `${avgs[i]}%` : 0 }} /></span>
+            <div className="sp-row-head">
+              <span className="sp-pt"><i />{c.short}</span>
+              <span className="sp-row-meta tnum">
+                <em>{c.skills.length} skills</em>
+                <b>{avgs[i]}%</b>
+                <ChevronRight size={14} className="sp-row-chev" aria-hidden="true" />
+              </span>
+            </div>
+            <span className="sp-bar">
+              <i style={{ transform: `scaleX(${ready ? avgs[i] / 100 : 0})` }} />
             </span>
-          </button>
+          </m.button>
         ))}
       </div>
-    </main>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import {
   X, Sparkles, MessageSquare, Database, ShieldCheck, TrendingUp, Newspaper,
   Brain, Eye, Smile, Receipt, Sliders, Layers, Cpu, Terminal, CheckCircle2,
@@ -11,6 +11,8 @@ import { FaGithub } from 'react-icons/fa';
 import { getProjectCaseStudy } from '../../data/projectBlueprints';
 import ArchitectureDiagram from './ArchitectureDiagram';
 import SyntaxCodeBlock from './SyntaxCodeBlock';
+import useBottomSheetBehavior from '../../hooks/useBottomSheetBehavior';
+import { SPRINGS, useReducedMotion } from '../../styles/motion';
 
 const pipelineIconMap = {
   MessageSquare, Database, ShieldCheck, TrendingUp, Newspaper,
@@ -99,10 +101,18 @@ export default function ProjectModal({
   const drawerRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const prefersReducedMotion = useReducedMotion();
+  const dragControls = useDragControls();
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
+    open: Boolean(project && isMobile),
+    onClose: () => onCloseRef.current?.(),
+    sheetRef: drawerRef,
+    sheetKey: `project-${project?.id || 'modal'}`,
+  });
 
   useEffect(() => {
     setTab(0);
@@ -112,6 +122,7 @@ export default function ProjectModal({
   }, [project?.id, project?.title]);
 
   useEffect(() => {
+    if (isMobile) return;
     triggerElementRef.current = document.activeElement;
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -126,7 +137,7 @@ export default function ProjectModal({
       window.removeEventListener('keydown', handleKeyDown);
       triggerElementRef.current?.focus?.();
     };
-  }, []);
+  }, [isMobile]);
 
   const study = getProjectCaseStudy(project);
   const stageCount = study?.pipeline?.length || 0;
@@ -203,8 +214,10 @@ export default function ProjectModal({
   const drawerVariants = prefersReducedMotion
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.15 } }
     : isMobile
-      ? { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: { type: 'tween', ease: [0.16, 1, 0.3, 1], duration: 0.3 } }
+      ? { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: SPRINGS.snappy }
       : { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' }, transition: { type: 'spring', damping: 32, stiffness: 340, mass: 0.85 } };
+
+  const sharedChipLayoutId = undefined;
 
   return createPortal(
     <div className="psd-root" role="dialog" aria-modal="true" aria-label={project.title}>
@@ -214,22 +227,58 @@ export default function ProjectModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2, ease: 'easeOut' }}
+        style={isMobile && !prefersReducedMotion ? { opacity: backdropOpacity } : undefined}
         onClick={onClose}
       />
 
       <motion.aside
         ref={drawerRef}
+        tabIndex={-1}
         className={`psd-panel${isMobile ? ' psd-panel--mobile' : ''}`}
         {...drawerVariants}
+        drag={isMobile && !prefersReducedMotion ? 'y' : false}
+        dragControls={dragControls}
+        dragListener={false}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0.05, bottom: 0.42 }}
+        onDragEnd={isMobile ? handleDragEnd : undefined}
+        style={isMobile && !prefersReducedMotion ? { y: dragY } : undefined}
       >
         <div className="psd-accent-bar" />
 
-        {/* ── HEADER (clean & spacious, matching CertificationPanel & SkillDetailDrawer) ── */}
-        <header className="psd-header">
+        {isMobile && (
+          <div
+            onPointerDown={(e) => {
+              if (!prefersReducedMotion) dragControls.start(e);
+            }}
+            style={{
+              padding: '8px 0 2px',
+              touchAction: 'none',
+              cursor: 'grab',
+              display: 'flex',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <div style={{ width: 36, height: 4, borderRadius: 99, background: 'var(--border-color)' }} />
+          </div>
+        )}
+
+        {/* ── HEADER ── */}
+        <header
+          className="psd-header"
+          onPointerDown={isMobile ? (e) => {
+            if (!e.target.closest('button') && !prefersReducedMotion) dragControls.start(e);
+          } : undefined}
+        >
           <div className="psd-header-left">
-            <div className="psd-header-chip" aria-hidden="true">
+            <motion.div
+              layoutId={sharedChipLayoutId}
+              className="psd-header-chip"
+              aria-hidden="true"
+            >
               <DomainIcon size={17} />
-            </div>
+            </motion.div>
             <div className="psd-header-meta">
               <div className="psd-category-row">
                 <span className="psd-category-badge">
@@ -696,9 +745,14 @@ function ProjectDrawerStyles() {
       .psd-backdrop {
         position: fixed;
         inset: 0;
-        background: rgba(11, 11, 15, 0.45);
+        background: rgba(11, 11, 15, 0.52);
         backdrop-filter: blur(6px);
         -webkit-backdrop-filter: blur(6px);
+      }
+
+      :root[data-tier="low"] .psd-backdrop {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
       }
 
       /* ── Drawer Panel ── */

@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ScrollReveal, RollingText } from '../components';
 import { 
-  Award, ChevronLeft, ChevronRight, 
-  ShieldCheck
+  Award, ChevronLeft, ChevronRight, ChevronDown,
+  ShieldCheck, Copy, Check
 } from 'lucide-react';
+import { m } from 'framer-motion';
 import useRealtimeData from '../hooks/useRealtimeData';
 import MultiStateVerificationBadge from '../components/ui/MultiStateVerificationBadge';
 import CertificationPanel from '../components/CertificationPanel';
 import { certifications as CERTIFICATIONS_DATA } from '../data/certifications';
+import { PRESS_TAP, VARIANTS, VIEWPORT_ONCE, useReducedMotion } from '../styles/motion';
 
 const COLORS = {
   accent: {
@@ -214,12 +216,27 @@ function CertCard({ cert, isMobile = false, onVerifyClick }) {
   );
 }
 
-export default function Certifications() {
+export default function Certifications({ embedMode = false }) {
+  const reduced = useReducedMotion();
   const { data: dbData } = useRealtimeData('certifications', { orderColumn: 'display_order', ascending: true });
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth <= 900);
   const [activeIdx, setActiveIdx] = useState(0);
   const [activeCertId, setActiveCertId] = useState(null);
+  const [showAllMobile, setShowAllMobile] = useState(false);
+  const [copiedCredId, setCopiedCredId] = useState(null);
   const trackRef = useRef(null);
+
+  const handleCopyCredentialId = useCallback((e, credId) => {
+    e.stopPropagation();
+    if (!credId) return;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(credId).catch(() => {});
+    }
+    setCopiedCredId(credId);
+    setTimeout(() => {
+      setCopiedCredId((cur) => (cur === credId ? null : cur));
+    }, 1600);
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -517,6 +534,196 @@ export default function Certifications() {
           width: 14px;
           border-radius: 3px;
         }
+
+        /* Groww-inspired Authority Verification Strip & Ledger */
+        .mcf-cert-authority {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 10px 13px;
+          margin-bottom: 10px;
+          border-radius: var(--r-12, 12px);
+          background: var(--accent-secondary-soft, rgba(5, 150, 105, 0.1));
+          border: 1px solid color-mix(in srgb, var(--accent-secondary, #059669) 24%, transparent);
+        }
+
+        .mcf-cert-auth-left {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+        }
+
+        .mcf-cert-auth-ico {
+          color: var(--accent-secondary, #059669);
+          flex-shrink: 0;
+        }
+
+        .mcf-cert-auth-copy {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+        }
+
+        .mcf-cert-auth-copy strong {
+          font-size: 11.5px;
+          font-weight: 700;
+          color: var(--mob-ink, var(--text-primary));
+          line-height: 1.2;
+        }
+
+        .mcf-cert-auth-copy span {
+          font-size: 10px;
+          color: var(--mob-ink-2, var(--text-secondary));
+        }
+
+        .mcf-cert-auth-count {
+          font-family: var(--font-mono);
+          font-size: 10.5px;
+          font-weight: 700;
+          color: var(--accent-secondary, #059669);
+          padding: 3px 8px;
+          border-radius: 999px;
+          background: var(--mob-surface-1, #ffffff);
+          border: 1px solid color-mix(in srgb, var(--accent-secondary, #059669) 24%, transparent);
+          flex-shrink: 0;
+        }
+
+        .mcf-cert-stack {
+          display: flex;
+          flex-direction: column;
+          border: 1px solid var(--mob-line, var(--border-color));
+          border-radius: var(--r-20, 20px);
+          background: var(--mob-surface-1, var(--bg-secondary));
+          overflow: hidden;
+          box-shadow: var(--elev-1);
+          width: 100%;
+        }
+
+        .mcf-cert-row {
+          width: 100%;
+          text-align: left;
+          padding: 13px;
+          background: transparent;
+          border: none;
+          border-bottom: 1px solid var(--mob-line, var(--border-color));
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          cursor: pointer;
+          color: inherit;
+          font-family: inherit;
+          box-sizing: border-box;
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        .mcf-cert-row:last-child {
+          border-bottom: none;
+        }
+
+        .mcf-cert-row:focus-visible {
+          outline: 2px solid var(--accent-primary, #2563eb);
+          outline-offset: -2px;
+        }
+
+        .mcf-cert-ico {
+          width: 38px;
+          height: 38px;
+          border-radius: var(--r-12, 12px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+
+        .mcf-cert-main {
+          min-width: 0;
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
+        .mcf-cert-issuer {
+          font-size: 9.5px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          color: var(--accent-primary, #2563eb);
+        }
+
+        .mcf-cert-title {
+          font-size: 13px;
+          font-weight: 700;
+          color: var(--mob-ink, var(--text-primary));
+          line-height: 1.25;
+        }
+
+        .mcf-cert-id-row {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin-top: 1px;
+        }
+
+        .mcf-cert-meta {
+          font-family: var(--font-mono);
+          font-size: 10px;
+          color: var(--mob-muted, var(--text-muted));
+        }
+
+        .mcf-cert-copy-id {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 2px 7px;
+          border-radius: 6px;
+          border: 1px solid var(--mob-line, var(--border-color));
+          background: var(--mob-surface-2, var(--bg-primary));
+          color: var(--mob-ink-2, var(--text-secondary));
+          font-family: var(--font-mono);
+          font-size: 9.5px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .mcf-cert-copy-id.is-copied {
+          border-color: var(--accent-secondary, #059669);
+          color: var(--accent-secondary, #059669);
+          background: var(--accent-secondary-soft, rgba(5, 150, 105, 0.1));
+        }
+
+        .mcf-cert-verify-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 6px 10px;
+          border-radius: var(--r-pill, 999px);
+          background: var(--accent-primary-soft, rgba(37, 99, 235, 0.1));
+          color: var(--accent-primary, #2563eb);
+          font-size: 11px;
+          font-weight: 700;
+          flex-shrink: 0;
+        }
+
+        .mcf-cert-toggle {
+          align-self: center;
+          margin-top: 12px;
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 9px 16px;
+          border-radius: var(--r-pill, 999px);
+          border: 1px solid var(--mob-line-strong, var(--border-color));
+          background: var(--mob-surface-1, var(--bg-secondary));
+          color: var(--mob-ink, var(--text-primary));
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          box-shadow: var(--elev-1);
+        }
       `}</style>
       <style>{`
         /* ── RollingText styles (Certifications) ── */
@@ -544,74 +751,129 @@ export default function Certifications() {
       )}
 
       {isMobile ? (
-        <div className="cert-mobile-wrap">
-          {/* Mobile Hero Header */}
-          <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-            <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
-              VERIFIED CREDENTIALS
-            </p>
-            <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
-              Licensures &amp; Certifications
-            </h1>
-            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
-              Swipe to explore and verify technical accreditations, cloud badges, and honors.
-            </p>
-          </div>
-
-          {/* Header with Title & Controls */}
-          <div className="cert-mobile-header">
-            <div className="cert-mobile-title-wrap">
-              <div className="cert-mobile-icon-box">
-                <Award size={15} />
-              </div>
-              <div>
-                <h2 className="cert-mobile-heading">Certifications</h2>
-                <p className="cert-mobile-sub">Verified credentials &amp; honors</p>
-              </div>
+        <div className="cert-mobile-wrap" style={embedMode ? { paddingBottom: '4px' } : undefined}>
+          {!embedMode && (
+            <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+              <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
+                VERIFIED CREDENTIALS
+              </p>
+              <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
+                Licensures &amp; Certifications
+              </h1>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
+                Explore and verify technical accreditations, cloud badges, and honors.
+              </p>
             </div>
-            <div className="cert-mobile-controls">
-              <span className="cert-mobile-counter">
-                {activeIdx + 1} / {certifications.length}
-              </span>
-              <button
-                className="cert-nav-btn"
-                onClick={() => scrollTo(Math.max(0, activeIdx - 1))}
-                disabled={activeIdx === 0}
-                aria-label="Previous certification"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                className="cert-nav-btn"
-                onClick={() => scrollTo(Math.min(certifications.length - 1, activeIdx + 1))}
-                disabled={activeIdx === certifications.length - 1}
-                aria-label="Next certification"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
+          )}
 
-          {/* Swipeable Snap Track */}
-          <div className="cert-mobile-track" ref={trackRef} onScroll={handleScroll}>
-            {certifications.map((cert, idx) => (
-              <div key={cert.id || idx} className="cert-mobile-card-slot">
-                <CertCard cert={cert} isMobile={true} onVerifyClick={handleVerify} />
-              </div>
-            ))}
-          </div>
+          {(() => {
+            const INITIAL_CERTS = 4;
+            const visibleCerts = showAllMobile ? certifications : certifications.slice(0, INITIAL_CERTS);
+            const hiddenCount = Math.max(0, certifications.length - INITIAL_CERTS);
 
-          {/* Pagination Dots */}
-          <div className="cert-mobile-dots">
-            {certifications.map((_, i) => (
-              <button
-                key={i}
-                className={`cert-dot ${i === activeIdx ? 'active' : ''}`}
-                onClick={() => scrollTo(i)}
-                aria-label={`Go to certification ${i + 1}`}
-              />
-            ))}
-          </div>
+            return (
+              <>
+                <div className="mcf-cert-authority">
+                  <div className="mcf-cert-auth-left">
+                    <ShieldCheck size={16} className="mcf-cert-auth-ico" aria-hidden="true" />
+                    <div className="mcf-cert-auth-copy">
+                      <strong>Verified Technical Records</strong>
+                      <span>Direct issuer audit &amp; credential copy</span>
+                    </div>
+                  </div>
+                  <span className="mcf-cert-auth-count tnum">{certifications.length} verified</span>
+                </div>
+
+                <m.div
+                  className="mcf-cert-stack"
+                  variants={reduced ? undefined : VARIANTS.stagger}
+                  initial={reduced ? false : 'hidden'}
+                  whileInView={reduced ? undefined : 'visible'}
+                  viewport={VIEWPORT_ONCE}
+                >
+                  {visibleCerts.map((cert, idx) => {
+                    const tone = COLORS[cert.color] || COLORS.accent;
+                    const isCredCopied = copiedCredId === cert.credentialId;
+                    return (
+                      <m.div
+                        key={cert.id || idx}
+                        role="button"
+                        tabIndex={0}
+                        custom={idx}
+                        variants={reduced ? undefined : VARIANTS.fadeUp}
+                        whileTap={reduced ? undefined : PRESS_TAP}
+                        className="mcf-cert-row"
+                        onClick={() => handleVerify(cert.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleVerify(cert.id);
+                          }
+                        }}
+                        aria-label={`Verify ${cert.title} by ${cert.issuer}`}
+                      >
+                        <div
+                          className="mcf-cert-ico"
+                          style={{
+                            background: tone.headerBg,
+                            border: `1px solid ${tone.pillBorder}`,
+                            color: tone.badgeIcon,
+                          }}
+                          aria-hidden="true"
+                        >
+                          <i className={`ti ${cert.icon || 'ti-award'}`} style={{ fontSize: 18 }} />
+                        </div>
+
+                        <div className="mcf-cert-main">
+                          <span className="mcf-cert-issuer">{cert.issuer}</span>
+                          <span className="mcf-cert-title">{cert.title}</span>
+                          <div className="mcf-cert-id-row">
+                            <span className="mcf-cert-meta tnum">{cert.issuedDate}</span>
+                            {cert.credentialId && (
+                              <button
+                                type="button"
+                                className={`mcf-cert-copy-id${isCredCopied ? ' is-copied' : ''}`}
+                                onClick={(e) => handleCopyCredentialId(e, cert.credentialId)}
+                                aria-label={`Copy credential ID ${cert.credentialId}`}
+                              >
+                                {isCredCopied ? <Check size={10} /> : <Copy size={10} />}
+                                <span>{isCredCopied ? 'Copied' : cert.credentialId}</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <span className="mcf-cert-verify-pill">
+                          <span>Verify</span>
+                          <ChevronRight size={12} aria-hidden="true" />
+                        </span>
+                      </m.div>
+                    );
+                  })}
+                </m.div>
+
+                {hiddenCount > 0 && (
+                  <m.button
+                    type="button"
+                    whileTap={reduced ? undefined : PRESS_TAP}
+                    className="mcf-cert-toggle"
+                    aria-expanded={showAllMobile}
+                    onClick={() => setShowAllMobile((v) => !v)}
+                  >
+                    <span>{showAllMobile ? 'Show fewer' : `Show all ${certifications.length} credentials`}</span>
+                    <ChevronDown
+                      size={14}
+                      aria-hidden="true"
+                      style={{
+                        transform: showAllMobile ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s ease',
+                      }}
+                    />
+                  </m.button>
+                )}
+              </>
+            );
+          })()}
         </div>
       ) : (
         <div className="cert-desktop-grid">

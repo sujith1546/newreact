@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { id: "education", label: "Go to Education", section: "education", icon: "book" },
   { id: "experience", label: "Go to Experience", section: "experience", icon: "briefcase" },
   { id: "certifications", label: "Go to Certifications", section: "certifications", icon: "badge" },
+  { id: "moments", label: "Go to Moments", section: "moments", icon: "spark" },
   { id: "contact", label: "Go to Contact", section: "contact", icon: "mail" },
 ].map((i) => ({ ...i, group: "Navigation" }));
 
@@ -159,7 +160,11 @@ export default function CommandPalette() {
   const { isModuleEnabled, notifyModuleDisabled } = useModuleStatus();
   const navigate = useNavigate();
   const location = useLocation();
-  const isMainPage = location.pathname === '/';
+  const publicPaths = [
+    '/', '/home', '/about', '/skills', '/projects',
+    '/education', '/experience', '/certifications', '/moments', '/contact',
+  ];
+  const isMainPage = publicPaths.includes(location.pathname);
   
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");

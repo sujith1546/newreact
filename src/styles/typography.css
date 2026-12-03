@@ -17,6 +17,26 @@ h1, h2, h3, h4, h5, h6 {
   margin: 0;
 }
 
+.display-title {
+  font-family: var(--font-display);
+  font-size: var(--fluid-display);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+
+.section-display-title {
+  font-family: var(--font-display);
+  font-size: var(--fluid-h2);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
 p {
   color: var(--text-secondary);
   line-height: 1.6;

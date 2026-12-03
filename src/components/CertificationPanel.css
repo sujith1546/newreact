@@ -73,8 +73,44 @@
   border-left: 1px solid var(--cv-border);
   box-shadow: -10px 0 40px rgba(0, 0, 0, 0.22);
   outline: none;
-  animation: cv-slide 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   box-sizing: border-box;
+}
+
+.cv-panel--mobile {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0 auto;
+  max-width: 520px;
+  max-height: 86dvh;
+  border-left: none;
+  border-top: 1px solid var(--cv-border);
+  border-radius: 26px 26px 0 0;
+  box-shadow: 0 -16px 44px rgba(15, 23, 42, 0.22);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
+  will-change: transform;
+}
+
+.cv-mob-drag {
+  padding: 8px 0 2px;
+  touch-action: none;
+  cursor: grab;
+  flex-shrink: 0;
+}
+
+.cv-mob-grab {
+  width: 36px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--cv-border);
+  margin: 0 auto;
+}
+
+:root[data-tier="low"] .cv-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 @keyframes cv-slide {

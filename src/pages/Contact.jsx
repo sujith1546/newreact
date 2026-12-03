@@ -78,8 +78,8 @@ function useIsMobile(max = 768) {
   return m;
 }
 
-export default function Contact() {
-  const isMobileScreen = useIsMobile(768);
+export default function Contact({ embedMode = false }) {
+  const isMobileScreen = useIsMobile(900);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900);
 
   useEffect(() => {
@@ -92,6 +92,7 @@ export default function Contact() {
 
   const [selectedDesk, setSelectedDesk] = useState(null);
   const [activeMobileDesk, setActiveMobileDesk] = useState('gen');
+  const [mobileRequestedDesk, setMobileRequestedDesk] = useState(null);
   const [committed, setCommitted] = useState(false); // false | true | "closing"
   const [isFaqOpen, setIsFaqOpen] = useState(false);
   const [form, setForm] = useState({
@@ -362,14 +363,79 @@ export default function Contact() {
     </form>
   );
 
+  const handleMobileSend = useCallback(async (payload) => {
+    const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    if (!isLocal) {
+      const rateCheck = contactFormLimiter.tryConsume();
+      if (!rateCheck.allowed) {
+        throw new Error(`Too many submissions. Please wait ${rateCheck.retryAfter}s.`);
+      }
+    }
+
+    const tracker = getGlobalTracker();
+    const { humanScore, isHuman, reasons: behaviorReasons } = tracker.evaluate();
+    if (!isHuman) {
+      logSecurityEvent('BEHAVIOR_ANOMALY_DETECTED', { humanScore, reasons: behaviorReasons }, 'high').catch(() => {});
+      return;
+    }
+
+    const { isBot, score: botScore } = await runBotCheck({ logFn: logSecurityEvent });
+    if (isBot) return;
+
+    const challenge = generateChallenge(payload.email);
+    const { nonce, hash } = await computePow(challenge, 2);
+
+    const res = await fetch('/api/contact', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-portfolio-session': getSessionToken(),
+      },
+      body: JSON.stringify({
+        name: payload.name,
+        email: payload.email,
+        message: payload.message,
+        inquiry_type: payload.topicTitle,
+        company: payload.extraValue || '',
+        pow_nonce: nonce,
+        pow_hash: hash,
+        human_score: humanScore,
+        bot_score: botScore,
+      }),
+    });
+
+    if (!res.ok) throw new Error('Failed to deliver message. Please try again.');
+    tracker.reset();
+    fireContactSuccessConfetti({
+      deskColor: payload.color,
+      origin: { x: 0.5, y: 0.45 },
+    });
+  }, []);
+
   if (isMobileScreen) {
     return (
-      <div className="contact-mobile-wrapper" style={{ height: '100%', width: '100%', overflow: 'hidden' }}>
-        <ContactMobile onOpenFaq={() => setIsFaqOpen(true)} />
+      <div
+        className="contact-mobile-wrapper"
+        style={{
+          height: 'auto',
+          width: '100%',
+          overflow: 'visible',
+        }}
+      >
+        <ContactMobile
+          onOpenFaq={() => setIsFaqOpen(true)}
+          onSend={handleMobileSend}
+          requestedDesk={mobileRequestedDesk}
+          onRequestedDeskHandled={() => setMobileRequestedDesk(null)}
+          embedMode={embedMode}
+        />
         <ContactFaqDrawer
           isOpen={isFaqOpen}
           onClose={() => setIsFaqOpen(false)}
-          onSelectDesk={() => setIsFaqOpen(false)}
+          onSelectDesk={(deskId) => {
+            setIsFaqOpen(false);
+            setMobileRequestedDesk(deskId || 'gen');
+          }}
         />
       </div>
     );

@@ -11,12 +11,13 @@
  * - Light / Dark mode responsive archival styling
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, m, AnimatePresence } from 'framer-motion';
 import {
   Search,
   X,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Check,
   Share2,
   Maximize2,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import useRealtimeData from '../hooks/useRealtimeData';
 import { useTheme } from '../context/ThemeContext';
+import { PRESS_TAP, VARIANTS, VIEWPORT_ONCE, useReducedMotion } from '../styles/motion';
 
 /* ─── Default Archival Moments — Sujith Thota ─────────────────────────────────── */
 const DEFAULT_MOMENTS = [
@@ -416,17 +418,28 @@ function MotionLightbox({
 }
 
 /* ─── Main Moments Page — Motion Carousel + Lightbox ───────────────────────────── */
-export default function Moments() {
+export default function Moments({ embedMode = false }) {
+  const reduced = useReducedMotion();
   const { theme } = useTheme();
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [activeLightboxId, setActiveLightboxId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
+  const [gridExpanded, setGridExpanded] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 900
+  );
 
   const containerRef = useRef(null);
   const thumbDockRef = useRef(null);
   const [containerWidth, setContainerWidth] = useState(1100);
+
+  useEffect(() => {
+    const onResize = () => setIsMobileViewport(window.innerWidth <= 900);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   // Sync real-time DB moments with fallback defaults
   const { data: dbMoments } = useRealtimeData('moments', { orderColumn: 'display_order', ascending: true });
@@ -654,33 +667,37 @@ export default function Moments() {
   return (
     <>
       <style>{CAROUSEL_LIGHTBOX_CSS}</style>
-      <div className={'mc-page' + (theme === 'light' ? ' mc-light' : '')}>
+      <div className={'mc-page' + (theme === 'light' ? ' mc-light' : '') + (isMobileViewport || embedMode ? ' mc-page--mobile' : '')}>
 
         {/* ── 1. Header with Title & Metrics ── */}
-        <header className="mc-header">
-          <div className="mc-hero-left">
-            <h1 className="mc-title">Life in moments</h1>
-          </div>
-          <div className="mc-metrics">
-            <AnimatedMetric value={metrics.total} label="moments" />
-            <AnimatedMetric value={metrics.milestones} label="milestones" />
-            <AnimatedMetric value={metrics.photos} label="photos" />
-            <AnimatedMetric value={metrics.reactions} label="reactions" />
-          </div>
-        </header>
+        {!(isMobileViewport && embedMode) && (
+          <header className="mc-header">
+            <div className="mc-hero-left">
+              <h1 className="mc-title">Life in moments</h1>
+            </div>
+            <div className="mc-metrics">
+              <AnimatedMetric value={metrics.total} label="moments" />
+              <AnimatedMetric value={metrics.milestones} label="milestones" />
+              <AnimatedMetric value={metrics.photos} label="photos" />
+              <AnimatedMetric value={metrics.reactions} label="reactions" />
+            </div>
+          </header>
+        )}
 
         {/* ── 2. Toolbar: Search + Category Tabs + Navigation Arrows ── */}
-        <nav className="mc-toolbar">
+        <nav className="mc-toolbar" aria-label="Moments filters">
           <div className="search-line">
-            <Search size={14} className="search-glyph" />
+            <Search size={14} className="search-glyph" aria-hidden="true" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="search tag, place, keyword..."
+              aria-label="Search moments"
             />
             {searchTerm && (
               <button
+                type="button"
                 className="clear-btn"
                 onClick={() => setSearchTerm('')}
                 aria-label="Clear search"
@@ -690,48 +707,169 @@ export default function Moments() {
             )}
           </div>
 
-          <div className="mc-tabs">
+          <div className="mc-tabs" role="tablist" aria-label="Moment categories">
             {[
               ['all', 'all'],
               ['milestones', 'milestones'],
               ['travel', 'travel & life'],
               ['inspirations', 'inspirations'],
               ['dev', 'dev & projects'],
-            ].map(([k, lbl]) => (
-              <button
-                key={k}
-                className={'mc-tab' + (activeFilter === k ? ' active' : '')}
-                onClick={() => setActiveFilter(k)}
-              >
-                {lbl}
-              </button>
-            ))}
+            ].map(([k, lbl]) => {
+              const isSelected = activeFilter === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  className={'mc-tab' + (isSelected ? ' active' : '')}
+                  onClick={() => setActiveFilter(k)}
+                >
+                  {isMobileViewport && isSelected && (
+                    <m.span
+                      layoutId="mcf-moments-tab-pill"
+                      className="mc-tab-pill-bg"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span style={{ position: 'relative', zIndex: 1 }}>{lbl}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="mc-nav-ctrl">
-            <button
-              className="mc-nav-btn"
-              onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-              disabled={activeIndex === 0}
-              aria-label="Previous Moment"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <span className="mc-counter">
-              {visible.length > 0 ? `${activeIndex + 1} / ${visible.length}` : '—'}
-            </span>
-            <button
-              className="mc-nav-btn"
-              onClick={() => setActiveIndex((i) => Math.min(visible.length - 1, i + 1))}
-              disabled={activeIndex >= visible.length - 1}
-              aria-label="Next Moment"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
+          {!isMobileViewport && (
+            <div className="mc-nav-ctrl">
+              <button
+                className="mc-nav-btn"
+                onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+                disabled={activeIndex === 0}
+                aria-label="Previous Moment"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span className="mc-counter">
+                {visible.length > 0 ? `${activeIndex + 1} / ${visible.length}` : '—'}
+              </span>
+              <button
+                className="mc-nav-btn"
+                onClick={() => setActiveIndex((i) => Math.min(visible.length - 1, i + 1))}
+                disabled={activeIndex >= visible.length - 1}
+                aria-label="Next Moment"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
         </nav>
 
-        {/* ── 3. Main Stage: Motion Carousel Track ── */}
+        {/* ── 3. Main Stage: 2-Column Grid (Mobile) or Motion Carousel (Desktop) ── */}
+        {isMobileViewport ? (
+          <div className="mcf-moments-stage">
+            {visible.length === 0 ? (
+              <div className="mc-empty-state">
+                <p className="empty-title">no moments found</p>
+                <p className="empty-desc">Try clearing your search or switching categories.</p>
+                <button
+                  type="button"
+                  className="empty-reset"
+                  onClick={() => { setActiveFilter('all'); setSearchTerm(''); }}
+                >
+                  Reset Filters
+                </button>
+              </div>
+            ) : (() => {
+              const INITIAL_TILES = 6;
+              const displayedMoments = gridExpanded ? visible : visible.slice(0, INITIAL_TILES);
+              const hiddenTiles = Math.max(0, visible.length - INITIAL_TILES);
+
+              return (
+                <div className="mcf-moments-wrap">
+                  <m.div
+                    className="mcf-moments-grid"
+                    variants={reduced ? undefined : VARIANTS.stagger}
+                    initial={reduced ? false : 'hidden'}
+                    whileInView={reduced ? undefined : 'visible'}
+                    viewport={VIEWPORT_ONCE}
+                  >
+                    {displayedMoments.map((item, idx) => {
+                      const img = item._resolvedImg;
+                      const totalReacts = Object.values(
+                        reactions[item.id] || item.baseReactions || {}
+                      ).reduce((a, b) => a + (Number(b) || 0), 0);
+
+                      return (
+                        <m.button
+                          key={item.id || idx}
+                          type="button"
+                          whileTap={reduced ? undefined : PRESS_TAP}
+                          className={`mcf-moment-tile${img ? '' : ' is-quote'}`}
+                          onClick={() => {
+                            const fullIdx = visible.findIndex((x) => x.id === item.id);
+                            if (fullIdx !== -1) setActiveIndex(fullIdx);
+                            setActiveLightboxId(item.id);
+                          }}
+                          aria-label={`${item.title}, ${item.date}. Open moment`}
+                        >
+                          {img ? (
+                            <>
+                              <img
+                                src={img}
+                                alt={item.title}
+                                className="mcf-moment-img"
+                                loading="lazy"
+                                decoding="async"
+                                onError={(e) => {
+                                  e.currentTarget.onerror = null;
+                                  e.currentTarget.src = FALLBACKS[item.type] || FALLBACKS.milestone;
+                                }}
+                              />
+                              <div className="mcf-moment-scrim" aria-hidden="true" />
+                              <span className="mcf-moment-date">{item.date}</span>
+                              <div className="mcf-moment-meta">
+                                <span className="mcf-moment-title">{item.title}</span>
+                                <span className="mcf-moment-loc tnum">
+                                  {item.location || `${totalReacts} reactions`}
+                                </span>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="mcf-moment-quote-card">
+                              <span className="mcf-moment-date mcf-moment-date--inline tnum">{item.date}</span>
+                              <p className="mcf-moment-quote">&ldquo;{item.description}&rdquo;</p>
+                              <span className="mcf-moment-quote-ttl">{item.title}</span>
+                            </div>
+                          )}
+                        </m.button>
+                      );
+                    })}
+                  </m.div>
+
+                  {hiddenTiles > 0 && (
+                    <m.button
+                      type="button"
+                      whileTap={reduced ? undefined : PRESS_TAP}
+                      className="mcf-moments-toggle"
+                      aria-expanded={gridExpanded}
+                      onClick={() => setGridExpanded((v) => !v)}
+                    >
+                      <span>{gridExpanded ? 'Show fewer moments' : `View all ${visible.length} moments (+${hiddenTiles})`}</span>
+                      <ChevronDown
+                        size={14}
+                        aria-hidden="true"
+                        style={{
+                          transform: gridExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                          transition: 'transform 0.2s ease',
+                        }}
+                      />
+                    </m.button>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        ) : (
         <main className="mc-stage" ref={containerRef}>
           {visible.length === 0 ? (
             <div className="mc-empty-state">
@@ -973,6 +1111,7 @@ export default function Moments() {
             </div>
           )}
         </main>
+        )}
 
         {/* ── 5. Motion Lightbox Overlay Modal ── */}
         <AnimatePresence>
@@ -1009,18 +1148,229 @@ const CAROUSEL_LIGHTBOX_CSS = `
 @keyframes pulseGlow { 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
 @keyframes mcLiveDot { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.55); } 70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
 
-/* Main layout overrides to preserve full screen single-view experience */
-.main-content:has(#moments) {
-  overflow-y: hidden !important;
+/* Desktop-only layout override to preserve full-screen carousel view */
+@media (min-width: 901px) {
+  .main-content:has(#moments) {
+    overflow-y: hidden !important;
+  }
+  #moments {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
 }
-#moments {
-  display: flex !important;
-  flex-direction: column !important;
-  flex: 1 1 0% !important;
-  min-height: 0 !important;
-  height: 100% !important;
-  padding: 0 !important;
-  margin: 0 !important;
+
+.mc-page--mobile {
+  height: auto !important;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+.mc-page--mobile .mc-toolbar {
+  padding: 0 0 10px !important;
+  border-bottom: none !important;
+  background: transparent !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mc-page--mobile .mc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mcf-moments-stage {
+  width: 100%;
+}
+
+.mcf-moments-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mcf-moments-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.mcf-moment-tile {
+  position: relative;
+  border-radius: var(--r-20, 20px);
+  overflow: hidden;
+  border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
+  background: var(--mob-surface-1, #ffffff);
+  box-shadow: var(--elev-1);
+  padding: 0;
+  aspect-ratio: 4 / 5;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcf-moment-tile:focus-visible {
+  outline: 2px solid var(--accent-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+.mcf-moment-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mcf-moment-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.1) 0%, rgba(15, 23, 42, 0.08) 45%, rgba(15, 23, 42, 0.84) 100%);
+  pointer-events: none;
+}
+
+.mcf-moment-date {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.mcf-moment-date--inline {
+  position: static;
+  align-self: flex-start;
+  background: rgba(37, 99, 235, 0.24);
+  color: #93c5fd;
+  border-color: rgba(147, 197, 253, 0.25);
+}
+
+.mcf-moment-meta {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mcf-moment-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mcf-moment-loc {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Stripe-inspired Midnight Editorial Pull Quote Tile */
+.mcf-moment-quote-card {
+  flex: 1;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  background: #0a1020;
+  border-left: 2px solid var(--accent-primary, #2563eb);
+}
+
+.mcf-moment-quote {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.42;
+  color: #f8fafc;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mcf-moment-quote-ttl {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 6px;
+}
+
+.mc-page--mobile .mc-toolbar {
+  padding: 0 0 12px;
+  background: transparent;
+  border-bottom: none;
+  gap: 9px;
+}
+
+.mc-page--mobile .mc-tabs {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  gap: 6px;
+}
+
+.mc-page--mobile .mc-tab {
+  position: relative;
+  border-color: var(--mob-line, rgba(15, 23, 42, 0.1));
+  background: var(--mob-surface-1, #ffffff);
+  color: var(--mob-ink-2, #475569);
+}
+
+.mc-page--mobile .mc-tab.active {
+  background: transparent;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.mc-tab-pill-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--accent-primary, #2563eb);
+  z-index: 0;
+}
+
+.mcf-moments-toggle {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 15px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid var(--mob-line-strong, rgba(15, 23, 42, 0.16));
+  background: var(--mob-surface-1, #ffffff);
+  color: var(--mob-ink, #0f172a);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--elev-1);
 }
 
 /* Root Page Container — mapped onto the global portfolio tokens */

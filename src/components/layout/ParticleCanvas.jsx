@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { useTheme } from '../../context/ThemeContext';
+import useDeviceTier from '../../hooks/useDeviceTier';
 
 export default function ParticleCanvas() {
   const canvasRef = useRef(null);
   const { theme } = useTheme();
+  const tier = useDeviceTier();
 
   useEffect(() => {
+    if (tier === 'low') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -94,7 +97,9 @@ export default function ParticleCanvas() {
       clearTimeout(scrollTimeout);
       cancelAnimationFrame(animationId);
     };
-  }, []);
+  }, [tier]);
+
+  if (tier === 'low') return null;
 
   return (
     <canvas

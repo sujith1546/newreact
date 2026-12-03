@@ -8,6 +8,10 @@ import {
 } from 'lucide-react';
 import { ScrollReveal, RollingText } from '../components';
 import useRealtimeData from '../hooks/useRealtimeData';
+import useBottomSheetBehavior from '../hooks/useBottomSheetBehavior';
+import { SPRINGS, useReducedMotion } from '../styles/motion';
+import MobileScrollTimeline from '../components/mobile/MobileScrollTimeline';
+import haptic from '../lib/haptics';
 
 const iconMap = {
   'School': School,
@@ -401,7 +405,7 @@ function EducationCard({ item, index, activeIndex, flippedIndex, onCardClick, on
   );
 }
 
-export default function Education() {
+export default function Education({ embedMode = false }) {
   const { data: rawEducation, loading } = useRealtimeData('education', { orderColumn: 'display_order', ascending: true });
   const [timelineData, setTimelineData] = useState(DEFAULT_EDUCATION);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -414,6 +418,15 @@ export default function Education() {
   const [mobileActiveIdx, setMobileActiveIdx] = useState(0);
   const mobileTrackRef = useRef(null);
   const dragControls = useDragControls();
+  const dsheetRef = useRef(null);
+  const reduced = useReducedMotion();
+
+  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
+    open: Boolean(selectedItem && isMobile),
+    onClose: () => setSelectedItem(null),
+    sheetRef: dsheetRef,
+    sheetKey: `edu-${selectedItem?.id || 'sheet'}`,
+  });
 
   const handleMobileScroll = () => {
     const track = mobileTrackRef.current;
@@ -1899,9 +1912,24 @@ export default function Education() {
 
         {/* Horizontal Progress Rail */}
         {loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}>
-            <Loader2 className="spin" size={32} color="var(--primary-blue)" />
-          </div>
+          isMobile ? (
+            <div className="mcf-timeline-skel" aria-busy="true" aria-label="Loading education timeline">
+              <div className="mcf-timeline-skel-card">
+                <div className="mcf-shimmer-line" style={{ width: '36%', height: 12 }} />
+                <div className="mcf-shimmer-line" style={{ width: '70%', height: 18 }} />
+                <div className="mcf-shimmer-line" style={{ width: '88%', height: 12 }} />
+              </div>
+              <div className="mcf-timeline-skel-card">
+                <div className="mcf-shimmer-line" style={{ width: '40%', height: 12 }} />
+                <div className="mcf-shimmer-line" style={{ width: '64%', height: 18 }} />
+                <div className="mcf-shimmer-line" style={{ width: '82%', height: 12 }} />
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}>
+              <Loader2 className="spin" size={32} color="var(--primary-blue)" />
+            </div>
+          )
         ) : timelineData.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
             No education entries found.
@@ -1966,137 +1994,47 @@ export default function Education() {
               ))}
             </motion.div>
 
-            {/* ── MOBILE SNAP CAROUSEL VIEW ── */}
+            {/* ── MOBILE SCROLL-DRAWN VERTICAL TIMELINE VIEW ── */}
             {isMobile && (
               <div className="edu-mobile-wrap">
-                {/* Mobile Hero Header */}
-                <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-                  <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
-                    ACADEMIC FOUNDATION
-                  </p>
-                  <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
-                    Degrees, Honors &amp; Studies
-                  </h1>
-                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
-                    Swipe to explore academic milestones, university coursework, and honors.
-                  </p>
-                </div>
-
-                {/* Header with Title & Controls */}
-                <div className="edu-mobile-header">
-                  <div className="edu-mobile-title-wrap">
-                    <div className="edu-mobile-icon-box">
-                      <GraduationCap size={15} />
-                    </div>
-                    <div>
-                      <h2 className="edu-mobile-heading">Academic Journey</h2>
-                      <p className="edu-mobile-sub">Degrees, milestones &amp; academic honors</p>
-                    </div>
+                {!embedMode && (
+                  <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+                    <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
+                      ACADEMIC FOUNDATION
+                    </p>
+                    <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
+                      Degrees, Honors &amp; Studies
+                    </h1>
+                    <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
+                      Explore academic milestones, university coursework, and honors.
+                    </p>
                   </div>
-                  <div className="edu-mobile-controls">
-                    <span className="edu-mobile-counter">
-                      {mobileActiveIdx + 1} / {timelineData.length}
-                    </span>
-                    <button
-                      className="edu-nav-btn"
-                      onClick={() => scrollToMobileStage(Math.max(0, mobileActiveIdx - 1))}
-                      disabled={mobileActiveIdx === 0}
-                      aria-label="Previous education milestone"
-                    >
-                      <ChevronLeft size={14} />
-                    </button>
-                    <button
-                      className="edu-nav-btn"
-                      onClick={() => scrollToMobileStage(Math.min(timelineData.length - 1, mobileActiveIdx + 1))}
-                      disabled={mobileActiveIdx === timelineData.length - 1}
-                      aria-label="Next education milestone"
-                    >
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                </div>
+                )}
 
-                {/* Horizontal Snap Track */}
-                <div className="edu-mobile-track" ref={mobileTrackRef} onScroll={handleMobileScroll}>
-                  {timelineData.map((item, index) => {
-                    const Icon = iconMap[item.icon_class] || School;
-                    const isBTech = (item.title || '').toLowerCase().includes('b.tech') || (item.title || '').toLowerCase().includes('computer');
-                    const badgeTheme = isBTech ? 'blue' : index === 1 ? 'purple' : 'green';
+                <MobileScrollTimeline
+                  items={timelineData.map((item, idx) => {
                     const highlights = Array.isArray(item.highlights)
                       ? item.highlights.slice(0, 4)
                       : typeof item.highlights === 'string'
                         ? item.highlights.split(',').slice(0, 4).map(h => h.trim())
                         : [];
 
-                    return (
-                      <div
-                        key={item.id || index}
-                        className="medu-snap-card"
-                        onClick={() => setSelectedItem(item)}
-                      >
-                        {/* Top Row: Year/Stage Badge + Score Badge */}
-                        <div className="medu-snap-top">
-                          <div className={`medu-snap-badge medu-snap-badge--${badgeTheme}`}>
-                            <span className="medu-badge-dot" />
-                            {item.year || item.shortLabel || 'Milestone'}
-                          </div>
-                          {item.score && (
-                            <div className="medu-snap-score">
-                              <Trophy size={10} style={{ color: '#F59E0B' }} />
-                              <span>{item.score}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Title */}
-                        <h3 className="medu-snap-title">{item.title}</h3>
-
-                        {/* Institution & Location */}
-                        <p className="medu-snap-inst">
-                          <MapPin size={10} style={{ flexShrink: 0 }} />
-                          <span>{item.institution}{item.location ? ` · ${item.location}` : ''}</span>
-                        </p>
-
-                        {/* Description */}
-                        <p className="medu-snap-desc">{item.description}</p>
-
-                        {/* Highlights / Coursework Tags */}
-                        {highlights.length > 0 && (
-                          <div className="medu-snap-tags">
-                            {highlights.map(h => (
-                              <span key={h} className="medu-snap-tag">
-                                {h}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Action Row */}
-                        <div className="medu-snap-actions" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            className="medu-snap-action-btn"
-                            onClick={() => setSelectedItem(item)}
-                          >
-                            <span>View Breakdown</span>
-                            <ChevronRight size={12} />
-                          </button>
-                        </div>
-                      </div>
-                    );
+                    return {
+                      id: String(item.id || idx),
+                      badge: item.year || item.shortLabel || 'Milestone',
+                      title: item.title,
+                      subtitle: `${item.institution}${item.location ? ` · ${item.location}` : ''}`,
+                      period: item.score || '',
+                      summary: item.description,
+                      chips: highlights,
+                      accent: item.color || '#2563eb',
+                      actionLabel: 'View Breakdown',
+                      raw: item,
+                    };
                   })}
-                </div>
-
-                {/* Pagination Dots */}
-                <div className="edu-mobile-dots">
-                  {timelineData.map((_, i) => (
-                    <button
-                      key={i}
-                      className={`edu-mobile-dot ${i === mobileActiveIdx ? 'active' : ''}`}
-                      onClick={() => scrollToMobileStage(i)}
-                      aria-label={`Go to stage ${i + 1}`}
-                    />
-                  ))}
-                </div>
+                  onSelect={(item) => setSelectedItem(item.raw)}
+                  renderBadgeIcon={() => <GraduationCap size={10} />}
+                />
 
                 {/* Academic Specialization Bento Hub */}
                 <div className="edu-bento-hub">
@@ -2138,21 +2076,28 @@ export default function Education() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.22, ease: 'easeOut' }}
+                  transition={{ duration: reduced ? 0.1 : 0.22, ease: 'easeOut' }}
+                  style={reduced ? undefined : { opacity: backdropOpacity }}
                   onClick={() => setSelectedItem(null)}
                 />
                 <motion.div
+                  ref={dsheetRef}
+                  tabIndex={-1}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={selectedItem.title}
                   className="dsheet"
-                  initial={{ y: '100%' }}
-                  animate={{ y: 0 }}
-                  exit={{ y: '100%', transition: { duration: 0.22, ease: [0.32, 0.72, 0, 1] } }}
-                  transition={{ type: 'spring', damping: 30, stiffness: 320, mass: 0.85 }}
-                  drag="y"
+                  initial={reduced ? { opacity: 0 } : { y: '100%' }}
+                  animate={reduced ? { opacity: 1 } : { y: 0 }}
+                  exit={reduced ? { opacity: 0 } : { y: '100%' }}
+                  transition={reduced ? { duration: 0.12 } : SPRINGS.snappy}
+                  drag={reduced ? false : 'y'}
                   dragControls={dragControls}
                   dragListener={false}
                   dragConstraints={{ top: 0, bottom: 0 }}
-                  dragElastic={{ top: 0, bottom: 0.5 }}
-                  onDragEnd={(_, info) => { if (info.offset.y > 100 || info.velocity.y > 500) setSelectedItem(null); }}
+                  dragElastic={{ top: 0.05, bottom: 0.42 }}
+                  onDragEnd={handleDragEnd}
+                  style={reduced ? undefined : { y: dragY }}
                 >
                   {/* Dedicated Touch Handle Bar */}
                   <div

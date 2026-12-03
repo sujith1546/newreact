@@ -5,15 +5,28 @@ import {
   Briefcase, Loader2, Calendar, Send, FileText, 
   Clock, ArrowRight, Building2, ChevronLeft, ChevronRight, X
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import useRealtimeData from '../hooks/useRealtimeData';
+import useBottomSheetBehavior from '../hooks/useBottomSheetBehavior';
+import { SPRINGS, PRESS_TAP, useReducedMotion } from '../styles/motion';
+import MobileScrollTimeline from '../components/mobile/MobileScrollTimeline';
 
-export default function Experience() {
+export default function Experience({ onNavClick, embedMode = false }) {
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth <= 900);
   const { data: experiences, loading } = useRealtimeData('experience', { orderColumn: 'display_order', ascending: true });
   const [selectedItem, setSelectedItem] = useState(null);
   const [activeExpIdx, setActiveExpIdx] = useState(0);
   const trackRef = useRef(null);
+  const dsheetRef = useRef(null);
+  const dragControls = useDragControls();
+  const reduced = useReducedMotion();
+
+  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
+    open: Boolean(selectedItem && isMobile),
+    onClose: () => setSelectedItem(null),
+    sheetRef: dsheetRef,
+    sheetKey: `exp-${selectedItem?.id || 'sheet'}`,
+  });
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 900);
@@ -695,7 +708,7 @@ export default function Experience() {
         )}
 
         {/* Mobile Hero Header */}
-        {isMobile && (
+        {isMobile && !embedMode && (
           <div style={{ textAlign: 'center', marginBottom: '16px' }}>
             <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
               CAREER TRAJECTORY
@@ -729,9 +742,24 @@ export default function Experience() {
         )}
 
         {loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
-            <Loader2 className="spin" size={32} color="var(--primary-blue)" />
-          </div>
+          isMobile ? (
+            <div className="mcf-timeline-skel" aria-busy="true" aria-label="Loading experience timeline">
+              <div className="mcf-timeline-skel-card">
+                <div className="mcf-shimmer-line" style={{ width: '38%', height: 12 }} />
+                <div className="mcf-shimmer-line" style={{ width: '72%', height: 18 }} />
+                <div className="mcf-shimmer-line" style={{ width: '90%', height: 12 }} />
+              </div>
+              <div className="mcf-timeline-skel-card">
+                <div className="mcf-shimmer-line" style={{ width: '34%', height: 12 }} />
+                <div className="mcf-shimmer-line" style={{ width: '66%', height: 18 }} />
+                <div className="mcf-shimmer-line" style={{ width: '84%', height: 12 }} />
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
+              <Loader2 className="spin" size={32} color="var(--primary-blue)" />
+            </div>
+          )
         ) : (!experiences || experiences.length === 0) ? (
           isMobile ? (
             /* ── MOBILE SEEKING OPPORTUNITIES CARD (Clean, Focused, Direct) ── */
@@ -769,22 +797,28 @@ export default function Experience() {
                   <span>Quick Response SLA · Replies within 24 hours</span>
                 </div>
 
-                {/* Action CTAs */}
-                <div className="exp-mob-actions">
-                  <button
+                      <div className="exp-mob-actions">
+                  <motion.button
+                    type="button"
+                    whileTap={reduced ? undefined : PRESS_TAP}
                     className="exp-mob-action-btn exp-mob-action-btn--primary"
-                    onClick={() => window.location.href = '/contact'}
+                    onClick={() => {
+                      if (onNavClick) onNavClick('contact');
+                      else window.dispatchEvent(new CustomEvent('navigate-section', { detail: { section: 'contact' } }));
+                    }}
                   >
                     <Send size={13} />
                     Get in Touch
-                  </button>
-                  <button
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={reduced ? undefined : PRESS_TAP}
                     className="exp-mob-action-btn exp-mob-action-btn--secondary"
                     onClick={() => window.dispatchEvent(new CustomEvent('open-resume'))}
                   >
                     <FileText size={13} />
                     View Resume
-                  </button>
+                  </motion.button>
                 </div>
               </motion.div>
             </div>
@@ -802,81 +836,33 @@ export default function Experience() {
           )
         ) : (
           isMobile ? (
-            /* ── MOBILE HORIZONTAL SNAP CAROUSEL (When records exist) ── */
-            <div className="exp-mobile-carousel-section">
-              <div className="exp-mobile-track-header">
-                <span className="exp-mobile-counter">
-                  {activeExpIdx + 1} / {experiences.length}
-                </span>
-                <div className="exp-mobile-nav-btns">
-                  <button
-                    className="exp-nav-btn"
-                    onClick={() => scrollToExp(Math.max(0, activeExpIdx - 1))}
-                    disabled={activeExpIdx === 0}
-                    aria-label="Previous experience"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
-                  <button
-                    className="exp-nav-btn"
-                    onClick={() => scrollToExp(Math.min(experiences.length - 1, activeExpIdx + 1))}
-                    disabled={activeExpIdx === experiences.length - 1}
-                    aria-label="Next experience"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="exp-mobile-track" ref={trackRef} onScroll={handleExpScroll}>
-                {experiences.map((exp, idx) => {
-                  let bullets = [];
-                  try {
-                    bullets = Array.isArray(exp.description_bullets)
-                      ? exp.description_bullets
-                      : (typeof exp.description_bullets === 'string' ? JSON.parse(exp.description_bullets) : []);
-                  } catch {
-                    bullets = [];
-                  }
-
-                  return (
-                    <div
-                      key={exp.id || idx}
-                      className="mexp-snap-card"
-                      onClick={() => setSelectedItem(exp)}
-                    >
-                      <div className="mexp-snap-top">
-                        <div className="mexp-company-badge">
-                          <Building2 size={11} />
-                          <span>{exp.company}</span>
-                        </div>
-                        <div className="mexp-tenure-pill">
-                          <Calendar size={10} />
-                          <span>{exp.start_date} – {exp.end_date || 'Present'}</span>
-                        </div>
-                      </div>
-
-                      <h3 className="mexp-snap-role">{exp.role}</h3>
-                      <p className="mexp-snap-company">{exp.company} {exp.is_education ? '(Education)' : ''}</p>
-
-                      {bullets && bullets.length > 0 && (
-                        <ul className="mexp-snap-bullets">
-                          {bullets.slice(0, 2).map((bullet, bIdx) => (
-                            <li key={bIdx}>{bullet}</li>
-                          ))}
-                        </ul>
-                      )}
-
-                      <div className="mexp-snap-footer">
-                        <span className="mexp-view-link">
-                          View Deliverables &amp; Tech <ArrowRight size={12} />
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            /* ── MOBILE SCROLL-DRAWN VERTICAL TIMELINE ── */
+            <MobileScrollTimeline
+              items={experiences.map((exp, idx) => {
+                let bullets = [];
+                try {
+                  bullets = Array.isArray(exp.description_bullets)
+                    ? exp.description_bullets
+                    : (typeof exp.description_bullets === 'string' ? JSON.parse(exp.description_bullets) : []);
+                } catch {
+                  bullets = [];
+                }
+                return {
+                  id: String(exp.id || idx),
+                  badge: exp.company,
+                  title: exp.role,
+                  subtitle: exp.is_education ? `${exp.company} · Academic` : exp.company,
+                  period: `${exp.start_date} – ${exp.end_date || 'Present'}`,
+                  summary: bullets?.[0] || 'Engineering deliverables and systems work.',
+                  chips: bullets?.slice(1, 3) || [],
+                  accent: exp.is_education ? '#10b981' : '#2563eb',
+                  actionLabel: 'Inspect role',
+                  raw: exp,
+                };
+              })}
+              onSelect={(item) => setSelectedItem(item.raw)}
+              renderBadgeIcon={() => <Building2 size={10} />}
+            />
           ) : (
             /* Desktop Timeline */
             <div className="timeline">
@@ -929,24 +915,44 @@ export default function Experience() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: reduced ? 0.1 : 0.2 }}
+                style={reduced ? undefined : { opacity: backdropOpacity }}
                 onClick={() => setSelectedItem(null)}
               />
               <motion.div
+                ref={dsheetRef}
+                tabIndex={-1}
+                role="dialog"
+                aria-modal="true"
+                aria-label={selectedItem.role || selectedItem.title}
                 className="dsheet"
-                initial={{ y: '100%' }}
-                animate={{ y: 0 }}
-                exit={{ y: '100%' }}
-                transition={{ type: 'spring', damping: 32, stiffness: 350, mass: 0.9 }}
-                drag="y"
+                initial={reduced ? { opacity: 0 } : { y: '100%' }}
+                animate={reduced ? { opacity: 1 } : { y: 0 }}
+                exit={reduced ? { opacity: 0 } : { y: '100%' }}
+                transition={reduced ? { duration: 0.12 } : SPRINGS.snappy}
+                drag={reduced ? false : 'y'}
+                dragControls={dragControls}
+                dragListener={false}
                 dragConstraints={{ top: 0, bottom: 0 }}
-                dragElastic={{ top: 0, bottom: 0.4 }}
-                onDragEnd={(_, info) => {
-                  if (info.offset.y > 120 || info.velocity.y > 600) setSelectedItem(null);
-                }}
+                dragElastic={{ top: 0.05, bottom: 0.42 }}
+                onDragEnd={handleDragEnd}
+                style={reduced ? undefined : { y: dragY }}
               >
-                <div className="dsheet-handle" />
+                <div
+                  onPointerDown={(e) => {
+                    if (!reduced) dragControls.start(e);
+                  }}
+                  style={{ touchAction: 'none', cursor: 'grab' }}
+                >
+                  <div className="dsheet-handle" />
+                </div>
 
-                <div className="dsheet-header">
+                <div
+                  className="dsheet-header"
+                  onPointerDown={(e) => {
+                    if (!e.target.closest('button') && !reduced) dragControls.start(e);
+                  }}
+                >
                   <div className="dsheet-title">
                     <h3>{selectedItem.role || selectedItem.title}</h3>
                     <p>{selectedItem.company || 'Experience Record'}</p>

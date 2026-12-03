@@ -381,13 +381,19 @@ function CareerTimeline() {
 
 
 /* ═══════════════════════════ MAIN ═══════════════════════════ */
-export default function About({ onNavClick }) {
+export default function About({ onNavClick, embedMode = false }) {
   const pageRef = useRef(null);
   const inView = useInView(pageRef, { once: true, amount: 0.1 });
   const daysCoding = useDaysCoding('2021-06-01');
   const localTime = useLocalTime();
   const { triggerIsland } = useIsland() || {};
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [timelineExpanded, setTimelineExpanded] = useState(false);
+
+  const countYears = useCountUp(3.5, 1000, 1, inView);
+  const countProjects = Math.floor(useCountUp(10, 1000, 0, inView));
+  const countDsa = Math.floor(useCountUp(200, 1000, 0, inView));
+  const countCgpa = useCountUp(8.7, 1000, 1, inView);
 
   const handleCopyEmail = () => {
     try {
@@ -778,12 +784,256 @@ export default function About({ onNavClick }) {
           .ab-github-wrapper { flex: none; overflow: visible; }
           .ab-github-wrapper > * { height: auto; }
           .ab-row1 { grid-template-columns: 1fr; }
-          .ab-stats-grid { grid-template-columns: repeat(4, 1fr); }
+          .ab-bento-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
+          .ab-stats-grid { grid-template-columns: repeat(2, 1fr); }
           .ab-actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
           .ab-btn-primary, .ab-btn-secondary { padding: 10px 14px; font-size: 12.5px; }
         }
+
+        /* ── Stripe Architectural Rows Layout for Mobile Continuous Feed ── */
+        .ab-mobile-root {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+          width: 100%;
+          box-sizing: border-box;
+        }
+
+        .ab-mob-summary {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding-left: 12px;
+          border-left: 2px solid var(--accent-primary, #2563eb);
+        }
+
+        .ab-mob-eyebrow {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          font-size: 11px;
+          font-weight: 700;
+          color: var(--accent-primary, #2563eb);
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+        }
+
+        .ab-mob-tag {
+          padding: 2px 8px;
+          border-radius: var(--r-pill, 9999px);
+          border: 1px solid var(--mob-line-strong);
+          background: var(--mob-surface-1);
+          color: var(--mob-ink-2);
+          font-size: 10.5px;
+          font-weight: 600;
+          text-transform: none;
+          letter-spacing: 0;
+        }
+
+        .ab-mob-lead {
+          margin: 0;
+          font-size: 16.5px;
+          font-weight: 700;
+          line-height: 1.32;
+          letter-spacing: -0.02em;
+          color: var(--mob-ink);
+        }
+
+        .ab-mob-sub {
+          margin: 0;
+          font-size: 13px;
+          line-height: 1.48;
+          color: var(--mob-ink-2);
+        }
+
+        .ab-mob-ledger {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          border: 1px solid var(--mob-line);
+          border-radius: var(--r-12, 12px);
+          background: var(--mob-surface-1);
+          overflow: hidden;
+        }
+
+        .ab-mob-cell {
+          padding: 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          border-right: 1px solid var(--mob-line);
+          border-bottom: 1px solid var(--mob-line);
+        }
+
+        .ab-mob-cell:nth-child(2n) {
+          border-right: none;
+        }
+
+        .ab-mob-cell:nth-child(3),
+        .ab-mob-cell:nth-child(4) {
+          border-bottom: none;
+        }
+
+        .ab-mob-cell strong {
+          font-size: 18px;
+          font-weight: 700;
+          color: var(--mob-ink);
+          line-height: 1.1;
+          letter-spacing: -0.02em;
+        }
+
+        .ab-mob-cell span {
+          font-size: 11px;
+          color: var(--mob-muted);
+          font-weight: 500;
+        }
+
+        .ab-mob-pillars {
+          display: flex;
+          flex-direction: column;
+          border-top: 1px solid var(--mob-line);
+          border-bottom: 1px solid var(--mob-line);
+        }
+
+        .ab-mob-pillar-row {
+          padding: 13px 4px;
+          border-bottom: 1px solid var(--mob-line);
+          display: flex;
+          align-items: flex-start;
+          gap: 11px;
+        }
+
+        .ab-mob-pillar-row:last-child {
+          border-bottom: none;
+        }
+
+        .ab-mob-pillar-tick {
+          width: 3px;
+          height: 16px;
+          border-radius: 3px;
+          margin-top: 3px;
+          flex-shrink: 0;
+        }
+
+        .ab-mob-pillar-body {
+          min-width: 0;
+          flex: 1;
+        }
+
+        .ab-mob-pillar-body h3 {
+          margin: 0 0 3px;
+          font-size: 13.5px;
+          font-weight: 700;
+          color: var(--mob-ink);
+        }
+
+        .ab-mob-pillar-body p {
+          margin: 0;
+          font-size: 12.5px;
+          line-height: 1.45;
+          color: var(--mob-ink-2);
+        }
+
+        .ab-mob-tl-toggle {
+          width: 100%;
+          min-height: 42px;
+          padding: 8px 12px;
+          border-radius: var(--r-12, 12px);
+          border: 1px solid var(--mob-line-strong);
+          background: var(--mob-surface-1);
+          color: var(--mob-ink);
+          font-family: inherit;
+          font-size: 12.5px;
+          font-weight: 600;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          cursor: pointer;
+        }
+
+        .ab-mob-tl-action {
+          color: var(--accent-primary, #2563eb);
+          font-weight: 700;
+          font-size: 11.5px;
+        }
       `}</style>
 
+      {embedMode ? (
+        <div className="ab-mobile-root" ref={pageRef}>
+          <div className="ab-mob-summary">
+            <div className="ab-mob-eyebrow">
+              <span>B.Tech CSE · VIT Vellore</span>
+              <span className="ab-mob-tag tnum">{daysCoding.toLocaleString()}+ days coding</span>
+            </div>
+            <h3 className="ab-mob-lead">
+              Data science specialist bridging complex backend systems with crisp, responsive interfaces.
+            </h3>
+            <p className="ab-mob-sub">
+              Applied ML pipelines, production REST APIs, full-stack web applications, and 200+ solved DSA problems.
+            </p>
+          </div>
+
+          <div className="ab-mob-ledger tnum">
+            <div className="ab-mob-cell">
+              <strong>{countYears.toFixed(1)} yrs</strong>
+              <span>Engineering experience</span>
+            </div>
+            <div className="ab-mob-cell">
+              <strong>{countProjects}+</strong>
+              <span>Shipped web &amp; AI apps</span>
+            </div>
+            <div className="ab-mob-cell">
+              <strong>{countDsa}+</strong>
+              <span>Algorithmic problems</span>
+            </div>
+            <div className="ab-mob-cell">
+              <strong>{countCgpa.toFixed(1)} CGPA</strong>
+              <span>Computer Science degree</span>
+            </div>
+          </div>
+
+          <div className="ab-mob-pillars">
+            <div className="ab-mob-pillar-row">
+              <span className="ab-mob-pillar-tick" style={{ background: 'var(--accent-primary, #2563eb)' }} aria-hidden="true" />
+              <div className="ab-mob-pillar-body">
+                <h3>Applied AI &amp; Machine Learning</h3>
+                <p>Building privacy-first RAG pipelines, FinBERT sentiment models, and Scikit-learn / PyTorch workflows.</p>
+              </div>
+            </div>
+            <div className="ab-mob-pillar-row">
+              <span className="ab-mob-pillar-tick" style={{ background: 'var(--accent-secondary, #059669)' }} aria-hidden="true" />
+              <div className="ab-mob-pillar-body">
+                <h3>Full-Stack Architecture</h3>
+                <p>React, FastAPI, Supabase, and responsive mobile-first frontends engineered with tabular precision.</p>
+              </div>
+            </div>
+            <div className="ab-mob-pillar-row">
+              <span className="ab-mob-pillar-tick" style={{ background: '#7c3aed' }} aria-hidden="true" />
+              <div className="ab-mob-pillar-body">
+                <h3>Open for Roles</h3>
+                <p>Seeking Software Engineering, Data Science, and Applied AI opportunities starting cleanly on day one.</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              className="ab-mob-tl-toggle"
+              aria-expanded={timelineExpanded}
+              onClick={() => setTimelineExpanded((v) => !v)}
+            >
+              <span>View milestones breakdown</span>
+              <span className="ab-mob-tl-action">{timelineExpanded ? 'Hide' : 'Expand'}</span>
+            </button>
+            {timelineExpanded && (
+              <div className="ab-row2" style={{ marginTop: 10, padding: '12px 14px' }}>
+                <CareerTimeline />
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="ab-page" ref={pageRef}>
 
         {/* ══════════ Profile Card (Compact & Sleek) ══════════ */}
@@ -921,7 +1171,7 @@ export default function About({ onNavClick }) {
             }}>
               <Code2 size={14} style={{ color: 'var(--text-muted)' }} />
               <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
-                {useCountUp(3.5, 1000, 1, inView).toFixed(1)}
+                {countYears.toFixed(1)}
               </span>
               <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 500 }}>
                 years coding
@@ -940,7 +1190,7 @@ export default function About({ onNavClick }) {
             }}>
               <Folder size={14} style={{ color: 'var(--text-muted)' }} />
               <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
-                {Math.floor(useCountUp(10, 1000, 0, inView))}
+                {countProjects}
               </span>
               <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 500 }}>
                 projects
@@ -959,7 +1209,7 @@ export default function About({ onNavClick }) {
             }}>
               <FileText size={14} style={{ color: 'var(--text-muted)' }} />
               <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
-                {Math.floor(useCountUp(200, 1000, 0, inView))}
+                {countDsa}
               </span>
               <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 500 }}>
                 DSA solved
@@ -977,7 +1227,7 @@ export default function About({ onNavClick }) {
             }}>
               <GraduationCap size={14} style={{ color: 'var(--text-muted)' }} />
               <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>
-                {useCountUp(8.7, 1000, 1, inView).toFixed(1)}
+                {countCgpa.toFixed(1)}
               </span>
               <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 500 }}>
                 CGPA
@@ -1105,24 +1355,57 @@ export default function About({ onNavClick }) {
           </div>
         </motion.div>
 
-        {/* ══════════ ROW 2: Career Timeline ══════════ */}
-        <motion.div
-          className="ab-row2"
-          initial={{ opacity: 0, y: 10 }}
-          animate={inView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.4, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <p className="ab-section-label">
-            <span>Career path and milestones</span>
-          </p>
-          <CareerTimeline />
-        </motion.div>
+        {/* ══════════ ROW 2: Career Timeline (collapsible in mobile continuous feed) ══════════ */}
+        {embedMode ? (
+          <div className="ab-row2" style={{ padding: '12px 14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <p className="ab-section-label" style={{ margin: 0 }}>
+                <span>Career path and milestones</span>
+              </p>
+              <button
+                type="button"
+                aria-expanded={timelineExpanded}
+                onClick={() => setTimelineExpanded((v) => !v)}
+                style={{
+                  border: '1px solid var(--border-color)',
+                  background: 'var(--bg-primary)',
+                  color: 'var(--primary-blue)',
+                  borderRadius: '999px',
+                  padding: '5px 11px',
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {timelineExpanded ? 'Hide timeline' : 'Expand'}
+              </button>
+            </div>
+            {timelineExpanded && (
+              <div style={{ marginTop: 12 }}>
+                <CareerTimeline />
+              </div>
+            )}
+          </div>
+        ) : (
+          <motion.div
+            className="ab-row2"
+            initial={{ opacity: 0, y: 10 }}
+            animate={inView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.4, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <p className="ab-section-label">
+              <span>Career path and milestones</span>
+            </p>
+            <CareerTimeline />
+          </motion.div>
+        )}
 
 
 
 
 
       </div>
+      )}
     </ScrollReveal>
   );
 }

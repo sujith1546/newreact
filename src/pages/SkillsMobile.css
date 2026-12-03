@@ -13,16 +13,14 @@
   --bottomnav-h: 68px;
 
   width: 100%;
-  height: 100%;
-  height: calc(100dvh - var(--header-h) - var(--bottomnav-h));
-  max-height: calc(100dvh - var(--header-h) - var(--bottomnav-h));
+  height: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px 12px;
-  overflow: hidden;
+  gap: 12px;
+  padding: 4px 0 6px;
+  overflow: visible;
   box-sizing: border-box;
-  background: var(--sp-bg);
+  background: transparent;
   color: var(--sp-fg);
   font-variant-numeric: tabular-nums;
   font-family: inherit;
@@ -37,16 +35,15 @@
   --sp-track: #26262b;
 }
 
-/* Ensure parent #skills wrapper in PortfolioLayout doesn't add scrollbars */
+/* Relax container height lock inside continuous feed */
 @media (max-width: 900px) {
-  #skills.text-content:has(.sp) {
+  #skills.text-content:has(.sp),
+  #skills:has(.sp) {
     zoom: 1 !important;
-    height: 100% !important;
+    height: auto !important;
     min-height: 0 !important;
-    max-height: calc(100dvh - 48px - 68px) !important;
-    overflow: hidden !important;
-    padding: 0 !important;
-    margin: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
     display: flex !important;
     flex-direction: column !important;
   }
@@ -59,8 +56,15 @@
 .sp-intro h1 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 0; line-height: 1.2; color: var(--sp-fg); }
 .sp-intro p { margin: 3px 0 0; font-size: 11.5px; line-height: 1.35; color: var(--sp-mute); }
 
-/* Donut: a square that fits whatever space is left */
-.sp-wrap { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
+/* Donut: deterministic square that fits naturally inside continuous flow */
+.sp-wrap {
+  flex: none;
+  height: clamp(248px, 66vw, 296px);
+  width: 100%;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
 .sp-chart { position: relative; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
 .sp-chart svg { width: 100%; height: 100%; overflow: visible; }
 .sp-seg {
@@ -98,32 +102,120 @@
 .sp-insight i { width: 7px; height: 7px; border-radius: 50%; background: var(--ic, var(--sp-accent)); flex: none; }
 .sp-insight b { font-weight: 700; color: var(--sp-fg); }
 
-/* Category pills: 3 + 2 */
-.sp-pills { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-.sp-p {
-  grid-column: span 2; height: 56px; display: flex; flex-direction: column; justify-content: center; gap: 6px;
-  padding: 0 11px; text-align: left; cursor: pointer; font: inherit; color: var(--sp-fg);
-  border: 1px solid var(--sp-line); border-radius: 14px; background: var(--sp-card);
-  transition: transform .3s cubic-bezier(.34,1.56,.64,1), border-color .2s, box-shadow .2s;
+/* Hairline Tabular Skills Ledger (Stripe + Groww style) */
+.sp-ledger {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--mob-line, var(--sp-line));
+  border-radius: var(--r-20, 20px);
+  background: var(--mob-surface-1, var(--sp-card));
+  overflow: hidden;
+  box-shadow: var(--elev-1);
+}
+
+.sp-row {
+  width: 100%;
+  min-height: 52px;
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--mob-ink, var(--sp-fg));
+  border: none;
+  border-bottom: 1px solid var(--mob-line, var(--sp-line));
+  background: transparent;
   -webkit-tap-highlight-color: transparent;
 }
-.sp-p:nth-child(n+4) { grid-column: span 3; }
-.sp-p:active { transform: scale(.96); }
-.sp-p.sel { border-color: var(--c); box-shadow: 0 8px 18px -12px var(--c); }
-.sp-pt { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 600; color: var(--sp-mute); white-space: nowrap; }
-.sp-pt i { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--c); }
-/* Skill count as a small chip so it never runs into the name */
-.sp-pt em {
-  margin-left: auto; min-width: 16px; padding: 1px 5px; border-radius: 99px; text-align: center;
-  font-style: normal; font-size: 10px; font-weight: 700; color: var(--sp-mute); background: var(--sp-track);
+
+.sp-row:last-child {
+  border-bottom: none;
 }
-.sp-pb { display: flex; align-items: center; gap: 8px; }
-.sp-pb b { min-width: 30px; font-size: 14px; font-weight: 800; letter-spacing: -.02em; color: var(--sp-fg); }
-.sp-bar { flex: 1; height: 4px; overflow: hidden; border-radius: 4px; background: var(--sp-track); }
-.sp-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--c); transition: width 1s cubic-bezier(.22,1,.36,1) .5s; }
+
+.sp-row.sel {
+  background: color-mix(in srgb, var(--c) 6%, var(--mob-surface-1, var(--sp-card)));
+}
+
+.sp-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sp-pt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mob-ink, var(--sp-fg));
+}
+
+.sp-pt i {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.sp-row-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-row-meta em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--mob-muted, var(--sp-mute));
+}
+
+.sp-row-meta b {
+  min-width: 34px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mob-ink, var(--sp-fg));
+}
+
+.sp-row-chev {
+  color: var(--mob-muted, var(--sp-mute));
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.sp-row:active .sp-row-chev,
+.sp-row.sel .sp-row-chev {
+  transform: translate3d(3px, 0, 0);
+  color: var(--c);
+}
+
+.sp-bar {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--sp-track);
+}
+
+.sp-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 4px;
+  background: var(--c);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 0.85s cubic-bezier(.22,1,.36,1) .28s;
+}
 
 /* Focus + reduced motion */
-.sp-seg:focus-visible, .sp-p:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: 2px; }
+.sp-seg:focus-visible, .sp-row:focus-visible { outline: 2px solid var(--sp-accent); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {
   .sp *, .sp *::before { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
 }

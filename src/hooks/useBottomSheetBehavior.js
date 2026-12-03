@@ -1,0 +1,145 @@
+import { useEffect, useRef } from 'react';
+import { useMotionValue, useTransform } from 'framer-motion';
+
+/**
+ * Shared accessibility & drag physics controller for mobile bottom sheets.
+ * Handles Escape key, Tab/Shift+Tab focus trap, return-focus restoration,
+ * mobile back-gesture dismissal via popstate, and drag-distance backdrop fade.
+ */
+export default function useBottomSheetBehavior({
+  open,
+  onClose,
+  sheetRef,
+  sheetKey = 'sheet',
+  enableBackGesture = true,
+  dragCloseDistance = 240,
+}) {
+  const returnFocusRef = useRef(null);
+  const pushedHistoryRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const dragY = useMotionValue(0);
+  const backdropOpacity = useTransform(dragY, [0, dragCloseDistance], [1, 0.12]);
+
+  useEffect(() => {
+    if (!open) {
+      dragY.set(0);
+    }
+  }, [open, dragY]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    returnFocusRef.current = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = setTimeout(() => {
+      const container = sheetRef?.current;
+      if (!container) return;
+      const firstFocusable = container.querySelector(
+        'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (firstFocusable) {
+        firstFocusable.focus({ preventScroll: true });
+      } else {
+        container.focus?.({ preventScroll: true });
+      }
+    }, 30);
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current?.();
+        return;
+      }
+
+      if (e.key === 'Tab' && sheetRef?.current) {
+        const focusables = sheetRef.current.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown, true);
+
+    const token = `${sheetKey}-${Date.now()}`;
+    let handlePopState = null;
+
+    if (enableBackGesture && typeof window !== 'undefined' && window.innerWidth <= 900) {
+      try {
+        window.history.pushState({ ...(window.history.state || {}), __sheet: token }, '', window.location.href);
+        pushedHistoryRef.current = true;
+      } catch {
+        pushedHistoryRef.current = false;
+      }
+
+      handlePopState = () => {
+        if (pushedHistoryRef.current) {
+          pushedHistoryRef.current = false;
+          window.__mcfIgnorePopUntil = Date.now() + 300;
+          onCloseRef.current?.();
+        }
+      };
+      window.addEventListener('popstate', handlePopState);
+    }
+
+    return () => {
+      clearTimeout(focusTimer);
+      document.removeEventListener('keydown', handleKeyDown, true);
+      document.body.style.overflow = prevOverflow;
+
+      if (handlePopState) {
+        window.removeEventListener('popstate', handlePopState);
+      }
+
+      if (pushedHistoryRef.current && window.history.state?.__sheet === token) {
+        pushedHistoryRef.current = false;
+        window.__mcfIgnorePopUntil = Date.now() + 300;
+        try {
+          window.history.back();
+        } catch {
+          // Ignore sandbox history restrictions
+        }
+      }
+
+      const targetToFocus = returnFocusRef.current;
+      if (targetToFocus && typeof targetToFocus.focus === 'function' && targetToFocus.isConnected) {
+        setTimeout(() => {
+          try {
+            targetToFocus.focus({ preventScroll: true });
+          } catch {
+            // Focus restore best-effort
+          }
+        }, 0);
+      }
+    };
+  }, [open, sheetRef, sheetKey, enableBackGesture]);
+
+  const handleDragEnd = (_, info) => {
+    const offset = info?.offset?.y || 0;
+    const velocity = info?.velocity?.y || 0;
+    if (offset > 85 || velocity > 420) {
+      onCloseRef.current?.();
+    } else {
+      dragY.set(0);
+    }
+  };
+
+  return {
+    dragY,
+    backdropOpacity,
+    handleDragEnd,
+  };
+}

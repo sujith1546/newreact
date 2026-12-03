@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
-import { MotionConfig, motion, AnimatePresence } from 'framer-motion';
+import { LazyMotion, domAnimation, MotionConfig } from 'framer-motion';
 import { useTheme } from '../context/ThemeContext';
+import useDeviceTier from '../hooks/useDeviceTier';
 import AppProviders from './AppProviders';
 import AppRoutes from './routes';
 import {
@@ -73,6 +74,7 @@ function RoutedAppShell() {
 
 function AppContent() {
   const { reduceMotion } = useTheme();
+  useDeviceTier();
   const isSim = typeof window !== 'undefined' && (
     window.location.search.includes('preview=mobile') || 
     window.location.search.includes('sim=1')
@@ -169,24 +171,26 @@ function AppContent() {
   }, [isSim]);
 
   return (
-    <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
-      <SplashScreen isReady={appReady} />
-      
-      {showContent && (
-        <BrowserRouter>
-          <SiteDisabledGate>
-            <AnnouncementBanner />
-            <DynamicIsland />
-            <DevToolsDetector />
-            <PWAInstallPrompt />
-            <ErrorBoundary>
-              <RoutedAppShell />
-            </ErrorBoundary>
-          </SiteDisabledGate>
-          <GlobalAdminModal />
-        </BrowserRouter>
-      )}
-    </MotionConfig>
+    <LazyMotion features={domAnimation}>
+      <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
+        <SplashScreen isReady={appReady} />
+
+        {showContent && (
+          <BrowserRouter>
+            <SiteDisabledGate>
+              <AnnouncementBanner />
+              <DynamicIsland />
+              <DevToolsDetector />
+              <PWAInstallPrompt />
+              <ErrorBoundary>
+                <RoutedAppShell />
+              </ErrorBoundary>
+            </SiteDisabledGate>
+            <GlobalAdminModal />
+          </BrowserRouter>
+        )}
+      </MotionConfig>
+    </LazyMotion>
   );
 }
 

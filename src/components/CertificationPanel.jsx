@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useDragControls } from 'framer-motion';
+import useBottomSheetBehavior from '../hooks/useBottomSheetBehavior';
+import { SPRINGS, useReducedMotion } from '../styles/motion';
 import './CertificationPanel.css';
 
 const ShieldIcon = () => (
@@ -57,10 +60,33 @@ export default function CertificationPanel({ cert, onClose }) {
   const panelRef = useRef(null);
   const returnFocusRef = useRef(null);
   const imgRef = useRef(null);
+  const zoomedRef = useRef(false);
+  const dragControls = useDragControls();
+  const reduced = useReducedMotion();
   const [copied, setCopied] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  zoomedRef.current = zoomed;
   const [docRatio, setDocRatio] = useState(1.414);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 900
+  );
   const open = Boolean(cert);
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 900);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
+    open: Boolean(open && isMobile),
+    onClose: () => {
+      if (zoomedRef.current) setZoomed(false);
+      else onClose?.();
+    },
+    sheetRef: panelRef,
+    sheetKey: `cert-${cert?.id || cert?.credentialId || 'panel'}`,
+  });
 
   // Sync natural aspect ratio for current certificate image (including cached images)
   useEffect(() => {
@@ -71,9 +97,9 @@ export default function CertificationPanel({ cert, onClose }) {
     }
   }, [cert?.image]);
 
-  // Scroll lock and focus restoration for panel open/close
+  // Desktop scroll lock and focus restoration (mobile managed by useBottomSheetBehavior)
   useEffect(() => {
-    if (!open) return;
+    if (!open || isMobile) return;
     returnFocusRef.current = document.activeElement;
     panelRef.current?.focus();
     const prevOverflow = document.body.style.overflow;
@@ -83,11 +109,11 @@ export default function CertificationPanel({ cert, onClose }) {
       document.body.style.overflow = prevOverflow;
       returnFocusRef.current?.focus?.();
     };
-  }, [open]);
+  }, [open, isMobile]);
 
-  // Keyboard listener: Esc to close zoom or panel, Tab to cycle focus
+  // Desktop keyboard listener
   useEffect(() => {
-    if (!open) return;
+    if (!open || isMobile) return;
 
     const onKey = (e) => {
       if (e.key === 'Escape') {
@@ -115,9 +141,9 @@ export default function CertificationPanel({ cert, onClose }) {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose, zoomed]);
+  }, [open, isMobile, onClose, zoomed]);
 
-  if (!open) return null;
+  if (typeof document === 'undefined') return null;
 
   const copyId = async () => {
     try {
@@ -129,25 +155,64 @@ export default function CertificationPanel({ cert, onClose }) {
     }
   };
 
-  return createPortal(
-    <div
-      className="cv-root"
-      style={{
-        '--cv-accent': cert.accent || 'var(--primary-blue, #3b82f6)',
-        '--cv-accent-soft': cert.accentSoft || 'rgba(59, 130, 246, 0.12)',
-      }}
-    >
-      <div className="cv-backdrop" onClick={onClose} />
+  const sheetVariants = reduced
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.14 } }
+    : isMobile
+      ? { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: SPRINGS.snappy }
+      : { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' }, transition: { type: 'spring', damping: 32, stiffness: 340, mass: 0.85 } };
 
-      <aside
-        ref={panelRef}
-        className="cv-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cv-title"
-        tabIndex={-1}
-      >
-        <header className="cv-header">
+  return createPortal(
+    <AnimatePresence>
+      {open && cert && (
+        <div
+          className="cv-root"
+          style={{
+            '--cv-accent': cert.accent || 'var(--primary-blue, #3b82f6)',
+            '--cv-accent-soft': cert.accentSoft || 'rgba(59, 130, 246, 0.12)',
+          }}
+        >
+          <motion.div
+            className="cv-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduced ? 0.1 : 0.2 }}
+            style={isMobile && !reduced ? { opacity: backdropOpacity } : undefined}
+            onClick={onClose}
+          />
+
+          <motion.aside
+            ref={panelRef}
+            className={`cv-panel${isMobile ? ' cv-panel--mobile' : ''}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cv-title"
+            tabIndex={-1}
+            {...sheetVariants}
+            drag={isMobile && !reduced ? 'y' : false}
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.05, bottom: 0.42 }}
+            onDragEnd={isMobile ? handleDragEnd : undefined}
+            style={isMobile && !reduced ? { y: dragY } : undefined}
+          >
+            {isMobile && (
+              <div
+                className="cv-mob-drag"
+                onPointerDown={(e) => {
+                  if (!reduced) dragControls.start(e);
+                }}
+              >
+                <div className="cv-mob-grab" />
+              </div>
+            )}
+            <header
+              className="cv-header"
+              onPointerDown={isMobile ? (e) => {
+                if (!e.target.closest('button') && !reduced) dragControls.start(e);
+              } : undefined}
+            >
           <div className="cv-header-left">
             <div className="cv-chip">
               <ShieldIcon />
@@ -287,42 +352,44 @@ export default function CertificationPanel({ cert, onClose }) {
             </a>
           </div>
         </footer>
-      </aside>
+          </motion.aside>
 
-      {zoomed && (
-        <div
-          className="cv-zoom"
-          role="dialog"
-          aria-label="Certificate enlarged"
-          onClick={() => setZoomed(false)}
-          onContextMenu={(e) => { e.preventDefault(); return false; }}
-          onDragStart={(e) => { e.preventDefault(); return false; }}
-        >
-          <div
-            className="cv-zoom-inner"
-            onClick={(e) => e.stopPropagation()}
-            onContextMenu={(e) => { e.preventDefault(); return false; }}
-            onDragStart={(e) => { e.preventDefault(); return false; }}
-          >
-            <img
-              src={cert.image}
-              alt={`${cert.title} certificate, enlarged`}
-              draggable={false}
+          {zoomed && (
+            <div
+              className="cv-zoom"
+              role="dialog"
+              aria-label="Certificate enlarged"
+              onClick={() => setZoomed(false)}
               onContextMenu={(e) => { e.preventDefault(); return false; }}
               onDragStart={(e) => { e.preventDefault(); return false; }}
-            />
-          </div>
-          <button
-            type="button"
-            className="cv-zoom-close"
-            aria-label="Close zoom"
-            onClick={() => setZoomed(false)}
-          >
-            <CloseIcon />
-          </button>
+            >
+              <div
+                className="cv-zoom-inner"
+                onClick={(e) => e.stopPropagation()}
+                onContextMenu={(e) => { e.preventDefault(); return false; }}
+                onDragStart={(e) => { e.preventDefault(); return false; }}
+              >
+                <img
+                  src={cert.image}
+                  alt={`${cert.title} certificate, enlarged`}
+                  draggable={false}
+                  onContextMenu={(e) => { e.preventDefault(); return false; }}
+                  onDragStart={(e) => { e.preventDefault(); return false; }}
+                />
+              </div>
+              <button
+                type="button"
+                className="cv-zoom-close"
+                aria-label="Close zoom"
+                onClick={() => setZoomed(false)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+          )}
         </div>
       )}
-    </div>,
+    </AnimatePresence>,
     document.body
   );
 }

@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ScrollReveal, RollingText } from '../components';
-import { ChevronLeft, ChevronRight, ExternalLink, Zap, Brain, Code2, Database, Sparkles, Search, X, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, Zap, Brain, Code2, Database, Sparkles, Search, X, Star, ChevronDown, ArrowRight } from 'lucide-react';
 import { FaGithub } from 'react-icons/fa';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, m, AnimatePresence } from 'framer-motion';
 import useRealtimeData from '../hooks/useRealtimeData';
+import { getProjectCaseStudy } from '../data/projectBlueprints';
+import { DURATIONS, PRESS_TAP, SPRINGS, VARIANTS, VIEWPORT_ONCE, useReducedMotion } from '../styles/motion';
+import haptic from '../lib/haptics';
 
 // Modular Sub-Components
 import ProjectSkeleton from '../components/projects/ProjectSkeleton';
@@ -21,6 +24,27 @@ function getProjectCategory(project) {
   return "Data Science";
 }
 
+function projectMatchesCategory(project, filterCat) {
+  if (!filterCat || filterCat === 'All') return true;
+  const normCat = getProjectCategory(project).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const normFilter = filterCat.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (normCat === normFilter || normCat.includes(normFilter) || normFilter.includes(normCat)) return true;
+  const tags = Array.isArray(project?.tags) ? project.tags : [];
+  return tags.some((t) => {
+    const tl = String(t).toLowerCase();
+    if (filterCat === 'AI & ML') {
+      return tl.includes('ai') || tl.includes('ml') || tl.includes('rag') || tl.includes('nlp') || tl.includes('finbert') || tl.includes('gemini') || tl.includes('pytorch') || tl.includes('tensorflow');
+    }
+    if (filterCat === 'Full Stack') {
+      return tl.includes('react') || tl.includes('fastapi') || tl.includes('supabase') || tl.includes('node') || tl.includes('stack');
+    }
+    if (filterCat === 'Data Science') {
+      return tl.includes('data') || tl.includes('pandas') || tl.includes('scikit') || tl.includes('xgb') || tl.includes('lightgbm') || tl.includes('analytics');
+    }
+    return tl.includes(filterCat.toLowerCase());
+  });
+}
+
 function getBadgeTheme(category = '') {
   const c = category.toLowerCase();
   if (c.includes('ai') || c.includes('ml') || c.includes('nlp')) return 'purple';
@@ -28,188 +52,275 @@ function getBadgeTheme(category = '') {
   return 'green';
 }
 
-/* ─── Mobile Featured-Projects Carousel (Education snap-card mirror) ─── */
-function MobileCarousel({ projects, onOpen }) {
+/* ─── Inline SVG Metric Sparkline (animates on enter view) ─── */
+function ProjectSparkline({ theme = 'blue', seed = 0, reduced = false }) {
+  const strokeMap = {
+    blue: 'var(--accent-primary, #2563eb)',
+    purple: '#7c3aed',
+    green: 'var(--accent-secondary, #059669)',
+  };
+  const stroke = strokeMap[theme] || strokeMap.blue;
+  const variantPaths = [
+    'M2 15 L11 11 L20 13 L29 6 L38 8 L48 2',
+    'M2 14 L12 14 L21 9 L30 11 L39 5 L48 3',
+    'M2 16 L10 12 L20 7 L29 10 L38 4 L48 2',
+  ];
+  const d = variantPaths[seed % variantPaths.length];
+
+  return (
+    <svg width="50" height="18" viewBox="0 0 50 18" fill="none" aria-hidden="true">
+      <m.path
+        d={d}
+        stroke={stroke}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        initial={reduced ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.4 }}
+        whileInView={{ pathLength: 1, opacity: 1 }}
+        viewport={VIEWPORT_ONCE}
+        transition={reduced ? { duration: 0.01 } : { duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+      />
+    </svg>
+  );
+}
+
+/* ─── Interactive Inline Pipeline Micro-Demo (Stripe Showcase Technique) ─── */
+function ProjectPipelineDemo({ project, reduced }) {
+  const study = useMemo(() => getProjectCaseStudy(project), [project]);
+  const steps = (study?.pipeline || []).slice(0, 3);
   const [activeIdx, setActiveIdx] = useState(0);
-  const trackRef = useRef(null);
 
-  const handleScroll = () => {
-    if (!trackRef.current) return;
-    const { scrollLeft, offsetWidth } = trackRef.current;
-    const card = trackRef.current.querySelector('.mpj-feat-slide');
-    const cardWidth = card ? card.offsetWidth + 12 : offsetWidth * 0.85;
-    const idx = Math.round(scrollLeft / cardWidth);
-    setActiveIdx(Math.min(Math.max(0, idx), projects.length - 1));
-  };
+  if (steps.length === 0) return null;
+  const activeStep = steps[activeIdx] || steps[0];
 
-  const scrollTo = (idx) => {
-    if (!trackRef.current) return;
-    const cards = trackRef.current.querySelectorAll('.mpj-feat-slide');
-    if (cards[idx]) {
-      cards[idx].scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
-      setActiveIdx(idx);
-    }
-  };
+  return (
+    <div
+      className="mcf-proj-demo"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <div className="mcf-proj-demo-head">
+        <span className="mcf-proj-demo-kicker">Interactive pipeline</span>
+        {activeStep.latency && (
+          <span className="mcf-proj-demo-lat tnum">{activeStep.latency}</span>
+        )}
+      </div>
+
+      <div className="mcf-proj-demo-steps" role="tablist" aria-label="Pipeline stages">
+        {steps.map((st, idx) => {
+          const isCurrent = idx === activeIdx;
+          const shortName = String(st.name || st.label || `Step ${idx + 1}`).split(' ')[0];
+          return (
+            <button
+              key={`${st.name || idx}`}
+              type="button"
+              role="tab"
+              aria-selected={isCurrent}
+              className={`mcf-proj-demo-step${isCurrent ? ' is-active' : ''}`}
+              onClick={() => {
+                haptic.light();
+                setActiveIdx(idx);
+              }}
+            >
+              <span className="mcf-proj-demo-idx tnum">{idx + 1}</span>
+              <span>{shortName}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <AnimatePresence mode="wait">
+        <m.p
+          key={activeIdx}
+          className="mcf-proj-demo-note"
+          initial={reduced ? { opacity: 1 } : { opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+          transition={{ duration: reduced ? 0.01 : DURATIONS.fast }}
+        >
+          <strong>{activeStep.name}:</strong> {activeStep.note || activeStep.opLabel}
+        </m.p>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ─── Mobile Vertical Project Feed (3 cards + "View all N") ─── */
+function MobileProjectFeed({ projects, onOpen }) {
+  const reduced = useReducedMotion();
+  const [expanded, setExpanded] = useState(false);
 
   if (projects.length === 0) return null;
 
-  return (
-    <div>
-      {/* Header with Title & Controls matching Education */}
-      <div className="mpj-mobile-header">
-        <div className="mpj-mobile-title-wrap">
-          <div className="mpj-mobile-icon-box">
-            <Sparkles size={15} />
-          </div>
-          <div>
-            <h2 className="mpj-mobile-heading">Featured Projects</h2>
-            <p className="mpj-mobile-sub">Production apps &amp; intelligent systems</p>
-          </div>
-        </div>
-        <div className="mpj-mobile-controls">
-          <span className="mpj-mobile-counter">
-            {activeIdx + 1} / {projects.length}
-          </span>
-          <button
-            className="mpj-nav-btn"
-            onClick={() => scrollTo(Math.max(0, activeIdx - 1))}
-            disabled={activeIdx === 0}
-            aria-label="Previous project"
-          >
-            <ChevronLeft size={14} />
-          </button>
-          <button
-            className="mpj-nav-btn"
-            onClick={() => scrollTo(Math.min(projects.length - 1, activeIdx + 1))}
-            disabled={activeIdx === projects.length - 1}
-            aria-label="Next project"
-          >
-            <ChevronRight size={14} />
-          </button>
-        </div>
-      </div>
+  const INITIAL_COUNT = 3;
+  const visibleProjects = expanded ? projects : projects.slice(0, INITIAL_COUNT);
+  const hiddenCount = Math.max(0, projects.length - INITIAL_COUNT);
 
-      {/* Horizontal snap-scroll track */}
-      <div className="mpj-feat-track" ref={trackRef} onScroll={handleScroll}>
-        {projects.map((project, i) => {
+  return (
+    <div className="mcf-proj-wrap">
+      <m.div
+        className="mcf-proj-list"
+        variants={reduced ? undefined : VARIANTS.stagger}
+        initial={reduced ? false : 'hidden'}
+        whileInView={reduced ? undefined : 'visible'}
+        viewport={VIEWPORT_ONCE}
+      >
+        {visibleProjects.map((project, i) => {
           const category = getProjectCategory(project);
           const badgeTheme = getBadgeTheme(category);
-
           const techTags = Array.isArray(project.tags)
-            ? project.tags.slice(0, 4)
+            ? project.tags
             : typeof project.tags === 'string'
-            ? project.tags.split(',').slice(0, 4).map(t => t.trim())
-            : [];
-
-          // Category icon
+              ? project.tags.split(',').map((t) => t.trim()).filter(Boolean)
+              : [];
+          const shownTags = techTags.slice(0, 3);
+          const extraTagCount = Math.max(0, techTags.length - 3);
           const CategoryIcon = category === 'AI & ML' ? Brain : category === 'Full Stack' ? Code2 : Database;
 
-          // Metric or score badge
           const metricMatch = (project.description || '').match(/(\d+[%.+k]+)/i);
           const metric = project.stats?.[0]?.value || (metricMatch ? metricMatch[1] : null);
-          const hasScore = Boolean(metric || project.liveUrl);
-          const scoreText = metric ? metric : (project.liveUrl ? 'Live' : null);
-
-          // Subtitle / Architecture summary
-          const subText = project.subtitle || (techTags.length >= 2 ? `${techTags[0]} · ${techTags[1]}` : category);
+          const scoreText = metric || (project.liveUrl ? 'Live' : null);
 
           return (
-            <div
+            <m.article
               key={project.id || project.title || i}
-              className="mpj-feat-slide"
-              onClick={() => onOpen(project)}
+              custom={i}
+              variants={reduced ? undefined : VARIANTS.fadeUp}
+              whileTap={reduced ? undefined : PRESS_TAP}
+              className="mcf-proj-card"
+              onClick={() => {
+                haptic.light();
+                onOpen(project);
+              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  haptic.light();
+                  onOpen(project);
+                }
+              }}
+              aria-label={`${project.title}, ${category}. Open case study`}
             >
-              {/* Top Row: Category Badge + Score/Metric Badge */}
-              <div className="mpj-feat-top-row">
-                <div className={`mpj-feat-badge mpj-feat-badge--${badgeTheme}`}>
-                  <span className="mpj-badge-dot" />
-                  {category}
-                </div>
-                {hasScore && (
-                  <div className="mpj-feat-score">
-                    <Star size={10} style={{ color: '#F59E0B' }} />
-                    <span>{scoreText}</span>
+              <div className="mcf-proj-top">
+                <div className="mcf-proj-id-wrap">
+                  <div
+                    className={`mcf-proj-chip mcf-proj-chip--${badgeTheme}`}
+                    aria-hidden="true"
+                  >
+                    <CategoryIcon size={16} />
                   </div>
-                )}
+                  <div className="mcf-proj-title-block">
+                    <span className={`mpj-feat-badge mpj-feat-badge--${badgeTheme}`}>
+                      <span className="mpj-badge-dot" />
+                      {category}
+                    </span>
+                    <h3 className="mcf-proj-title">{project.title}</h3>
+                  </div>
+                </div>
+
+                <div className="mcf-proj-metric-col">
+                  <ProjectSparkline theme={badgeTheme} seed={i} reduced={reduced} />
+                  {scoreText && (
+                    <span className="mcf-proj-metric-chip tnum">
+                      <Star size={9} style={{ color: '#F59E0B' }} aria-hidden="true" />
+                      <span>{scoreText}</span>
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* Title */}
-              <h3 className="mpj-feat-title">{project.title}</h3>
+              <p className="mcf-proj-desc">{project.description || ''}</p>
 
-              {/* Subtitle / Tech Spec */}
-              <p className="mpj-feat-sub">
-                <CategoryIcon size={10} style={{ flexShrink: 0 }} />
-                <span>{subText}</span>
-              </p>
+              {/* Inline Interactive Micro-Demo on top 2 flagship projects */}
+              {i < 2 && <ProjectPipelineDemo project={project} reduced={reduced} />}
 
-              {/* Description (3 lines clamped) */}
-              <p className="mpj-feat-desc">{project.description || ''}</p>
-
-              {/* Tech Tags */}
-              {techTags.length > 0 && (
-                <div className="mpj-feat-tags">
-                  {techTags.map(t => (
+              {shownTags.length > 0 && (
+                <div className="mpj-feat-tags" style={{ marginBottom: 4 }}>
+                  {shownTags.map((t) => (
                     <span key={t} className="mpj-feat-tag">
                       {t}
                     </span>
                   ))}
+                  {extraTagCount > 0 && (
+                    <span className="mpj-feat-tag tnum">+{extraTagCount}</span>
+                  )}
                 </div>
               )}
 
-              {/* Actions Row */}
-              <div className="mpj-feat-actions" onClick={(e) => e.stopPropagation()}>
+              <div className="mcf-proj-foot" onClick={(e) => e.stopPropagation()}>
                 <div className="mpj-feat-links">
                   {project.githubUrl && (
                     <button
+                      type="button"
                       className="mpj-feat-icon-btn"
-                      onClick={(e) => { e.stopPropagation(); window.open(project.githubUrl, '_blank', 'noopener,noreferrer'); }}
-                      aria-label="GitHub Repository"
-                      title="GitHub"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        window.open(project.githubUrl, '_blank', 'noopener,noreferrer');
+                      }}
+                      aria-label={`${project.title} GitHub repository`}
                     >
-                      <FaGithub size={12} />
+                      <FaGithub size={13} />
                     </button>
                   )}
                   {project.liveUrl && (
                     <button
+                      type="button"
                       className="mpj-feat-icon-btn"
-                      onClick={(e) => { e.stopPropagation(); window.open(project.liveUrl, '_blank', 'noopener,noreferrer'); }}
-                      aria-label="Live Demo"
-                      title="Live Demo"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        window.open(project.liveUrl, '_blank', 'noopener,noreferrer');
+                      }}
+                      aria-label={`${project.title} live demo`}
                     >
-                      <ExternalLink size={12} />
+                      <ExternalLink size={13} />
                     </button>
                   )}
                 </div>
 
                 <button
+                  type="button"
                   className="mpj-feat-action-btn"
-                  onClick={() => onOpen(project)}
+                  onClick={() => {
+                    haptic.light();
+                    onOpen(project);
+                  }}
                 >
-                  <span>View Case Study</span>
-                  <ChevronRight size={12} />
+                  <span>Case Study</span>
+                  <ArrowRight size={13} className="mcf-proj-cta-arrow" aria-hidden="true" />
                 </button>
               </div>
-            </div>
+            </m.article>
           );
         })}
-      </div>
+      </m.div>
 
-      {/* Pagination dots */}
-      <div className="mpj-feat-dots">
-        {projects.map((p, idx) => (
-          <button
-            key={p.id || p.title || idx}
-            className={`mpj-feat-dot ${idx === activeIdx ? 'active' : ''}`}
-            onClick={() => scrollTo(idx)}
-            aria-label={`Go to slide ${idx + 1}`}
+      {hiddenCount > 0 && (
+        <m.button
+          type="button"
+          whileTap={reduced ? undefined : PRESS_TAP}
+          transition={SPRINGS.snappy}
+          className="mcf-expand-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          <span>{expanded ? 'Show fewer projects' : `View all ${projects.length} projects (+${hiddenCount})`}</span>
+          <ChevronDown
+            size={14}
+            aria-hidden="true"
+            style={{
+              transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: 'transform 0.2s ease',
+            }}
           />
-        ))}
-      </div>
+        </m.button>
+      )}
     </div>
   );
 }
 
-export default function Projects() {
+export default function Projects({ embedMode = false }) {
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth <= 900);
   const { data: projectsData, loading } = useRealtimeData('projects', { orderColumn: 'created_at', ascending: true, disableRealtime: true });
   
@@ -228,10 +339,7 @@ export default function Projects() {
   const filteredProjects = useMemo(() => {
     return (projectsData || []).filter(project => {
       const cat = getProjectCategory(project);
-      const matchesCategory =
-        activeCategory === 'All' ||
-        cat.toLowerCase() === activeCategory.toLowerCase() ||
-        (project.tags && project.tags.some(t => t.toLowerCase().includes(activeCategory.toLowerCase())));
+      const matchesCategory = projectMatchesCategory(project, activeCategory);
 
       if (!searchQuery.trim()) return matchesCategory;
 
@@ -613,36 +721,315 @@ export default function Projects() {
             margin: 0; display: flex; align-items: center; gap: 6px;
           }
 
-          /* Filter chips row */
+          /* Filter chips row (Stripe/Groww obsidian segmented tabs with layoutId pill) */
           .mpj-filter-row {
-            display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px;
-            scroll-padding-left: 2px;
-            -ms-overflow-style: none; scrollbar-width: none; margin-bottom: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 4px;
+            margin-bottom: 14px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.11);
           }
-          .mpj-filter-row::-webkit-scrollbar { display: none; }
-          .mpj-filter-row::after { content: ''; flex: 0 0 4px; }
-          .mpj-filter-chip {
-            flex-shrink: 0;
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 6px 12px; border-radius: 20px;
-            font-size: 11px; font-weight: 700;
-            border: 1px solid var(--border-color);
-            background: var(--bg-secondary); color: var(--text-secondary);
-            cursor: pointer; white-space: nowrap;
-            transition: all 0.15s ease;
+
+          /* Vertical Project Feed inside Midnight Obsidian Band */
+          .mcf-proj-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+          }
+          .mcf-proj-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+          }
+          .mcf-proj-card {
+            background: var(--mob-band-dark-surface, #121a2f);
+            border: 1px solid var(--mob-band-dark-line, rgba(255, 255, 255, 0.12));
+            border-radius: var(--r-20, 20px);
+            padding: 15px;
+            box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            cursor: pointer;
+            box-sizing: border-box;
             -webkit-tap-highlight-color: transparent;
           }
-          .mpj-filter-chip:active { transform: scale(0.96); }
+          .mcf-proj-card:focus-visible {
+            outline: 2px solid #60a5fa;
+            outline-offset: 2px;
+          }
+          .mcf-proj-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+          }
+          .mcf-proj-id-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            flex: 1;
+          }
+          .mcf-proj-chip {
+            width: 36px;
+            height: 36px;
+            border-radius: var(--r-12, 12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+          }
+          .mcf-proj-chip--blue {
+            background: rgba(59, 130, 246, 0.18);
+            color: #60a5fa;
+          }
+          .mcf-proj-chip--purple {
+            background: rgba(167, 139, 250, 0.18);
+            color: #c4b5fd;
+          }
+          .mcf-proj-chip--green {
+            background: rgba(16, 185, 129, 0.18);
+            color: #34d399;
+          }
+          .mcf-proj-title-block {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            align-items: flex-start;
+          }
+          .mcf-proj-title {
+            margin: 0;
+            font-family: var(--font-display);
+            font-size: var(--fluid-h3, 1.06rem);
+            font-weight: 700;
+            color: #f8fafc;
+            line-height: 1.2;
+            letter-spacing: -0.015em;
+          }
+          .mcf-proj-metric-col {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            flex-shrink: 0;
+          }
+          .mcf-proj-metric-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: var(--r-pill, 999px);
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #f8fafc;
+          }
+          .mcf-proj-desc {
+            margin: 0;
+            font-size: 12.8px;
+            line-height: 1.5;
+            color: #cbd5e1;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+          }
+
+          /* Inline Interactive Pipeline Micro-Demo inside Obsidian Card */
+          .mcf-proj-demo {
+            background: rgba(7, 11, 22, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 10px 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+          }
+          .mcf-proj-demo-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+          }
+          .mcf-proj-demo-kicker {
+            font-size: 9.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            color: #94a3b8;
+          }
+          .mcf-proj-demo-lat {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            font-weight: 700;
+            color: #34d399;
+          }
+          .mcf-proj-demo-steps {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 5px;
+          }
+          .mcf-proj-demo-step {
+            min-height: 28px;
+            padding: 4px 6px;
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.04);
+            color: #94a3b8;
+            font-size: 10.5px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .mcf-proj-demo-step.is-active {
+            background: rgba(37, 99, 235, 0.28);
+            border-color: rgba(96, 165, 250, 0.65);
+            color: #ffffff;
+          }
+          .mcf-proj-demo-idx {
+            font-family: var(--font-mono);
+            font-size: 9.5px;
+            opacity: 0.75;
+          }
+          .mcf-proj-demo-note {
+            margin: 0;
+            font-size: 11px;
+            line-height: 1.4;
+            color: #cbd5e1;
+          }
+          .mcf-proj-demo-note strong {
+            color: #f8fafc;
+          }
+
+          .mcf-section--obsidian .mpj-feat-tag {
+            background: rgba(255, 255, 255, 0.07);
+            border-color: rgba(255, 255, 255, 0.12);
+            color: #cbd5e1;
+          }
+
+          .mcf-section--obsidian .mpj-feat-icon-btn {
+            background: rgba(255, 255, 255, 0.07);
+            border-color: rgba(255, 255, 255, 0.14);
+            color: #e2e8f0;
+          }
+
+          .mcf-section--obsidian .mpj-feat-action-btn {
+            background: #2563eb;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+          }
+
+          .mcf-proj-cta-arrow {
+            transition: transform 0.15s ease;
+          }
+          .mcf-proj-card:active .mcf-proj-cta-arrow,
+          .mpj-feat-action-btn:active .mcf-proj-cta-arrow {
+            transform: translate3d(3px, 0, 0);
+          }
+
+          .mcf-proj-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 9px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+          }
+          .mcf-expand-toggle {
+            align-self: center;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 18px;
+            border-radius: var(--r-pill, 999px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+          }
+          .mcf-expand-toggle:focus-visible {
+            outline: 2px solid #60a5fa;
+            outline-offset: 2px;
+          }
+          .mpj-filter-chip {
+            position: relative;
+            flex: 1 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            padding: 7px 11px;
+            border-radius: 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            cursor: pointer;
+            white-space: nowrap;
+            -webkit-tap-highlight-color: transparent;
+          }
           .mpj-filter-chip--active {
-            background: var(--primary-blue); border-color: var(--primary-blue);
-            color: #ffffff !important; box-shadow: 0 2px 8px rgba(59,130,246,0.25);
+            color: #ffffff !important;
+          }
+          .mpj-filter-pill-bg {
+            position: absolute;
+            inset: 0;
+            border-radius: 10px;
+            background: #2563eb;
+            z-index: 0;
+          }
+          .mpj-filter-row {
+            isolation: isolate;
+          }
+          .mpj-filter-chip > span:not(.mpj-filter-pill-bg) {
+            position: relative;
+            z-index: 1;
           }
           .mpj-filter-count {
             font-size: 9.5px; opacity: 0.85; padding: 1px 5px; border-radius: 8px;
-            background: rgba(0,0,0,0.08);
+            background: rgba(255,255,255,0.12);
           }
-          [data-theme="dark"] .mpj-filter-count { background: rgba(255,255,255,0.12); }
-          .mpj-filter-chip--active .mpj-filter-count { background: rgba(255,255,255,0.25); color: #fff; }
+          .mpj-filter-chip--active .mpj-filter-count { background: rgba(255,255,255,0.22); color: #fff; }
+
+          .mcf-proj-search {
+            width: 100%;
+            height: 40px;
+            padding: 0 34px 0 36px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #f8fafc;
+            font-size: 12.5px;
+            font-weight: 500;
+            outline: none;
+            box-sizing: border-box;
+          }
+          .mcf-proj-search::placeholder {
+            color: #94a3b8;
+          }
 
           /* ── Mobile Carousel Header ── */
           .mpj-mobile-header {
@@ -1012,43 +1399,51 @@ export default function Projects() {
         </div>
       )}
 
-      {/* Content Rendering based on Loading State */}
-      {loading ? (
-        <ProjectSkeleton count={6} />
-      ) : isMobile ? (
-        /* ── Mobile Carousel View ─────────────────────────────────────────────── */
-        <div style={{ width: '100%', padding: '4px 0 60px' }}>
-          {/* Header */}
-          <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-            <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
-              ENGINEERED SYSTEMS
-            </p>
-            <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
-              Production Apps &amp; ML Models
-            </h1>
-            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
-              Swipe to explore all intelligent applications, ML pipelines, and full-stack solutions.
-            </p>
-          </div>
+      {/* Content Rendering with cross-fade */}
+      <AnimatePresence mode="wait">
+        {loading ? (
+          <m.div
+            key="proj-skel"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+          >
+            <ProjectSkeleton count={isMobile ? 3 : 6} />
+          </m.div>
+        ) : isMobile ? (
+        /* ── Mobile Vertical Project Feed ───────────────────────────────────── */
+        <m.div
+          key="proj-mobile"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2 }}
+          style={{ width: '100%', padding: embedMode ? '2px 0 4px' : '4px 0 40px' }}
+        >
+          {!embedMode && (
+            <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+              <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
+                ENGINEERED SYSTEMS
+              </p>
+              <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
+                Production Apps &amp; ML Models
+              </h1>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
+                Explore intelligent applications, ML pipelines, and full-stack solutions.
+              </p>
+            </div>
+          )}
 
           {/* Search bar */}
           <div style={{ position: 'relative', width: '100%', marginBottom: '10px' }}>
-            <Search size={14} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+            <Search size={14} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} aria-hidden="true" />
             <input
               type="text"
+              className="mcf-proj-search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search projects, technologies..."
-              style={{
-                width: '100%', height: '38px',
-                padding: '0 32px 0 34px',
-                borderRadius: '12px',
-                background: 'var(--bg-secondary)',
-                border: '1px solid var(--border-color)',
-                color: 'var(--text-primary)',
-                fontSize: '12px', fontWeight: 500,
-                outline: 'none', boxSizing: 'border-box',
-              }}
+              placeholder="Search projects, stack, models..."
+              aria-label="Search projects"
             />
             {searchQuery && (
               <button
@@ -1058,7 +1453,7 @@ export default function Projects() {
                 style={{
                   position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
                   background: 'none', border: 'none', padding: 0,
-                  color: 'var(--text-muted)', cursor: 'pointer',
+                  color: '#94a3b8', cursor: 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center'
                 }}
               >
@@ -1067,32 +1462,40 @@ export default function Projects() {
             )}
           </div>
 
-          {/* Category filter chips */}
-          <div className="mpj-filter-row">
+          {/* Category filter segmented tabs with shared layoutId */}
+          <div className="mpj-filter-row" role="group" aria-label="Project categories">
             {categories.map(cat => {
-              const count = cat === 'All'
-                ? (projectsData || []).length
-                : (projectsData || []).filter(p =>
-                    getProjectCategory(p).toLowerCase() === cat.toLowerCase() ||
-                    (p.tags && p.tags.some(t => t.toLowerCase().includes(cat.toLowerCase())))
-                  ).length;
+              const count = (projectsData || []).filter(p => projectMatchesCategory(p, cat)).length;
+              const isSelected = activeCategory === cat;
               return (
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => setActiveCategory(cat)}
-                  className={`mpj-filter-chip${activeCategory === cat ? ' mpj-filter-chip--active' : ''}`}
+                  onClick={() => {
+                    haptic.light();
+                    setActiveCategory(cat);
+                  }}
+                  className={`mpj-filter-chip${isSelected ? ' mpj-filter-chip--active' : ''}`}
+                  aria-pressed={isSelected}
                 >
+                  {isSelected && (
+                    <m.span
+                      layoutId="mcf-proj-filter-pill"
+                      className="mpj-filter-pill-bg"
+                      transition={SPRINGS.snappy}
+                      aria-hidden="true"
+                    />
+                  )}
                   <span>{cat}</span>
-                  <span className="mpj-filter-count">{count}</span>
+                  <span className="mpj-filter-count tnum">{count}</span>
                 </button>
               );
             })}
           </div>
 
-          {/* Carousel or Empty State */}
+          {/* Vertical Stack or Empty State */}
           {filteredProjects.length > 0 ? (
-            <MobileCarousel projects={filteredProjects} onOpen={setSelectedProject} />
+            <MobileProjectFeed projects={filteredProjects} onOpen={setSelectedProject} />
           ) : (
             <div style={{
               textAlign: 'center', padding: '36px 16px',
@@ -1114,7 +1517,7 @@ export default function Projects() {
               </button>
             </div>
           )}
-        </div>
+        </m.div>
       ) : (
         /* Desktop Grid View - Upgraded Cards */
         <div className="pc-grid">
@@ -1144,6 +1547,7 @@ export default function Projects() {
           })}
         </div>
       )}
+      </AnimatePresence>
 
       {/* Accessible Desktop Detail Slide Drawer & Mobile Bottom Sheet */}
       <AnimatePresence>

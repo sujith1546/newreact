@@ -22,7 +22,8 @@ import {
   IconSettings,
   IconShieldLock
 } from '@tabler/icons-react';
-import { motion, AnimatePresence, useDragControls } from 'framer-motion';
+import { motion, m, AnimatePresence, useDragControls } from 'framer-motion';
+import { SPRINGS, PRESS_TAP, useReducedMotion } from '../../styles/motion';
 import { useNavigate } from 'react-router-dom';
 import { useLocalTime } from '../../hooks/useLocalTime';
 import { useTheme } from '../../context/ThemeContext';
@@ -37,6 +38,7 @@ const sunPath = "M 12 8 C 14.2 8 16 9.8 16 12 C 16 14.2 14.2 16 12 16 C 9.8 16 8
 const moonPath = "M 12 3 C 16.97 3 21 7.03 21 12 C 21 16.97 16.97 21 12 21 C 14.5 17.5 16 14.5 16 12 C 16 9.5 14.5 6.5 12 3 Z M12 2v0 M12 20v0 M4.93 4.93l0 0 M17.66 17.66l0 0 M2 12h0 M20 12h0 M6.34 17.66l0 0 M19.07 4.93l0 0";
 
 export default function MobileBottomNav({ activeSection, onNavClick }) {
+  const reducedMotion = useReducedMotion();
   const { data: dbSettings } = useRealtimeData('site_settings', { single: true, filter: { column: 'id', value: 1 } });
   const { isModuleEnabled, notifyModuleDisabled } = useModuleStatus();
   const navigate = useNavigate();
@@ -276,16 +278,8 @@ export default function MobileBottomNav({ activeSection, onNavClick }) {
   const handleTabClick = (sectionId) => {
     haptic.light();
     playSound();
-    onNavClick(sectionId);
     setIsMoreOpen(false);
-
-    // Smooth scroll offset logic
-    setTimeout(() => {
-      const el = document.getElementById(sectionId);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 150);
+    onNavClick(sectionId);
   };
 
   const triggerEvent = (eventName) => {
@@ -567,7 +561,16 @@ END:VCARD`;
               <p className="section-label">Explore sections</p>
               <div className="tile-grid">
                 <button
-                  className="tile"
+                  className={`tile${activeSection === 'about' ? ' is-active' : ''}`}
+                  onClick={() => { haptic.light(); handleTabClick('about'); }}
+                  aria-label="About Me"
+                >
+                  <IconUser size={17} stroke={1.75} />
+                  <span>About</span>
+                </button>
+
+                <button
+                  className={`tile${activeSection === 'education' ? ' is-active' : ''}`}
                   onClick={() => { haptic.light(); handleTabClick('education'); }}
                   aria-label="Education"
                 >
@@ -576,7 +579,7 @@ END:VCARD`;
                 </button>
 
                 <button
-                  className="tile"
+                  className={`tile${activeSection === 'experience' ? ' is-active' : ''}`}
                   onClick={() => {
                     if (!isModuleEnabled('experience')) {
                       notifyModuleDisabled('experience');
@@ -592,7 +595,7 @@ END:VCARD`;
                 </button>
 
                 <button
-                  className="tile"
+                  className={`tile${activeSection === 'certifications' ? ' is-active' : ''}`}
                   onClick={() => {
                     if (!isModuleEnabled('certifications')) {
                       notifyModuleDisabled('certifications');
@@ -608,7 +611,7 @@ END:VCARD`;
                 </button>
 
                 <button
-                  className="tile"
+                  className={`tile${activeSection === 'moments' ? ' is-active' : ''}`}
                   onClick={() => { haptic.light(); handleTabClick('moments'); }}
                   aria-label="Moments"
                 >
@@ -1090,43 +1093,74 @@ END:VCARD`;
         )}
       </AnimatePresence>
 
-      {/* Bottom Nav — Option 3: minimal underline tabs */}
-      <nav className="bottom-nav mobile-nav-capsule" role="navigation" aria-label="Mobile navigation">
-        {navItems.map(({ id, label, Icon }) => {
-          // Highlight based on the currently active section prop
-          const isActive = (activeSection === id || (id === 'projects' && activeSection === 'projects')) && !isMoreOpen;
-          return (
-            <button
-              key={id}
-              onClick={() => handleTabClick(id)}
-              className={`nav-item nav-capsule-tab${isActive ? ' active nav-capsule-tab-active' : ''}`}
-              aria-current={isActive ? "page" : undefined}
-              aria-label={label}
-            >
-              {isActive && <div className="nav-item-indicator" />}
-              <Icon size={19} stroke={1.75} aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          );
-        })}
+      {/* Floating Glass Dock with Scroll-Spy Active Pill */}
+      {(() => {
+        const primaryIds = navItems.map((i) => i.id);
+        const isSecondarySection = !primaryIds.includes(activeSection);
+        const pillTransition = reducedMotion ? { duration: 0.01 } : SPRINGS.snappy;
 
-        {/* More Tab Trigger */}
-        <button
-          ref={moreBtnRef}
-          onClick={() => {
-            haptic.medium();
-            setIsMoreOpen(!isMoreOpen);
-          }}
-          className={`nav-item nav-capsule-tab${isMoreOpen ? ' active nav-capsule-tab-active' : ''}`}
-          aria-expanded={isMoreOpen}
-          aria-haspopup="dialog"
-          aria-label="More options menu"
-        >
-          {isMoreOpen && <div className="nav-item-indicator" />}
-          {isMoreOpen ? <IconX size={19} stroke={1.75} aria-hidden="true" /> : <IconDots size={19} stroke={1.75} aria-hidden="true" />}
-          <span>{isMoreOpen ? 'Close' : 'More'}</span>
-        </button>
-      </nav>
+        return (
+          <nav className="bottom-nav mobile-nav-capsule mcf-dock" role="navigation" aria-label="Mobile navigation">
+            {navItems.map(({ id, label, Icon }) => {
+              const isActive = activeSection === id && !isMoreOpen;
+              return (
+                <motion.button
+                  key={id}
+                  type="button"
+                  onClick={() => handleTabClick(id)}
+                  whileTap={reducedMotion ? undefined : PRESS_TAP}
+                  className={`nav-item nav-capsule-tab${isActive ? ' active nav-capsule-tab-active' : ''}`}
+                  aria-current={isActive ? 'page' : undefined}
+                  aria-label={label}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="mcf-dock-pill"
+                      className="mcf-dock-pill"
+                      transition={pillTransition}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon size={18} stroke={1.8} aria-hidden="true" style={{ position: 'relative', zIndex: 1 }} />
+                  <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+                </motion.button>
+              );
+            })}
+
+            {/* More Tab Trigger */}
+            <motion.button
+              ref={moreBtnRef}
+              type="button"
+              onClick={() => {
+                haptic.medium();
+                setIsMoreOpen(!isMoreOpen);
+              }}
+              whileTap={reducedMotion ? undefined : PRESS_TAP}
+              className={`nav-item nav-capsule-tab${isMoreOpen || isSecondarySection ? ' active nav-capsule-tab-active' : ''}`}
+              aria-expanded={isMoreOpen}
+              aria-haspopup="dialog"
+              aria-label={isSecondarySection && !isMoreOpen ? `More (${activeSection} active)` : 'More options menu'}
+            >
+              {(isMoreOpen || isSecondarySection) && (
+                <motion.span
+                  layoutId="mcf-dock-pill"
+                  className="mcf-dock-pill"
+                  transition={pillTransition}
+                  aria-hidden="true"
+                />
+              )}
+              {isMoreOpen ? (
+                <IconX size={18} stroke={1.8} aria-hidden="true" style={{ position: 'relative', zIndex: 1 }} />
+              ) : (
+                <IconDots size={18} stroke={1.8} aria-hidden="true" style={{ position: 'relative', zIndex: 1 }} />
+              )}
+              <span style={{ position: 'relative', zIndex: 1 }}>
+                {isMoreOpen ? 'Close' : 'More'}
+              </span>
+            </motion.button>
+          </nav>
+        );
+      })()}
 
       {/* Dynamic Island Notifications */}
       <div className="dynamic-island-wrapper">
@@ -1161,37 +1195,46 @@ END:VCARD`;
       </div>
 
       <style>{`
-        .bottom-nav {
+        .bottom-nav.mcf-dock {
           position: fixed !important;
-          left: 0 !important;
-          right: 0 !important;
-          bottom: 0 !important;
+          left: 12px !important;
+          right: 12px !important;
+          bottom: max(10px, env(safe-area-inset-bottom, 0px)) !important;
+          max-width: 460px !important;
+          margin: 0 auto !important;
           z-index: 9998 !important;
-          height: 64px !important;
-          background: #FFFFFF !important;
-          border-top: 1px solid #E5E7EB !important;
-          border-left: none !important;
-          border-right: none !important;
-          border-bottom: none !important;
-          border-radius: 0 !important;
+          height: 60px !important;
+          background: var(--mob-glass, rgba(255, 255, 255, 0.86)) !important;
+          border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1)) !important;
+          border-radius: var(--r-28, 28px) !important;
           display: flex !important;
-          align-items: stretch !important;
+          align-items: center !important;
           justify-content: space-around !important;
-          padding: 0 4px !important;
-          padding-bottom: env(safe-area-inset-bottom, 0px) !important;
-          backdrop-filter: none !important;
-          -webkit-backdrop-filter: none !important;
-          box-shadow: none !important;
+          padding: 4px 6px !important;
+          backdrop-filter: blur(14px) saturate(150%) !important;
+          -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+          box-shadow: var(--elev-2, 0 8px 24px rgba(15, 23, 42, 0.12)) !important;
           box-sizing: border-box !important;
         }
 
-        [data-theme="dark"] .bottom-nav {
-          background: #0d1117 !important;
-          border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+        [data-theme="dark"] .bottom-nav.mcf-dock {
+          background: var(--mob-glass, rgba(17, 22, 34, 0.86)) !important;
+          border: 1px solid var(--mob-line, rgba(255, 255, 255, 0.1)) !important;
         }
 
-        .nav-item {
+        :root[data-tier="low"] .bottom-nav.mcf-dock {
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+          background: var(--mob-surface-1, #ffffff) !important;
+        }
+
+        :root[data-theme="dark"][data-tier="low"] .bottom-nav.mcf-dock {
+          background: var(--mob-surface-1, #131823) !important;
+        }
+
+        .mcf-dock .nav-item {
           flex: 1 !important;
+          height: 48px !important;
           display: flex !important;
           flex-direction: column !important;
           align-items: center !important;
@@ -1199,54 +1242,63 @@ END:VCARD`;
           gap: 3px !important;
           position: relative !important;
           text-decoration: none !important;
-          color: #9CA3AF !important;
+          color: var(--mob-muted, #64748b) !important;
           background: transparent !important;
           border: none !important;
+          border-radius: var(--r-20, 20px) !important;
           cursor: pointer !important;
           font-family: inherit !important;
-          padding: 0 !important;
+          padding: 0 4px !important;
           outline: none !important;
           transition: color 0.15s ease !important;
           -webkit-tap-highlight-color: transparent !important;
         }
 
-        [data-theme="dark"] .nav-item {
-          color: #6B7280 !important;
+        .mcf-dock .nav-item:focus-visible {
+          outline: 2px solid var(--accent-primary, #2563eb) !important;
+          outline-offset: 2px !important;
         }
 
-        .nav-item svg {
-          font-size: 19px !important;
-          width: 20px !important;
-          height: 20px !important;
-          stroke-width: 1.75 !important;
+        .mcf-dock .nav-item svg {
+          width: 18px !important;
+          height: 18px !important;
+          stroke-width: 1.8 !important;
         }
 
-        .nav-item span {
+        .mcf-dock .nav-item span {
           font-size: 10px !important;
           line-height: 1 !important;
-          font-weight: 400 !important;
-          transition: color 0.15s ease, font-weight 0.15s ease !important;
-        }
-
-        .nav-item.active {
-          color: #3B82F6 !important;
-        }
-
-        .nav-item.active span {
           font-weight: 500 !important;
-          color: #3B82F6 !important;
+          transition: color 0.15s ease !important;
         }
 
-        .nav-item.active::before,
-        .nav-item-indicator {
-          content: "" !important;
+        .mcf-dock .nav-item.active {
+          color: var(--accent-primary, #2563eb) !important;
+        }
+
+        .mcf-dock .nav-item.active span {
+          font-weight: 700 !important;
+          color: var(--accent-primary, #2563eb) !important;
+        }
+
+        .mcf-dock-pill {
           position: absolute !important;
-          top: 0 !important;
-          left: 20% !important;
-          right: 20% !important;
-          height: 2px !important;
-          background: #3B82F6 !important;
-          border-radius: 2px !important;
+          inset: 2px 3px !important;
+          border-radius: var(--r-20, 20px) !important;
+          background: var(--accent-primary-soft, rgba(37, 99, 235, 0.11)) !important;
+          border: 1px solid color-mix(in srgb, var(--accent-primary, #2563eb) 22%, transparent) !important;
+          z-index: 0 !important;
+          pointer-events: none !important;
+        }
+
+        .tile.is-active {
+          background: var(--accent-primary-soft, rgba(37, 99, 235, 0.12)) !important;
+          border-color: color-mix(in srgb, var(--accent-primary, #2563eb) 35%, transparent) !important;
+        }
+
+        .tile.is-active span {
+          color: var(--accent-primary, #2563eb) !important;
+          font-weight: 700 !important;
         }
 
         /* More Bottom Sheet — Flat Advanced Styles */

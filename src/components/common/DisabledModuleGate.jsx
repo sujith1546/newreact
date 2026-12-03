@@ -9,6 +9,7 @@ export default function DisabledModuleGate({
   moduleTitle = 'Section',
   moduleDescription = 'This module is temporarily unavailable.',
   onNavClick = null,
+  compact = false,
 }) {
   const navigate = useNavigate();
 
@@ -33,6 +34,49 @@ export default function DisabledModuleGate({
       navigate('/contact');
     }
   };
+
+  if (compact) {
+    return (
+      <div
+        role="status"
+        style={{
+          width: '100%',
+          padding: '18px 16px',
+          borderRadius: 'var(--r-20, 20px)',
+          background: 'var(--mob-surface-1, var(--bg-secondary))',
+          border: '1px solid var(--mob-line, var(--border-color))',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '14px',
+          boxSizing: 'border-box',
+        }}
+      >
+        <div
+          style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: 'var(--r-12, 12px)',
+            background: 'rgba(239, 68, 68, 0.12)',
+            border: '1px solid rgba(239, 68, 68, 0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <Lock size={18} color="#EF4444" strokeWidth={2.2} />
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--mob-ink, var(--text-primary))' }}>
+            {moduleTitle} is currently hidden
+          </div>
+          <div style={{ fontSize: '12px', color: 'var(--mob-ink-2, var(--text-secondary))', marginTop: '2px' }}>
+            {moduleDescription}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

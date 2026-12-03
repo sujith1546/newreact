@@ -39,11 +39,19 @@ export const RouteLoader = () => (
  * Centralized declarative route tree with per-route ErrorBoundary protection & Suspense fallbacks
  */
 export default function AppRoutes({ location }) {
+  const publicSections = [
+    '/', '/home', '/about', '/skills', '/projects',
+    '/education', '/experience', '/certifications', '/moments', '/contact',
+  ];
+  const routeKey = publicSections.includes(location.pathname)
+    ? 'portfolio-shell'
+    : location.pathname;
+
   return (
     <ErrorBoundary fallback={<RouteErrorFallback />}>
       <AnimatePresence mode="wait">
         <Suspense fallback={<RouteLoader />}>
-          <Routes location={location} key={location.pathname}>
+          <Routes location={location} key={routeKey}>
             {/* Public Portfolio Layout */}
             <Route path="/" element={<DynamicMainLayout />}>
               <Route index element={null} />

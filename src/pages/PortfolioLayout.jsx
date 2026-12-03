@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, Suspense, lazy, useCallback } from 'react';
-import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
-import { FileText, Mail, Briefcase, Check, RefreshCw, Sparkles, CheckCircle2, Activity } from 'lucide-react';
+import { motion, m, AnimatePresence, useMotionValue } from 'framer-motion';
+import { FileText, Mail, Briefcase, Check, RefreshCw, Sparkles, CheckCircle2, Activity, Search, Menu, X as CloseIcon, ChevronDown } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { globalDataCache, fetchPromises } from '../hooks/useRealtimeData';
 import { subscribeToRealtimeSync } from '../lib/broadcastSyncEngine';
@@ -9,9 +9,7 @@ import { FaGithub } from 'react-icons/fa';
 import {
   Sidebar,
   WelcomeModal,
-  MobileBottomNav,
   DarkModeToggle,
-  SettingsDropdown,
   SettingsSidebar,
   TimezoneStatus,
   ChatBot,
@@ -20,6 +18,10 @@ import {
   ParticleCanvas,
   SectionSpotlight
 } from '../components';
+import MobileNavDrawer from '../components/mobile/MobileNavDrawer';
+import MobileGitHubSheet from '../components/mobile/MobileGitHubSheet';
+import AdvancedProfile from '../components/widgets/AdvancedProfile';
+import useMobilePortfolioUtilities from '../hooks/useMobilePortfolioUtilities';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
 
 const Home = lazy(() => import('./Home'));
@@ -37,6 +39,8 @@ import { useTheme } from '../context/ThemeContext';
 import { usePersona } from '../context/PersonaContext';
 import useRealtimeData from '../hooks/useRealtimeData';
 import { trackPageView } from '../lib/analyticsTracker';
+import MobileContinuousFeed from '../components/mobile/MobileContinuousFeed';
+import { SPRINGS, DURATIONS, useReducedMotion } from '../styles/motion';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 const SECTIONS_DEF = [
@@ -129,10 +133,30 @@ export default function PortfolioLayout() {
     const cleanPath = path.replace(/^\//, '');
     return cleanPath || 'home';
   };
-  const activeSection = getSectionFromPath(location.pathname);
+  const routeSection = getSectionFromPath(location.pathname);
 
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 900);
+  const reducedMotion = useReducedMotion();
+  const [mobileActiveSection, setMobileActiveSection] = useState(() =>
+    SECTIONS_DEF.some(s => s.id === routeSection) ? routeSection : 'home'
+  );
+  const initialMobileTargetRef = useRef(
+    window.innerWidth <= 900 && SECTIONS_DEF.some(s => s.id === routeSection)
+      ? routeSection
+      : 'home'
+  );
+  const [scrollRequest, setScrollRequest] = useState(null);
+  const suppressSpyRef = useRef(false);
+  const mobileScrollScale = useMotionValue(0);
+
+  const activeSection = isMobile ? mobileActiveSection : routeSection;
+
   const [isStatusOpen, setIsStatusOpen] = useState(false);
+  const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
+  const [isGithubSheetOpen, setIsGithubSheetOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const mobileUtilities = useMobilePortfolioUtilities();
+  const { playSound } = useTheme();
   const [slideDirection, setSlideDirection] = useState(0);
   const [isNavActive, setIsNavActive] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
@@ -253,18 +277,24 @@ export default function PortfolioLayout() {
     };
   }, [isMobile]);
 
-  // Scroll progress
+  // Scroll progress: desktop uses state; mobile drives transform: scaleX via MotionValue (zero scroll re-renders)
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const handleScroll = () => {
       const { scrollTop, scrollHeight, clientHeight } = el;
       const total = scrollHeight - clientHeight;
-      setScrollProgress(total > 0 ? scrollTop / total : 0);
+      const ratio = total > 0 ? Math.max(0, Math.min(1, scrollTop / total)) : 0;
+      if (isMobile) {
+        mobileScrollScale.set(ratio);
+      } else {
+        setScrollProgress(ratio);
+      }
     };
+    handleScroll();
     el.addEventListener('scroll', handleScroll, { passive: true });
     return () => el.removeEventListener('scroll', handleScroll);
-  }, [activeSection]);
+  }, [isMobile, activeSection, mobileScrollScale]);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 900);
@@ -274,35 +304,55 @@ export default function PortfolioLayout() {
 
   useEffect(() => {
     if (location.pathname === '/') {
-      navigate('/home', { replace: true });
+      if (isMobile) {
+        window.history.replaceState({ section: 'home' }, '', '/home');
+      } else {
+        navigate('/home', { replace: true });
+      }
     }
-  }, [location.pathname, navigate]);
+  }, [location.pathname, navigate, isMobile]);
 
   useEffect(() => {
     trackPageView(`/${activeSection}`);
   }, [activeSection]);
 
+  // Browser back/forward inside mobile continuous feed
   useEffect(() => {
-    const onNavigate = (e) => {
-      const { section, highlight } = e.detail || {};
-      if (section) {
-        if (section !== 'resume') handleNavClick(section);
-        if (highlight) {
-          const kw = e.detail?.keyword || '';
-          setSpotlightSection(null);
-          setSpotlightKeyword('');
-          setTimeout(() => {
-            setSpotlightSection(section);
-            setSpotlightKeyword(kw);
-          }, 150);
-        }
+    if (!isMobile) return;
+    const onPopState = () => {
+      if (typeof window.__mcfIgnorePopUntil === 'number' && Date.now() < window.__mcfIgnorePopUntil) {
+        return;
+      }
+      const next = getSectionFromPath(window.location.pathname);
+      if (SECTIONS.some(s => s.id === next)) {
+        setMobileActiveSection(next);
+        setScrollRequest({ id: next, mode: 'pop', seq: Date.now() });
       }
     };
-    window.addEventListener('navigate-section', onNavigate);
-    return () => window.removeEventListener('navigate-section', onNavigate);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [isMobile, SECTIONS]);
+
+  const handleSpyChange = useCallback((sectionId) => {
+    setMobileActiveSection(sectionId);
+    const targetPath = `/${sectionId}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.replaceState({ section: sectionId }, '', targetPath);
+    }
   }, []);
 
-  const handleNavClick = (id) => {
+  const handleNavClick = useCallback((id) => {
+    if (isMobile) {
+      if (!ALL_PAGES.includes(id)) return;
+      setMobileActiveSection(id);
+      const targetPath = `/${id}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ section: id }, '', targetPath);
+      }
+      setScrollRequest({ id, mode: 'push', seq: Date.now() });
+      return;
+    }
+
     if (id === activeSection) return;
 
     const curIdx = ALL_PAGES.indexOf(activeSection);
@@ -321,7 +371,42 @@ export default function PortfolioLayout() {
 
     clearTimeout(navTimerRef.current);
     navTimerRef.current = setTimeout(() => setIsNavActive(false), 500);
-  };
+  }, [isMobile, activeSection, ALL_PAGES, navigate]);
+
+  const handleNavClickRef = useRef(handleNavClick);
+  handleNavClickRef.current = handleNavClick;
+
+  useEffect(() => {
+    const onNavigate = (e) => {
+      const { section, highlight } = e.detail || {};
+      if (section) {
+        if (section !== 'resume') handleNavClickRef.current(section);
+        if (highlight) {
+          const kw = e.detail?.keyword || '';
+          setSpotlightSection(null);
+          setSpotlightKeyword('');
+          setTimeout(() => {
+            setSpotlightSection(section);
+            setSpotlightKeyword(kw);
+          }, 150);
+        }
+      }
+    };
+    const onOpenNav = () => setIsNavDrawerOpen(true);
+    const onOpenGithub = () => setIsGithubSheetOpen(true);
+    const onOpenProfile = () => setIsProfileOpen(true);
+
+    window.addEventListener('navigate-section', onNavigate);
+    window.addEventListener('open-mobile-nav', onOpenNav);
+    window.addEventListener('open-mobile-github', onOpenGithub);
+    window.addEventListener('open-mobile-profile', onOpenProfile);
+    return () => {
+      window.removeEventListener('navigate-section', onNavigate);
+      window.removeEventListener('open-mobile-nav', onOpenNav);
+      window.removeEventListener('open-mobile-github', onOpenGithub);
+      window.removeEventListener('open-mobile-profile', onOpenProfile);
+    };
+  }, []);
 
   const handleCopyEmail = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
@@ -399,21 +484,14 @@ export default function PortfolioLayout() {
           boxShadow: '0 0 8px var(--primary-blue)',
         }} />
       )}
-      <AnimatePresence>
-        {isMobile && isNavActive && (
-          <motion.div
-            className="nav-progress-bar"
-            key="nav-progress"
-            initial={{ scaleX: 0, opacity: 1 }}
-            animate={{ scaleX: 1, opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{
-              scaleX: { duration: PROGRESS_DURATION, ease: NAV_EASE },
-              opacity: { duration: 0.2 },
-            }}
+      {isMobile && (
+        <div className="mcf-top-progress-track" aria-hidden="true">
+          <m.div
+            className="mcf-top-progress-fill"
+            style={{ scaleX: mobileScrollScale }}
           />
-        )}
-      </AnimatePresence>
+        </div>
+      )}
 
       <header className="mobile-top-header">
         <div className="mh-left">
@@ -501,24 +579,46 @@ export default function PortfolioLayout() {
             </motion.button>
           </div>
           <div className="mh-title-wrap">
-            <AnimatePresence mode="wait">
-              {activeSection === 'home' ? (
-                <motion.div key="name" className="mh-name"
-                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  <span className="mh-name-main">Sujith Thota</span>
-                  <span className="mh-name-sub">Portfolio</span>
-                </motion.div>
-              ) : (
-                <motion.div key={activeSection} className="mh-section-label"
-                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  {SECTION_LABELS[activeSection]}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <button
+              type="button"
+              className="mh-breadcrumb-btn"
+              onClick={() => setIsNavDrawerOpen(true)}
+              aria-label="Open section navigation menu"
+            >
+              <AnimatePresence mode="wait">
+                {activeSection === 'home' ? (
+                  <m.div
+                    key="name"
+                    className="mh-name"
+                    initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 7 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -7 }}
+                    transition={reducedMotion ? { duration: 0.01 } : { duration: DURATIONS.fast, ease: NAV_EASE }}
+                  >
+                    <span className="mh-name-main">Sujith Thota</span>
+                    <span className="mh-name-sub">
+                      Overview
+                      <ChevronDown size={10} aria-hidden="true" />
+                    </span>
+                  </m.div>
+                ) : (
+                  <m.div
+                    key={activeSection}
+                    className="mh-section-label-pill"
+                    initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 7 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -7 }}
+                    transition={reducedMotion ? { duration: 0.01 } : { duration: DURATIONS.fast, ease: NAV_EASE }}
+                  >
+                    <span className="mh-sec-idx tnum">
+                      {String(Math.max(1, ALL_PAGES.indexOf(activeSection))).padStart(2, '0')}
+                    </span>
+                    <span className="mh-section-label">{SECTION_LABELS[activeSection]}</span>
+                    <ChevronDown size={12} className="mh-sec-chev" aria-hidden="true" />
+                  </m.div>
+                )}
+              </AnimatePresence>
+            </button>
           </div>
         </div>
 
@@ -542,8 +642,31 @@ export default function PortfolioLayout() {
           )}
           {isMobile && (
             <>
+              <button
+                type="button"
+                className="mh-search-btn"
+                onClick={() => {
+                  haptic.light();
+                  window.dispatchEvent(new CustomEvent('toggle-command-palette'));
+                }}
+                aria-label="Search portfolio"
+              >
+                <Search size={15} aria-hidden="true" />
+              </button>
               <DarkModeToggle />
-              <SettingsDropdown />
+              <button
+                type="button"
+                className={`mh-menu-btn${isNavDrawerOpen ? ' is-open' : ''}`}
+                onClick={() => {
+                  haptic.light();
+                  setIsNavDrawerOpen((prev) => !prev);
+                }}
+                aria-label={isNavDrawerOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={isNavDrawerOpen}
+                aria-controls="mobile-nav-drawer"
+              >
+                {isNavDrawerOpen ? <CloseIcon size={18} /> : <Menu size={18} />}
+              </button>
             </>
           )}
         </div>
@@ -568,93 +691,126 @@ export default function PortfolioLayout() {
         className="main-content"
         ref={scrollRef}
         onTouchStart={(e) => {
-          handleTouchStart(e);
           handlePullTouchStart(e);
         }}
         onTouchMove={handlePullTouchMove}
-        onTouchEnd={(e) => {
-          handleTouchEnd(e);
+        onTouchEnd={() => {
           handlePullTouchEnd();
         }}
       >
-        {/* Liquid Pull-To-Refresh Indicator */}
-        {isMobile && (pullDist > 0 || isRefreshing) && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height: isRefreshing ? 48 : pullDist,
-              transition: isRefreshing ? 'height 0.25s ease' : 'none',
-              overflow: 'hidden',
-              position: 'relative',
-              zIndex: 100,
-            }}
-          >
-            <motion.div
-              animate={isRefreshing ? { rotate: 360 } : { scale: Math.min(1.1, pullDist / 55) }}
-              transition={isRefreshing ? { repeat: Infinity, duration: 0.75, ease: 'linear' } : {}}
-              style={{
-                width: 32, height: 32, borderRadius: '50%',
-                background: pullDist >= 55 || isRefreshing ? 'rgba(16,185,129,0.18)' : 'var(--bg-secondary)',
-                border: `1.5px solid ${pullDist >= 55 || isRefreshing ? '#10b981' : 'var(--border-color)'}`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: pullDist >= 55 || isRefreshing ? '#10b981' : 'var(--text-muted)',
-                boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
-              }}
-            >
-              <RefreshCw size={15} className={isRefreshing ? 'spinning' : ''} />
-            </motion.div>
-          </div>
-        )}
+        {/* Stretch-and-Rotate GPU Pull-To-Refresh Indicator */}
+        {isMobile && (pullDist > 2 || isRefreshing) && (() => {
+          const progress = isRefreshing ? 1 : Math.min(1, pullDist / 55);
+          const ready = pullDist >= 55 || isRefreshing;
+          const circumference = 2 * Math.PI * 6;
+          const dashOffset = circumference * (1 - progress);
+          const yShift = isRefreshing ? 4 : Math.min(28, pullDist * 0.42);
+          const stretchY = isRefreshing ? 1 : 0.88 + progress * 0.18;
+          const scaleX = isRefreshing ? 1 : 1.06 - progress * 0.08;
+          const rotateDeg = isRefreshing ? 0 : Math.round(progress * 220);
 
+          return (
+            <div className="mcf-ptr-float" aria-live="polite" aria-label={isRefreshing ? 'Refreshing content' : 'Pull to refresh'}>
+              <div
+                className={`mcf-ptr-pill${ready ? ' is-ready' : ''}`}
+                style={{
+                  opacity: Math.max(0.25, progress),
+                  transform: `translate3d(0, ${yShift}px, 0) scale(${scaleX}, ${stretchY})`,
+                }}
+              >
+                <svg
+                  className={`mcf-ptr-svg${isRefreshing ? ' mcf-ptr-spinner' : ''}`}
+                  viewBox="0 0 18 18"
+                  style={isRefreshing ? undefined : { transform: `rotate(${rotateDeg}deg)` }}
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="9"
+                    cy="9"
+                    r="6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeOpacity="0.2"
+                    strokeWidth="2"
+                  />
+                  <circle
+                    cx="9"
+                    cy="9"
+                    r="6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={isRefreshing ? circumference * 0.35 : dashOffset}
+                  />
+                </svg>
+                <span>{isRefreshing ? 'Syncing…' : ready ? 'Release to sync' : 'Pull to refresh'}</span>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="scroll-container">
-          <AnimatePresence mode={isMobile ? "sync" : "wait"} initial={false} custom={slideDirection}>
-            <motion.div
-              key={activeSection}
-              id={activeSection}
-              custom={slideDirection}
-
-              initial={isMobile ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-
-              transition={isMobile ? mobileTransition : { duration: 0.25, ease: 'easeInOut' }}
-
-              style={{
-                width: '100%',
-                minHeight: '100%',
-                position: 'relative',
-                willChange: 'transform',
-                backfaceVisibility: 'hidden',
-                WebkitBackfaceVisibility: 'hidden',
-              }}
-              className={`text-content
-                ${activeSection === 'home' ? ' home-content' : ''}
-                ${['contact', 'education', 'about', 'skills', 'experience', 'projects', 'certifications', 'moments'].includes(activeSection) ? ' wide-content' : ''}
-              `}
-            >
-              <ErrorBoundary>
-                <Suspense fallback={
-                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', width: '100%', flexDirection: 'column', gap: 16 }}>
-                    <div className="spinner" />
-                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading...</span>
-                  </div>
-                }>
-                  {isCurrentModuleEnabled ? (
-                    <ActiveComponent onNavClick={handleNavClick} />
-                  ) : (
-                    <DisabledModuleGate
-                      moduleId={currentSectionDef?.moduleKey}
-                      moduleTitle={currentSectionDef?.moduleTitle}
-                      onNavClick={handleNavClick}
-                    />
-                  )}
-                </Suspense>
-              </ErrorBoundary>
-            </motion.div>
-          </AnimatePresence>
+          {isMobile ? (
+            <MobileContinuousFeed
+              sections={SECTIONS}
+              sectionMeta={SECTION_HEADERS}
+              scrollRef={scrollRef}
+              initialTarget={initialMobileTargetRef.current}
+              scrollRequest={scrollRequest}
+              suppressSpyRef={suppressSpyRef}
+              isModuleEnabled={isModuleEnabled}
+              onSpyChange={handleSpyChange}
+              onNavClick={handleNavClick}
+              utilities={mobileUtilities}
+              onOpenGithub={() => setIsGithubSheetOpen(true)}
+              onOpenProfile={() => setIsProfileOpen(true)}
+            />
+          ) : (
+            <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
+              <motion.div
+                key={activeSection}
+                id={activeSection}
+                custom={slideDirection}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25, ease: 'easeInOut' }}
+                style={{
+                  width: '100%',
+                  minHeight: '100%',
+                  position: 'relative',
+                  willChange: 'transform',
+                  backfaceVisibility: 'hidden',
+                  WebkitBackfaceVisibility: 'hidden',
+                }}
+                className={`text-content
+                  ${activeSection === 'home' ? ' home-content' : ''}
+                  ${['contact', 'education', 'about', 'skills', 'experience', 'projects', 'certifications', 'moments'].includes(activeSection) ? ' wide-content' : ''}
+                `}
+              >
+                <ErrorBoundary>
+                  <Suspense fallback={
+                    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', width: '100%', flexDirection: 'column', gap: 16 }}>
+                      <div className="spinner" />
+                      <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Loading...</span>
+                    </div>
+                  }>
+                    {isCurrentModuleEnabled ? (
+                      <ActiveComponent onNavClick={handleNavClick} />
+                    ) : (
+                      <DisabledModuleGate
+                        moduleId={currentSectionDef?.moduleKey}
+                        moduleTitle={currentSectionDef?.moduleTitle}
+                        onNavClick={handleNavClick}
+                      />
+                    )}
+                  </Suspense>
+                </ErrorBoundary>
+              </motion.div>
+            </AnimatePresence>
+          )}
         </div>
       </main>
 
@@ -704,7 +860,37 @@ export default function PortfolioLayout() {
       <SettingsSidebar />
 
       {isMobile && <MobileStatusPanel isOpen={isStatusOpen} onClose={() => setIsStatusOpen(false)} />}
-      {isMobile && <MobileBottomNav activeSection={activeSection} onNavClick={handleNavClick} />}
+      {isMobile && (
+        <>
+          <MobileNavDrawer
+            isOpen={isNavDrawerOpen}
+            onClose={() => setIsNavDrawerOpen(false)}
+            activeSection={activeSection}
+            onNavigate={handleNavClick}
+            utilities={mobileUtilities}
+            onOpenGithub={() => setIsGithubSheetOpen(true)}
+            onOpenProfile={() => setIsProfileOpen(true)}
+          />
+          <MobileGitHubSheet
+            isOpen={isGithubSheetOpen}
+            onClose={() => setIsGithubSheetOpen(false)}
+          />
+          <AdvancedProfile
+            isOpen={isProfileOpen}
+            onClose={() => setIsProfileOpen(false)}
+            playSound={playSound}
+            triggerEvent={(eventName) => window.dispatchEvent(new CustomEvent(eventName))}
+            handleExploreClick={(target) => {
+              setIsProfileOpen(false);
+              if (target === 'github') {
+                setIsGithubSheetOpen(true);
+                return;
+              }
+              handleNavClick(target);
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

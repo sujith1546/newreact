@@ -1,0 +1,359 @@
+import React, { useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, m } from 'framer-motion';
+import {
+  Atom,
+  Check,
+  ChevronRight,
+  Copy,
+  Download,
+  FileText,
+  Lock,
+  Mail,
+  RefreshCw,
+  Search,
+  Settings,
+  Share2,
+  Shield,
+  User,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { FaGithub } from 'react-icons/fa';
+import useBottomSheetBehavior from '../../hooks/useBottomSheetBehavior';
+import useModuleStatus from '../../hooks/useModuleStatus';
+import { usePersona } from '../../context/PersonaContext';
+import { PRESS_TAP, SPRINGS, useReducedMotion } from '../../styles/motion';
+import haptic from '../../lib/haptics';
+import './MobileNavDrawer.css';
+
+const BASE_DIRECTORY = [
+  { id: 'home', title: 'Overview' },
+  { id: 'about', title: 'About Me' },
+  { id: 'skills', title: 'Skills & Stack' },
+  { id: 'projects', title: 'Selected Projects' },
+  { id: 'experience', title: 'Experience', moduleKey: 'experience' },
+  { id: 'education', title: 'Education' },
+  { id: 'certifications', title: 'Verified Credentials', moduleKey: 'certifications' },
+  { id: 'moments', title: 'Moments' },
+  { id: 'contact', title: 'Direct Contact' },
+];
+
+/**
+ * Stripe + Groww inspired full-height mobile navigation drawer.
+ * Houses the numbered section directory, instant CommandPalette search trigger,
+ * and every utility shortcut previously tucked into the removed bottom dock.
+ */
+export default function MobileNavDrawer({
+  isOpen,
+  onClose,
+  activeSection,
+  onNavigate,
+  utilities,
+  onOpenGithub,
+  onOpenProfile,
+}) {
+  const reducedMotion = useReducedMotion();
+  const drawerRef = useRef(null);
+  const { isModuleEnabled, notifyModuleDisabled } = useModuleStatus();
+  const { getSectionOrder } = usePersona();
+
+  useBottomSheetBehavior({
+    open: isOpen,
+    onClose,
+    sheetRef: drawerRef,
+    sheetKey: 'mobile-nav-drawer',
+  });
+
+  const directoryItems = useMemo(() => {
+    const ordered = getSectionOrder(BASE_DIRECTORY);
+    return ordered.map((item, idx) => ({
+      ...item,
+      num: String(idx).padStart(2, '0'),
+    }));
+  }, [getSectionOrder]);
+
+  const handleSelectSection = (item) => {
+    if (item.moduleKey && !isModuleEnabled(item.moduleKey)) {
+      notifyModuleDisabled(item.moduleKey);
+      return;
+    }
+    haptic.light();
+    onClose();
+    onNavigate(item.id);
+  };
+
+  const runCustomEvent = (eventName) => {
+    haptic.light();
+    onClose();
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent(eventName));
+    }, 60);
+  };
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="mnd-portal-root">
+      <AnimatePresence>
+        {isOpen && (
+          <React.Fragment key="mobile-nav-drawer-layer">
+            <m.div
+              key="mnd-backdrop"
+              className="mnd-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0.01 : 0.2 }}
+              onClick={onClose}
+              aria-hidden="true"
+            />
+
+            <m.aside
+              key="mnd-drawer"
+              id="mobile-nav-drawer"
+              ref={drawerRef}
+              className="mnd-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Portfolio navigation menu"
+              tabIndex={-1}
+              initial={reducedMotion ? { opacity: 0 } : { x: '100%' }}
+              animate={reducedMotion ? { opacity: 1 } : { x: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { x: '100%' }}
+              transition={reducedMotion ? { duration: 0.01 } : SPRINGS.snappy}
+            >
+            <header className="mnd-head">
+              <div className="mnd-brand-row">
+                <img src="/profile_photo.png" alt="Sujith Thota" className="mnd-avatar" />
+                <div className="mnd-brand-copy">
+                  <span className="mnd-brand-name">Sujith Thota</span>
+                  <span className="mnd-brand-status">
+                    <span className="mnd-status-dot" aria-hidden="true" />
+                    Available for full-time &amp; AI roles
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="mnd-close-btn"
+                onClick={onClose}
+                aria-label="Close navigation menu"
+              >
+                <X size={18} />
+              </button>
+            </header>
+
+            <div className="mnd-scroll">
+              <m.button
+                type="button"
+                className="mnd-search-trigger"
+                whileTap={reducedMotion ? undefined : PRESS_TAP}
+                onClick={() => runCustomEvent('toggle-command-palette')}
+              >
+                <Search size={15} aria-hidden="true" />
+                <span>Search sections, projects, or AI…</span>
+                <span className="mnd-search-kbd">⌘K</span>
+              </m.button>
+
+              <div className="mnd-sync-bar">
+                <span className="mnd-sync-info">
+                  <span className="mnd-status-dot" aria-hidden="true" />
+                  Live cloud sync
+                </span>
+                <div className="mnd-sync-actions">
+                  <button
+                    type="button"
+                    className="mnd-sync-btn"
+                    onClick={utilities.handleSoftSync}
+                    disabled={utilities.isSyncing}
+                  >
+                    <RefreshCw size={10} className={utilities.isSyncing ? 'mgh-spin' : ''} />
+                    {utilities.isSyncing ? 'Syncing' : 'Sync'}
+                  </button>
+                  <button
+                    type="button"
+                    className="mnd-sync-btn"
+                    onClick={utilities.handleFullWebsiteRefresh}
+                    disabled={utilities.isFullReloading}
+                  >
+                    {utilities.isFullReloading ? 'Reloading' : 'Hard reload'}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <span className="mnd-group-label">Directory</span>
+                <nav className="mnd-dir-list" aria-label="Portfolio sections">
+                  {directoryItems.map((item) => {
+                    const isActive = activeSection === item.id;
+                    const locked = item.moduleKey && !isModuleEnabled(item.moduleKey);
+
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`mnd-dir-row${isActive ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => handleSelectSection(item)}
+                      >
+                        {isActive && (
+                          <m.span
+                            layoutId="mnd-active-indicator"
+                            className="mnd-dir-active-bar"
+                            transition={reducedMotion ? { duration: 0.01 } : SPRINGS.snappy}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="mnd-dir-num tnum">{item.num}</span>
+                        <span className="mnd-dir-title">{item.title}</span>
+                        {locked ? (
+                          <Lock size={14} className="mnd-dir-chevron" aria-hidden="true" />
+                        ) : (
+                          <ChevronRight size={16} className="mnd-dir-chevron" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+
+              <div>
+                <span className="mnd-group-label">Tools &amp; Actions</span>
+                <div className="mnd-tools-grid">
+                  <button
+                    type="button"
+                    className="mnd-tool-btn"
+                    onClick={() => runCustomEvent('open-resume')}
+                  >
+                    <FileText size={15} className="mnd-tool-ico" />
+                    <span>Resume</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="mnd-tool-btn"
+                    onClick={() => runCustomEvent('open-chatbot')}
+                  >
+                    <Atom size={15} className="mnd-tool-ico" />
+                    <span>Ask Atom AI</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="mnd-tool-btn"
+                    onClick={() => {
+                      haptic.light();
+                      onClose();
+                      onOpenGithub?.();
+                    }}
+                  >
+                    <FaGithub size={15} className="mnd-tool-ico" />
+                    <span>GitHub Log</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`mnd-tool-btn${utilities.copiedEmail ? ' is-confirmed' : ''}`}
+                    onClick={utilities.handleCopyEmail}
+                  >
+                    {utilities.copiedEmail ? (
+                      <Check size={15} className="mnd-tool-ico" />
+                    ) : (
+                      <Copy size={15} className="mnd-tool-ico" />
+                    )}
+                    <span>{utilities.copiedEmail ? 'Email Copied' : 'Copy Email'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="mnd-tool-btn"
+                    onClick={() => {
+                      onClose();
+                      utilities.handleDownloadVCard();
+                    }}
+                  >
+                    <UserPlus size={15} className="mnd-tool-ico" />
+                    <span>Save vCard</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="mnd-tool-btn"
+                    onClick={() => {
+                      onClose();
+                      utilities.handleShare();
+                    }}
+                  >
+                    <Share2 size={15} className="mnd-tool-ico" />
+                    <span>Share Link</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="mnd-tool-btn"
+                    onClick={() => {
+                      haptic.light();
+                      onClose();
+                      onOpenProfile?.();
+                    }}
+                  >
+                    <User size={15} className="mnd-tool-ico" />
+                    <span>Profile Card</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="mnd-tool-btn"
+                    onClick={() => runCustomEvent('open-all-settings')}
+                  >
+                    <Settings size={15} className="mnd-tool-ico" />
+                    <span>Preferences</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="mnd-tool-btn"
+                    onClick={() => {
+                      onClose();
+                      utilities.handleInstallClick();
+                    }}
+                  >
+                    <Download size={15} className="mnd-tool-ico" />
+                    <span>Install App</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="mnd-tool-btn"
+                    onClick={() => runCustomEvent('open-admin-login')}
+                  >
+                    <Shield size={15} className="mnd-tool-ico" />
+                    <span>Admin Console</span>
+                  </button>
+                </div>
+              </div>
+
+              <m.button
+                type="button"
+                className="mnd-drawer-cta"
+                whileTap={reducedMotion ? undefined : PRESS_TAP}
+                onClick={() => {
+                  haptic.medium();
+                  onClose();
+                  onNavigate('contact');
+                }}
+              >
+                <Mail size={16} aria-hidden="true" />
+                <span>Start a Conversation</span>
+              </m.button>
+            </div>
+          </m.aside>
+          </React.Fragment>
+        )}
+      </AnimatePresence>
+    </div>,
+    document.body
+  );
+}

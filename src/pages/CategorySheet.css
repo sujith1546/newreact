@@ -18,19 +18,30 @@
 }
 
 /* Shell */
-.cs-scrim {
-  position: fixed; inset: 0; z-index: 99990; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none;
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: opacity .35s;
+.cs-portal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
 }
-.cs-scrim.on { opacity: 1; pointer-events: auto; }
+
+.cs-scrim {
+  position: fixed; inset: 0; z-index: 99990; background: rgba(0,0,0,.45);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+
+:root[data-tier="low"] .cs-scrim {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .cs-sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 99991; height: 78vh; height: 78dvh;
   display: flex; flex-direction: column; outline: none;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   color: var(--cs-fg); background: var(--cs-card); border-top: 1px solid var(--cs-line); border-radius: 28px 28px 0 0;
-  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.45);
-  transition: transform .6s cubic-bezier(.32,1.3,.5,1);
+  box-shadow: var(--elev-3, 0 -12px 36px rgba(0, 0, 0, 0.45));
   box-sizing: border-box;
+  will-change: transform;
 }
 .cs-sheet::before {
   content: ""; position: absolute; inset: 0 0 auto 0; height: 120px; pointer-events: none; border-radius: 28px 28px 0 0;
@@ -109,7 +120,16 @@
 }
 .cs-chev { font-size: 15px; color: var(--cs-mute); }
 .cs-bar { position: absolute; left: 12px; right: 12px; bottom: 6px; height: 3px; overflow: hidden; border-radius: 3px; background: var(--cs-track); }
-.cs-bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--c); transition: width .9s cubic-bezier(.22,1,.36,1); }
+.cs-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 3px;
+  background: var(--c);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform .75s cubic-bezier(.22,1,.36,1);
+}
 
 /* Footer hint */
 .cs-ft { flex: none; padding: 8px 0 14px; text-align: center; font-size: 11px; color: var(--cs-mute); margin: 0; }

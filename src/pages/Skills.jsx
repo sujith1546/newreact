@@ -481,7 +481,7 @@ function MobileProficiencyCarousel({ topSkills, onOpenSkill }) {
   );
 }
 
-export default function Skills() {
+export default function Skills({ embedMode = false }) {
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 900);
   const [activeTab, setActiveTab] = useState('categories'); // 'categories' | 'skills'
   const [activeCategory, setActiveCategory] = useState(null);  // category object
@@ -614,6 +614,7 @@ export default function Skills() {
           categories={mobileCategories}
           selectedKey={isSheetOpen ? mobileCategories[mobileCatIdx]?.key : null}
           onSelectCategory={(cat, i) => setMobileCatIdx(i)}
+          showIntro={!embedMode}
         />
         <CategorySheet
           category={isSheetOpen ? mobileCategories[mobileCatIdx] : null}
