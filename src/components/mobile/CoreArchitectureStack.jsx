@@ -14,7 +14,6 @@ import {
   SiTensorflow,
   SiTypescript,
 } from 'react-icons/si';
-import useDeviceTier from '../../hooks/useDeviceTier';
 import { DURATIONS, PRESS_TAP, SPRINGS, useReducedMotion } from '../../styles/motion';
 import haptic from '../../lib/haptics';
 import './CoreArchitectureStack.css';
@@ -162,8 +161,9 @@ function StackChip({ item, isSelected, onToggle, isClone = false }) {
 export default function CoreArchitectureStack({ onSelectSection }) {
   const rootRef = useRef(null);
   const reduced = useReducedMotion();
-  const tier = useDeviceTier();
-  const forceStatic = reduced || tier === 'low';
+  // Pure transform: translate3d marquee stays 60fps even on 4-core devices and auto-pauses offscreen;
+  // only honor OS prefers-reduced-motion for collapsing to a static grid.
+  const forceStatic = reduced;
 
   const [isOffscreen, setIsOffscreen] = useState(false);
   const [userPaused, setUserPaused] = useState(false);

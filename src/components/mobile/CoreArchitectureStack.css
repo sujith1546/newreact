@@ -129,9 +129,14 @@
 }
 
 .cas-root.is-paused .cas-track,
-.cas-root:hover .cas-track,
-.cas-root:focus-within .cas-track {
+.cas-root:has(:focus-visible) .cas-track {
   animation-play-state: paused;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cas-root:hover .cas-track {
+    animation-play-state: paused;
+  }
 }
 
 .cas-group {
@@ -194,12 +199,10 @@
 }
 
 /* Spotlight Focus / Selection: illuminates brand hue, dims siblings cleanly */
-.cas-root.has-selection .cas-chip:not(.is-selected),
-.cas-track:hover .cas-chip:not(:hover) {
+.cas-root.has-selection .cas-chip:not(.is-selected) {
   opacity: 0.46;
 }
 
-.cas-chip:hover,
 .cas-chip:focus-visible,
 .cas-chip.is-selected {
   opacity: 1 !important;
@@ -208,16 +211,34 @@
   outline: none;
 }
 
-[data-theme="dark"] .cas-chip:hover,
 [data-theme="dark"] .cas-chip:focus-visible,
 [data-theme="dark"] .cas-chip.is-selected {
   background: color-mix(in srgb, var(--brand) 14%, #131720);
 }
 
-.cas-chip:hover .cas-ico-box,
 .cas-chip:focus-visible .cas-ico-box,
 .cas-chip.is-selected .cas-ico-box {
   color: var(--brand);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cas-track:hover .cas-chip:not(:hover) {
+    opacity: 0.46;
+  }
+
+  .cas-chip:hover {
+    opacity: 1 !important;
+    border-color: color-mix(in srgb, var(--brand) 48%, var(--mob-line));
+    background: color-mix(in srgb, var(--brand) 9%, var(--mob-surface-1, #ffffff));
+  }
+
+  [data-theme="dark"] .cas-chip:hover {
+    background: color-mix(in srgb, var(--brand) 14%, #131720);
+  }
+
+  .cas-chip:hover .cas-ico-box {
+    color: var(--brand);
+  }
 }
 
 /* ── Reduced Motion & Low-Tier Static Normalized Grid Fallback ── */

@@ -29,6 +29,7 @@ import {
 import useRealtimeData from '../hooks/useRealtimeData';
 import { useTheme } from '../context/ThemeContext';
 import { PRESS_TAP, VARIANTS, VIEWPORT_ONCE, useReducedMotion } from '../styles/motion';
+import { ConcaveCarousel } from '../components/mobile/MobileConcaveMoments';
 
 /* ─── Default Archival Moments — Sujith Thota ─────────────────────────────────── */
 const DEFAULT_MOMENTS = [
@@ -441,6 +442,13 @@ export default function Moments({ embedMode = false }) {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
+  useEffect(() => {
+    if (isMobileViewport) {
+      setActiveFilter('all');
+      setSearchTerm('');
+    }
+  }, [isMobileViewport]);
+
   // Sync real-time DB moments with fallback defaults
   const { data: dbMoments } = useRealtimeData('moments', { orderColumn: 'display_order', ascending: true });
 
@@ -684,62 +692,54 @@ export default function Moments({ embedMode = false }) {
           </header>
         )}
 
-        {/* ── 2. Toolbar: Search + Category Tabs + Navigation Arrows ── */}
-        <nav className="mc-toolbar" aria-label="Moments filters">
-          <div className="search-line">
-            <Search size={14} className="search-glyph" aria-hidden="true" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="search tag, place, keyword..."
-              aria-label="Search moments"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                className="clear-btn"
-                onClick={() => setSearchTerm('')}
-                aria-label="Clear search"
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
-
-          <div className="mc-tabs" role="tablist" aria-label="Moment categories">
-            {[
-              ['all', 'all'],
-              ['milestones', 'milestones'],
-              ['travel', 'travel & life'],
-              ['inspirations', 'inspirations'],
-              ['dev', 'dev & projects'],
-            ].map(([k, lbl]) => {
-              const isSelected = activeFilter === k;
-              return (
+        {/* ── 2. Toolbar: Search + Category Tabs + Navigation Arrows (Desktop only) ── */}
+        {!isMobileViewport && (
+          <nav className="mc-toolbar" aria-label="Moments filters">
+            <div className="search-line">
+              <Search size={14} className="search-glyph" aria-hidden="true" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="search tag, place, keyword..."
+                aria-label="Search moments"
+              />
+              {searchTerm && (
                 <button
-                  key={k}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  className={'mc-tab' + (isSelected ? ' active' : '')}
-                  onClick={() => setActiveFilter(k)}
+                  className="clear-btn"
+                  onClick={() => setSearchTerm('')}
+                  aria-label="Clear search"
                 >
-                  {isMobileViewport && isSelected && (
-                    <m.span
-                      layoutId="mcf-moments-tab-pill"
-                      className="mc-tab-pill-bg"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span style={{ position: 'relative', zIndex: 1 }}>{lbl}</span>
+                  <X size={12} />
                 </button>
-              );
-            })}
-          </div>
+              )}
+            </div>
 
-          {!isMobileViewport && (
+            <div className="mc-tabs" role="tablist" aria-label="Moment categories">
+              {[
+                ['all', 'all'],
+                ['milestones', 'milestones'],
+                ['travel', 'travel & life'],
+                ['inspirations', 'inspirations'],
+                ['dev', 'dev & projects'],
+              ].map(([k, lbl]) => {
+                const isSelected = activeFilter === k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    className={'mc-tab' + (isSelected ? ' active' : '')}
+                    onClick={() => setActiveFilter(k)}
+                  >
+                    <span style={{ position: 'relative', zIndex: 1 }}>{lbl}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="mc-nav-ctrl">
               <button
                 className="mc-nav-btn"
@@ -761,10 +761,10 @@ export default function Moments({ embedMode = false }) {
                 <ChevronRight size={16} />
               </button>
             </div>
-          )}
-        </nav>
+          </nav>
+        )}
 
-        {/* ── 3. Main Stage: 2-Column Grid (Mobile) or Motion Carousel (Desktop) ── */}
+        {/* ── 3. Main Stage: Curved Concave Wall (Mobile) or Motion Carousel (Desktop) ── */}
         {isMobileViewport ? (
           <div className="mcf-moments-stage">
             {visible.length === 0 ? (
@@ -779,6 +779,38 @@ export default function Moments({ embedMode = false }) {
                   Reset Filters
                 </button>
               </div>
+            ) : !reduced ? (
+              <ConcaveCarousel
+                aspect={1.15}
+                size={0.46}
+                curvature={0.72}
+                distance={4.0}
+                tilt={0}
+                gap={16}
+                radius={14}
+                reflection={0.06}
+                dim={0.35}
+                autoplay="drift"
+                speed={0.16}
+                interval={4.0}
+                inertia={0.5}
+                snap
+                pauseOnHover
+                draggable
+                wheel
+                captions
+                controls
+                items={visible}
+                activeIndex={activeIndex}
+                onChangeIndex={setActiveIndex}
+                onOpenLightbox={(id) => setActiveLightboxId(id)}
+                reactions={reactions}
+                reactionDefs={REACTIONS}
+                onReact={handleReact}
+                fallbacks={FALLBACKS}
+                embedMode={embedMode}
+                paused={Boolean(activeLightboxId)}
+              />
             ) : (() => {
               const INITIAL_TILES = 6;
               const displayedMoments = gridExpanded ? visible : visible.slice(0, INITIAL_TILES);

@@ -1,0 +1,513 @@
+/* MobileConcaveMoments.css — React Bits Pro Concave Carousel aesthetics mapped to OKLCH tokens */
+
+.mcm-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+}
+
+/* 1. Curved Open Stage */
+.mcm-stage {
+  position: relative;
+  width: 100%;
+  height: var(--mcm-stage-h, 318px);
+  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mcm-stage-aura {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 70% 56% at 50% 44%,
+    rgba(37, 99, 235, 0.08) 0%,
+    transparent 74%
+  );
+  pointer-events: none;
+}
+
+.mcm-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  perspective: var(--mcm-perspective, 720px);
+  perspective-origin: 50% 44%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 9%,
+    #000 91%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 9%,
+    #000 91%,
+    transparent 100%
+  );
+}
+
+.mcm-ring {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--mcm-tilt, 0deg));
+}
+
+/* Individual 3D Panel (overflow visible so floor reflection tracks seamlessly in 3D space) */
+.mcm-panel {
+  position: absolute;
+  left: calc(50% - var(--mcm-w, 169px) / 2);
+  top: calc(46% - var(--mcm-h, 147px) / 2);
+  width: var(--mcm-w, 169px);
+  height: var(--mcm-h, 147px);
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: visible;
+  cursor: pointer;
+  transform-origin: center center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform, opacity;
+  text-align: left;
+}
+
+.mcm-panel:focus-visible {
+  outline: none;
+}
+
+.mcm-panel:focus-visible .mcm-card-frame {
+  outline: 2px solid var(--accent-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+/* Clipped Panel Card Surface (respects `radius={14}`) */
+.mcm-card-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--mcm-radius, 14px);
+  border: 1px solid var(--mob-line-strong, rgba(15, 23, 42, 0.14));
+  background: var(--mob-surface-1, #ffffff);
+  box-shadow: var(--elev-1, 0 8px 22px rgba(15, 23, 42, 0.1));
+  overflow: hidden;
+}
+
+.mcm-panel.is-active .mcm-card-frame {
+  border-color: var(--accent-primary, #2563eb);
+  box-shadow: var(--elev-2, 0 14px 32px rgba(15, 23, 42, 0.16));
+}
+
+/* Floor Reflection directly below each panel (`reflection={0.06}`) */
+.mcm-reflection {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  width: 100%;
+  height: 44%;
+  border-radius: var(--mcm-radius, 14px);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--mcm-reflection, 0.06);
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.35) 45%,
+    transparent 90%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.92) 0%,
+    rgba(0, 0, 0, 0.35) 45%,
+    transparent 90%
+  );
+}
+
+.mcm-reflection-inner {
+  width: 100%;
+  height: var(--mcm-h, 147px);
+  transform: scaleY(-1);
+  transform-origin: center;
+}
+
+/* Media inside Panel */
+.mcm-card-media {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(155deg, rgba(37, 99, 235, 0.14) 0%, rgba(15, 23, 42, 0.42) 100%);
+}
+
+.mcm-card-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.mcm-card-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.14) 0%,
+    rgba(15, 23, 42, 0.04) 44%,
+    rgba(15, 23, 42, 0.84) 100%
+  );
+  pointer-events: none;
+}
+
+.mcm-card-veil {
+  position: absolute;
+  inset: 0;
+  background: #090e1a;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mcm-card-date {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.mcm-card-pill {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: rgba(37, 99, 235, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.mcm-card-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 8px 9px 8px;
+}
+
+.mcm-card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.22;
+  color: #ffffff;
+}
+
+/* Quote Panel Variant (Midnight Editorial Obsidian Card) */
+.mcm-panel.is-quote .mcm-card-frame {
+  background: #0a1020;
+  border-color: rgba(59, 130, 246, 0.42);
+}
+
+.mcm-quote-panel {
+  height: 100%;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  background: linear-gradient(165deg, #0d152a 0%, #090e1c 100%);
+  border-top: 2px solid var(--accent-primary, #3b82f6);
+}
+
+.mcm-quote-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mcm-quote-date {
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #93c5fd;
+  background: rgba(37, 99, 235, 0.22);
+  border: 1px solid rgba(147, 197, 253, 0.24);
+}
+
+.mcm-quote-glyph {
+  color: #60a5fa;
+  flex-shrink: 0;
+}
+
+.mcm-quote-text {
+  margin: 0;
+  font-family: var(--font-display, var(--ap-font));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.38;
+  color: #f8fafc;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mcm-quote-author {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #94a3b8;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 2. Navigation Bar */
+.mcm-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.mcm-nav-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--mob-line-strong, rgba(15, 23, 42, 0.14));
+  background: var(--mob-surface-1, #ffffff);
+  color: var(--mob-ink, #0f172a);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: var(--elev-1);
+  transition: opacity 0.16s ease, border-color 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcm-nav-btn:disabled {
+  opacity: 0.34;
+  cursor: default;
+  box-shadow: none;
+}
+
+.mcm-nav-btn:focus-visible {
+  outline: 2px solid var(--accent-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+.mcm-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+}
+
+.mcm-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--mob-line-strong, rgba(15, 23, 42, 0.22));
+  cursor: pointer;
+  transition: transform 0.18s ease, background-color 0.18s ease, opacity 0.18s ease;
+  opacity: 0.72;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcm-dot.is-active {
+  background: var(--accent-primary, #2563eb);
+  transform: scale(1.45);
+  opacity: 1;
+}
+
+.mcm-dot:focus-visible {
+  outline: 2px solid var(--accent-primary, #2563eb);
+  outline-offset: 3px;
+}
+
+/* 3. Active Spotlight Editorial Sheet */
+.mcm-spotlight {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--r-20, 20px);
+  border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
+  background: var(--mob-surface-1, #ffffff);
+  box-shadow: var(--elev-1);
+}
+
+.mcm-spot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mcm-spot-vibe {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-primary, #2563eb);
+  background: var(--accent-subtle, rgba(37, 99, 235, 0.08));
+  border: 1px solid var(--accent-border, rgba(37, 99, 235, 0.22));
+}
+
+.mcm-spot-counter {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mob-ink-muted, #64748b);
+}
+
+.mcm-spot-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display, var(--ap-font));
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  color: var(--mob-ink, #0f172a);
+}
+
+.mcm-spot-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--mob-ink-muted, #64748b);
+}
+
+.mcm-spot-desc {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--mob-ink-2, #475569);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mcm-spot-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mob-line, rgba(15, 23, 42, 0.08));
+}
+
+.mcm-react-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--mob-line-strong, rgba(15, 23, 42, 0.14));
+  background: var(--mob-surface-2, #f8fafc);
+  color: var(--mob-ink, #0f172a);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcm-react-btn:focus-visible {
+  outline: 2px solid var(--accent-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+.mcm-open-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--accent-primary, #2563eb);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcm-open-btn:focus-visible {
+  outline: 2px solid var(--accent-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+@media (max-width: 359px) {
+  .mcm-spotlight {
+    padding: 12px;
+  }
+  .mcm-spot-title {
+    font-size: 16px;
+  }
+  .mcm-open-btn,
+  .mcm-react-btn {
+    font-size: 12px;
+    padding: 0 12px;
+  }
+}
+
+/* Dark theme polarity refinement */
+:root[data-theme="dark"] .mcm-stage-aura,
+html.dark .mcm-stage-aura {
+  background: radial-gradient(
+    ellipse 70% 56% at 50% 44%,
+    rgba(59, 130, 246, 0.16) 0%,
+    transparent 74%
+  );
+}
