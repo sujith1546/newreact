@@ -525,9 +525,26 @@ function MessageSheet({ topic, open, onClose, onSend }) {
   return createPortal(sheetContent, document.body);
 }
 
+function useIsCompactPhone(max = 767) {
+  const [compact, setCompact] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(`(max-width: ${max}px)`).matches
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const mq = window.matchMedia(`(max-width: ${max}px)`);
+    const onChange = (e) => setCompact(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [max]);
+
+  return compact;
+}
+
 /* ---------- redesigned zero-scroll mobile contact page ---------- */
 export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequestedDeskHandled, embedMode = false }) {
   const reduced = useReducedMotion();
+  const isCompactPhone = useIsCompactPhone(767);
   const [selected, setSelected] = useState(null);
   const [lastTopic, setLastTopic] = useState(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -551,14 +568,131 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
 
   const copyEmail = async () => {
     haptic.light();
+    let copied = false;
     try {
       await navigator.clipboard.writeText(CONTACT.email);
-      setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 1600);
+      copied = true;
     } catch {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = CONTACT.email;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2000);
+    } else {
       window.location.href = `mailto:${CONTACT.email}`;
     }
   };
+
+  if (isCompactPhone) {
+    return (
+      <div className={`mc${embedMode ? " mc--embedded" : ""}`}>
+        {!embedMode && (
+          <div className="mc-head">
+            <span className="mc-num" aria-hidden="true">08</span>
+            <h2>Contact</h2>
+          </div>
+        )}
+
+        <div className="mc-row">
+          <span className="mc-kicker">GET IN TOUCH</span>
+          <span className="mc-live">
+            <span className="mc-live-dot" aria-hidden="true" />
+            <span>Replies &lt;24h</span>
+          </span>
+        </div>
+
+        <h3 className="mc-lead">Route to the right desk.</h3>
+
+        <div className="mc-mail" role="group" aria-label="Direct contact channels">
+          <span className="mc-mail-addr">{CONTACT.email}</span>
+          <button
+            type="button"
+            className={`mc-copy${copiedEmail ? " is-copied" : ""}`}
+            onClick={copyEmail}
+            aria-label="Copy email address"
+          >
+            {copiedEmail ? "Copied" : "Copy"}
+          </button>
+          <a
+            href={CONTACT.linkedin}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="LinkedIn"
+            title="LinkedIn"
+            className="mc-in"
+          >
+            <LinkedinIcon size={15} />
+          </a>
+          <a
+            href={CONTACT.booking}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Book a time"
+            title="Schedule a call"
+            className="mc-cal"
+          >
+            <CalendarDays size={16} aria-hidden="true" />
+          </a>
+        </div>
+
+        <div className="mc-grid" role="group" aria-label="Message desks">
+          {TOPICS.map((t) => {
+            const on = selected === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                aria-haspopup="dialog"
+                className={`mc-box mc-${t.deskId}${on ? " is-selected" : ""}`}
+                onClick={() => openTopic(t)}
+              >
+                <span className="mc-box-ico" aria-hidden="true">
+                  <t.Icon size={17} />
+                </span>
+                <em className="mc-box-tag">{t.tag}</em>
+                <strong className="mc-box-title">{t.title}</strong>
+                <p className="mc-box-desc">{t.hint}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          className="mc-faq"
+          onClick={() => {
+            haptic.light();
+            onOpenFaq?.();
+          }}
+        >
+          <div className="mc-faq-copy">
+            <b>Quick question first?</b>
+            <small>Availability, response time &amp; rates</small>
+          </div>
+          <span className="mc-faq-cta">View FAQ →</span>
+        </button>
+
+        <MessageSheet
+          topic={lastTopic}
+          open={selected !== null}
+          onClose={close}
+          onSend={onSend}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={`cm${embedMode ? " cm--embedded" : ""}`}>

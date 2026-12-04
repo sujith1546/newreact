@@ -1,13 +1,15 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'framer-motion';
-import { ArrowUp, ArrowUpRight, Atom, Check, Copy, FileText, Mail, Search, Settings, Share2, Shield, User, UserPlus } from 'lucide-react';
-import { FaGithub } from 'react-icons/fa';
+import { ArrowUp, Mail } from 'lucide-react';
+import { FaGithub, FaInstagram, FaLinkedinIn } from 'react-icons/fa';
 import ErrorBoundary from '../ui/ErrorBoundary';
 import DisabledModuleGate from '../common/DisabledModuleGate';
 import MobileSectionHeader from './MobileSectionHeader';
 import { PRESS_TAP, useReducedMotion } from '../../styles/motion';
 import haptic from '../../lib/haptics';
 import './MobileContinuousFeed.css';
+
+const MobileReachMapCard = lazy(() => import('./MobileReachMapCard'));
 
 const SECTION_INTRINSIC_HEIGHTS = {
   home: 560,
@@ -458,167 +460,214 @@ export default function MobileContinuousFeed({
         );
       })}
 
-      {/* Groww-Style Structured 2-Column Mobile Directory Footer */}
+      {/* Mobile Global Reach DottedMap Band (below Contact, above Footer) */}
+      <ErrorBoundary>
+        <Suspense fallback={null}>
+          <MobileReachMapCard />
+        </Suspense>
+      </ErrorBoundary>
+
+      {/* Mobile Obsidian Editorial Footer (React Bits Footer 8-inspired architecture) */}
       <footer className="mcf-dir-footer" aria-label="Portfolio directory footer">
-        <div className="mcf-dir-top">
-          <div className="mcf-dir-brand">
-            <span className="mcf-dir-badge">ST</span>
-            <div className="mcf-dir-brand-copy">
-              <strong className="mcf-footer-brand">Sujith Thota</strong>
-              <span className="mcf-footer-note">
-                <span className="mcf-dir-dot" aria-hidden="true" /> Open to full-time &amp; AI roles
-              </span>
+        <div className="mcf-f8-top">
+          <div className="mcf-f8-brand-col">
+            <div className="mcf-f8-brand-head">
+              <div className="mcf-f8-id">
+                <span className="mcf-dir-badge">ST</span>
+                <strong className="mcf-footer-brand">Sujith Thota</strong>
+              </div>
+              <m.button
+                type="button"
+                className="mcf-back-top-btn"
+                whileTap={reducedMotion ? undefined : PRESS_TAP}
+                onClick={() => {
+                  haptic.light();
+                  onNavClick('home');
+                }}
+                aria-label="Back to top of portfolio"
+              >
+                <span>Top</span>
+                <ArrowUp size={13} aria-hidden="true" />
+              </m.button>
             </div>
-          </div>
 
-          <m.button
-            type="button"
-            className="mcf-back-top-btn"
-            whileTap={reducedMotion ? undefined : PRESS_TAP}
-            onClick={() => {
-              haptic.light();
-              onNavClick('home');
-            }}
-            aria-label="Back to top of portfolio"
-          >
-            <span>Top</span>
-            <ArrowUp size={14} aria-hidden="true" />
-          </m.button>
-        </div>
+            <p className="mcf-f8-bio">
+              Data Science &amp; full-stack engineer crafting reliable AI pipelines and web interfaces built to scale.
+            </p>
 
-        <div className="mcf-dir-cols">
-          <div className="mcf-dir-col">
-            <span className="mcf-dir-heading">Sections</span>
-            <div className="mcf-dir-links">
-              {editorialSections.map((sec) => {
-                const label = sec.id === 'home' ? 'Overview' : (sectionMeta[sec.id]?.title || sec.id);
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    className="mcf-dir-link"
-                    onClick={() => {
-                      haptic.light();
-                      onNavClick(sec.id);
-                    }}
-                  >
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="mcf-dir-col">
-            <span className="mcf-dir-heading">Actions &amp; Links</span>
-            <div className="mcf-dir-links">
-              <button
-                type="button"
-                className="mcf-dir-link"
-                onClick={() => window.dispatchEvent(new CustomEvent('toggle-command-palette'))}
+            <div className="mcf-f8-socials" role="group" aria-label="Social profiles">
+              <a
+                href="https://github.com/sujith1546"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mcf-f8-social"
+                aria-label="GitHub"
+                title="GitHub"
               >
-                <Search size={13} aria-hidden="true" />
-                <span>Search Portfolio</span>
-              </button>
-
-              <button
-                type="button"
-                className="mcf-dir-link"
-                onClick={() => window.dispatchEvent(new CustomEvent('open-resume'))}
-              >
-                <FileText size={13} aria-hidden="true" />
-                <span>Download Resume</span>
-              </button>
-
-              <button
-                type="button"
-                className="mcf-dir-link"
-                onClick={() => window.dispatchEvent(new CustomEvent('open-chatbot'))}
-              >
-                <Atom size={13} aria-hidden="true" />
-                <span>Ask Atom AI</span>
-              </button>
-
-              <button
-                type="button"
-                className="mcf-dir-link"
-                onClick={() => onOpenGithub?.()}
-              >
-                <FaGithub size={13} aria-hidden="true" />
-                <span>GitHub Activity</span>
-              </button>
-
-              <button
-                type="button"
-                className={`mcf-dir-link${utilities?.copiedEmail ? ' is-copied' : ''}`}
-                onClick={() => utilities?.handleCopyEmail?.()}
-              >
-                {utilities?.copiedEmail ? <Check size={13} /> : <Copy size={13} />}
-                <span>{utilities?.copiedEmail ? 'Email Copied' : 'Copy Email'}</span>
-              </button>
-
-              <button
-                type="button"
-                className="mcf-dir-link"
-                onClick={() => utilities?.handleDownloadVCard?.()}
-              >
-                <UserPlus size={13} aria-hidden="true" />
-                <span>Save vCard</span>
-              </button>
-
-              <button
-                type="button"
-                className="mcf-dir-link"
-                onClick={() => utilities?.handleShare?.()}
-              >
-                <Share2 size={13} aria-hidden="true" />
-                <span>Share Link</span>
-              </button>
-
-              <button
-                type="button"
-                className="mcf-dir-link"
-                onClick={() => onOpenProfile?.()}
-              >
-                <User size={13} aria-hidden="true" />
-                <span>Profile Card</span>
-              </button>
-
-              <button
-                type="button"
-                className="mcf-dir-link"
-                onClick={() => window.dispatchEvent(new CustomEvent('open-all-settings'))}
-              >
-                <Settings size={13} aria-hidden="true" />
-                <span>Preferences</span>
-              </button>
-
+                <FaGithub size={15} aria-hidden="true" />
+              </a>
               <a
                 href="https://www.linkedin.com/in/thota-sujith-reddy-88a650275/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mcf-dir-link"
+                className="mcf-f8-social"
+                aria-label="LinkedIn"
+                title="LinkedIn"
               >
-                <Mail size={13} aria-hidden="true" />
-                <span>LinkedIn</span>
-                <ArrowUpRight size={11} aria-hidden="true" style={{ marginLeft: 'auto', opacity: 0.6 }} />
+                <FaLinkedinIn size={14} aria-hidden="true" />
               </a>
-
-              <button
-                type="button"
-                className="mcf-dir-link"
-                onClick={() => window.dispatchEvent(new CustomEvent('open-admin-login'))}
+              <a
+                href="https://www.instagram.com/sujith_1546/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mcf-f8-social"
+                aria-label="Instagram"
+                title="Instagram"
               >
-                <Shield size={13} aria-hidden="true" />
-                <span>Admin</span>
-              </button>
+                <FaInstagram size={15} aria-hidden="true" />
+              </a>
+              <a
+                href="mailto:sujithreddy1546@gmail.com"
+                className="mcf-f8-social"
+                aria-label="Email Sujith"
+                title="Email"
+              >
+                <Mail size={14} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <div className="mcf-f8-cols" role="navigation" aria-label="Footer directory">
+            <div className="mcf-f8-col">
+              <span className="mcf-f8-col-title">Explore</span>
+              <div className="mcf-f8-list">
+                {editorialSections.slice(0, 4).map((sec) => {
+                  const label = sec.id === 'home' ? 'Overview' : (sec.id === 'about' ? 'About' : (sectionMeta[sec.id]?.title || sec.id));
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      className="mcf-f8-link"
+                      onClick={() => {
+                        haptic.light();
+                        onNavClick(sec.id);
+                      }}
+                    >
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mcf-f8-col">
+              <span className="mcf-f8-col-title">Journey</span>
+              <div className="mcf-f8-list">
+                {editorialSections.slice(4, 8).map((sec) => {
+                  const rawTitle = sectionMeta[sec.id]?.title || sec.id;
+                  const label = sec.id === 'certifications' ? 'Credentials' : rawTitle;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      className="mcf-f8-link"
+                      onClick={() => {
+                        haptic.light();
+                        onNavClick(sec.id);
+                      }}
+                    >
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mcf-f8-col">
+              <span className="mcf-f8-col-title">Connect</span>
+              <div className="mcf-f8-list">
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => {
+                    haptic.light();
+                    onNavClick('contact');
+                  }}
+                >
+                  <span>Contact</span>
+                  <span className="mcf-f8-badge">Open</span>
+                </button>
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-resume'))}
+                >
+                  <span>Resume</span>
+                </button>
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-chatbot'))}
+                >
+                  <span>Ask AI</span>
+                </button>
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => onOpenGithub?.()}
+                >
+                  <span>GitHub</span>
+                </button>
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-all-settings'))}
+                >
+                  <span>Settings</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
+        {/* Centered Hollow Outlined Faded Wordmark */}
+        <div className="mcf-f8-watermark-wrap" aria-hidden="true">
+          <div className="mcf-f8-watermark">SUJITH</div>
+        </div>
+
+        {/* Bottom Copyright & Utilities Strip */}
         <div className="mcf-dir-bottom tnum">
           <span>© {currentYear} Sujith Thota · VIT Vellore</span>
-          <span>Stripe + Groww Mobile Spec</span>
+          <div className="mcf-f8-legal">
+            <button
+              type="button"
+              className={`mcf-f8-meta-link${utilities?.copiedEmail ? ' is-copied' : ''}`}
+              onClick={() => utilities?.handleCopyEmail?.()}
+            >
+              {utilities?.copiedEmail ? 'Copied' : 'Copy Email'}
+            </button>
+            <button
+              type="button"
+              className="mcf-f8-meta-link"
+              onClick={() => utilities?.handleDownloadVCard?.()}
+            >
+              vCard
+            </button>
+            <button
+              type="button"
+              className="mcf-f8-meta-link"
+              onClick={() => window.dispatchEvent(new CustomEvent('toggle-command-palette'))}
+            >
+              Search
+            </button>
+            <button
+              type="button"
+              className="mcf-f8-meta-link"
+              onClick={() => window.dispatchEvent(new CustomEvent('open-admin-login'))}
+            >
+              Admin
+            </button>
+          </div>
         </div>
       </footer>
     </div>

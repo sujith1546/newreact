@@ -5,7 +5,6 @@
   width: 100%;
   margin: 0;
   padding: 0;
-  border-bottom: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
   display: flex;
   flex-direction: column;
 }
@@ -35,11 +34,11 @@
 }
 
 .hero-aurora-orb--secondary {
-  width: 240px;
-  height: 240px;
-  bottom: -95px;
-  left: -80px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent-secondary, #059669) 14%, transparent) 0%, transparent 70%);
+  width: 210px;
+  height: 210px;
+  bottom: 42px;
+  left: -85px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent-secondary, #059669) 13%, transparent) 0%, transparent 68%);
   animation: hero-orb-drift-b 18s ease-in-out infinite alternate;
 }
 
@@ -94,7 +93,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 16px 16px 8px;
+  padding: 14px 16px 6px;
 }
 
 .hero-greeting-pill {
@@ -152,8 +151,8 @@
 .hero-stats-top {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 6px 16px 14px;
+  gap: 9px;
+  padding: 4px 16px 12px;
   box-sizing: border-box;
 }
 
@@ -242,7 +241,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 2px 16px 16px;
+  padding: 2px 16px 12px;
 }
 
 .hero-primary-bar {
@@ -428,26 +427,26 @@
   align-items: center;
 }
 
-/* ── Full Line Divider & 4-Cell Ledger KPI Strip ── */
+/* ── Inset Divider & Unified 4-Cell Ledger KPI Strip ── */
 .hero-stats-divider {
-  width: 100%;
+  width: auto;
   height: 1px;
   background: var(--mob-line, #e2e8f0);
   flex-shrink: 0;
-  margin: 0;
+  margin: 0 16px;
 }
 
 .hero-stats-bottom {
   display: flex;
   flex-direction: column;
-  padding: 10px 8px;
+  padding: 8px 8px;
   width: 100%;
   box-sizing: border-box;
-  background: var(--mob-band-paper, #f3f6fb);
+  background: transparent;
 }
 
 [data-theme="dark"] .hero-stats-bottom {
-  background: var(--mob-surface-2, #181e2c);
+  background: transparent;
 }
 
 .glance-row {

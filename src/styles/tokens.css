@@ -166,8 +166,8 @@
   --mob-bg: oklch(0.155 0.012 260);
   --mob-surface-1: #131720;
   --mob-surface-1: oklch(0.195 0.014 260);
-  --mob-surface-2: #1b202c;
-  --mob-surface-2: oklch(0.24 0.016 260);
+  --mob-surface-2: #1a202d;
+  --mob-surface-2: oklch(0.235 0.016 260);
   --mob-glass: rgba(18, 22, 30, 0.84);
   --mob-glass: oklch(0.19 0.015 260 / 0.82);
   --mob-ink: #f8fafc;
@@ -182,8 +182,8 @@
   --mob-line-strong: oklch(0.96 0.005 255 / 0.19);
 
   /* Stripe + Groww Alternating Dark Bands */
-  --mob-band-paper: #101522;
-  --mob-band-paper: oklch(0.18 0.015 260);
+  --mob-band-paper: #0e121c;
+  --mob-band-paper: oklch(0.165 0.013 260);
   --mob-band-dark: #070b15;
   --mob-band-dark-surface: #0f1729;
   --mob-band-dark-line: rgba(255, 255, 255, 0.11);

@@ -1,0 +1,356 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, m } from 'framer-motion';
+import { ArrowRight, Layers, Pause, Play, X } from 'lucide-react';
+import {
+  SiDocker,
+  SiFastapi,
+  SiGooglegemini,
+  SiLangchain,
+  SiPostgresql,
+  SiPython,
+  SiPytorch,
+  SiReact,
+  SiSupabase,
+  SiTensorflow,
+  SiTypescript,
+} from 'react-icons/si';
+import useDeviceTier from '../../hooks/useDeviceTier';
+import { DURATIONS, PRESS_TAP, SPRINGS, useReducedMotion } from '../../styles/motion';
+import haptic from '../../lib/haptics';
+import './CoreArchitectureStack.css';
+
+function ChromaGlyph({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="9.5" cy="12" r="6.2" stroke="currentColor" strokeWidth="2.1" />
+      <circle cx="14.5" cy="12" r="6.2" stroke="currentColor" strokeWidth="2.1" opacity="0.72" />
+    </svg>
+  );
+}
+
+const AI_ML_TRACK = [
+  {
+    id: 'python',
+    name: 'Python',
+    role: 'Core ML & Backend',
+    detail: '92% proficiency powering FastAPI services, NLP workers, and feature pipelines.',
+    brand: '#3776ab',
+    Icon: SiPython,
+  },
+  {
+    id: 'pytorch',
+    name: 'PyTorch',
+    role: 'Deep Learning',
+    detail: 'Custom transformer fine-tuning, sentiment classification, and tensor inference.',
+    brand: '#ee4c2c',
+    Icon: SiPytorch,
+  },
+  {
+    id: 'gemini',
+    name: 'Gemini AI',
+    role: 'LLM Reasoning',
+    detail: 'Grounded Gemini 2.5 Flash scoring inside privacy-first RAG analyzers.',
+    brand: '#2563eb',
+    Icon: SiGooglegemini,
+  },
+  {
+    id: 'chromadb',
+    name: 'ChromaDB',
+    role: 'Vector Retrieval',
+    detail: 'Semantic cosine k-NN indexing across 200+ financial fraud taxonomy terms.',
+    brand: '#d97706',
+    Icon: ChromaGlyph,
+  },
+  {
+    id: 'langchain',
+    name: 'LangChain',
+    role: 'Agent Orchestration',
+    detail: 'Structured document chunking, retrieval chains, and tool-use routing.',
+    brand: '#059669',
+    Icon: SiLangchain,
+  },
+  {
+    id: 'tensorflow',
+    name: 'TensorFlow',
+    role: 'Model Training',
+    detail: 'Production NLP & deep learning experiments exported across notebooks.',
+    brand: '#ff6f00',
+    Icon: SiTensorflow,
+  },
+];
+
+const STACK_INFRA_TRACK = [
+  {
+    id: 'react',
+    name: 'React 19',
+    role: 'Frontend Runtime',
+    detail: 'Interactive modular interfaces, motion micro-demos, and zero-jank UIs.',
+    brand: '#0ea5e9',
+    Icon: SiReact,
+  },
+  {
+    id: 'typescript',
+    name: 'TypeScript',
+    role: 'Type Safety',
+    detail: 'Strict static contracts keeping API schemas and React state reliable.',
+    brand: '#3178c6',
+    Icon: SiTypescript,
+  },
+  {
+    id: 'fastapi',
+    name: 'FastAPI',
+    role: 'Async REST APIs',
+    detail: 'Sub-2s Pydantic-validated ML inference endpoints at 600+ req/hr.',
+    brand: '#009688',
+    Icon: SiFastapi,
+  },
+  {
+    id: 'supabase',
+    name: 'Supabase',
+    role: 'Realtime & Auth',
+    detail: 'Postgres storage, live subscriptions, and instant portfolio telemetry.',
+    brand: '#10b981',
+    Icon: SiSupabase,
+  },
+  {
+    id: 'postgresql',
+    name: 'PostgreSQL',
+    role: 'Relational Store',
+    detail: 'Indexed schemas powering audit logs, credentials, and analytical queries.',
+    brand: '#336791',
+    Icon: SiPostgresql,
+  },
+  {
+    id: 'docker',
+    name: 'Docker',
+    role: 'Container Delivery',
+    detail: 'Reproducible ML & API runtime environments across local and cloud.',
+    brand: '#2496ed',
+    Icon: SiDocker,
+  },
+];
+
+const ALL_ITEMS = [...AI_ML_TRACK, ...STACK_INFRA_TRACK];
+
+function StackChip({ item, isSelected, onToggle, isClone = false }) {
+  const { name, brand, Icon } = item;
+
+  return (
+    <button
+      type="button"
+      tabIndex={isClone ? -1 : 0}
+      aria-hidden={isClone || undefined}
+      aria-pressed={isClone ? undefined : isSelected}
+      className={`cas-chip${isSelected ? ' is-selected' : ''}`}
+      style={{ '--brand': brand }}
+      onClick={() => onToggle(item)}
+    >
+      <span className="cas-ico-box" aria-hidden="true">
+        <Icon size={12} />
+      </span>
+      <span className="cas-label">{name}</span>
+    </button>
+  );
+}
+
+/**
+ * Stripe-inspired normalized dual-track infinite architecture stack marquee.
+ * Features compositor-only translate3d drift, optical monochrome normalization,
+ * offscreen IntersectionObserver pause, WCAG pause toggle, tap-to-inspect readout,
+ * and automatic static normalized grid fallback for reduced motion / low device tier.
+ */
+export default function CoreArchitectureStack({ onSelectSection }) {
+  const rootRef = useRef(null);
+  const reduced = useReducedMotion();
+  const tier = useDeviceTier();
+  const forceStatic = reduced || tier === 'low';
+
+  const [isOffscreen, setIsOffscreen] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+
+  useEffect(() => {
+    const node = rootRef.current;
+    if (!node || forceStatic || typeof IntersectionObserver === 'undefined') {
+      return undefined;
+    }
+
+    const scrollRoot = document.querySelector('.main-content');
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsOffscreen(!entry.isIntersecting);
+        }
+      },
+      { root: scrollRoot || null, threshold: 0.02 }
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, [forceStatic]);
+
+  const handleToggleItem = (item) => {
+    haptic.light();
+    setSelectedId((prev) => (prev === item.id ? null : item.id));
+  };
+
+  const selectedItem = selectedId
+    ? ALL_ITEMS.find((entry) => entry.id === selectedId) || null
+    : null;
+
+  const isPausedState = userPaused || isOffscreen || Boolean(selectedItem);
+
+  return (
+    <section
+      ref={rootRef}
+      className={`cas-root${isPausedState ? ' is-paused' : ''}${selectedItem ? ' has-selection' : ''}`}
+      aria-label="Core architecture technology stack"
+    >
+      <div className="cas-header">
+        <div className="cas-title-group">
+          <Layers size={12} className="cas-header-ico" aria-hidden="true" />
+          <span className="cas-eyebrow">Core Architecture Stack</span>
+          <span className="cas-count tnum">{ALL_ITEMS.length}</span>
+        </div>
+
+        <div className="cas-controls">
+          {!forceStatic && (
+            <button
+              type="button"
+              className="cas-pause-btn"
+              onClick={() => {
+                haptic.light();
+                setUserPaused((p) => !p);
+              }}
+              aria-pressed={userPaused}
+              aria-label={userPaused ? 'Resume stack animation' : 'Pause stack animation'}
+              title={userPaused ? 'Play marquee' : 'Pause marquee'}
+            >
+              {userPaused ? <Play size={10} /> : <Pause size={10} />}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {forceStatic ? (
+        <div className="cas-static-grid" role="list" aria-label="Architecture technologies">
+          {ALL_ITEMS.map((item) => (
+            <div key={item.id} role="listitem">
+              <StackChip
+                item={item}
+                isSelected={selectedId === item.id}
+                onToggle={handleToggleItem}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="cas-ribbons">
+          {/* Track 1: AI & ML drifting left */}
+          <div className="cas-viewport" aria-label="AI and machine learning stack">
+            <div className="cas-track cas-track--left">
+              <div className="cas-group">
+                {AI_ML_TRACK.map((item) => (
+                  <StackChip
+                    key={item.id}
+                    item={item}
+                    isSelected={selectedId === item.id}
+                    onToggle={handleToggleItem}
+                  />
+                ))}
+              </div>
+              <div className="cas-group" aria-hidden="true">
+                {AI_ML_TRACK.map((item) => (
+                  <StackChip
+                    key={`${item.id}-clone`}
+                    item={item}
+                    isSelected={selectedId === item.id}
+                    onToggle={handleToggleItem}
+                    isClone
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Track 2: Full-Stack & Infra drifting right */}
+          <div className="cas-viewport" aria-label="Full-stack and infrastructure technologies">
+            <div className="cas-track cas-track--right">
+              <div className="cas-group">
+                {STACK_INFRA_TRACK.map((item) => (
+                  <StackChip
+                    key={item.id}
+                    item={item}
+                    isSelected={selectedId === item.id}
+                    onToggle={handleToggleItem}
+                  />
+                ))}
+              </div>
+              <div className="cas-group" aria-hidden="true">
+                {STACK_INFRA_TRACK.map((item) => (
+                  <StackChip
+                    key={`${item.id}-clone`}
+                    item={item}
+                    isSelected={selectedId === item.id}
+                    onToggle={handleToggleItem}
+                    isClone
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Architecture Capability Readout Bar */}
+      <AnimatePresence mode="wait">
+        {selectedItem && (
+          <m.div
+            key={selectedItem.id}
+            className="cas-readout"
+            style={{ '--brand': selectedItem.brand }}
+            initial={reduced ? { opacity: 1 } : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={reduced ? { duration: DURATIONS.fast } : SPRINGS.snappy}
+          >
+            <div className="cas-readout-top">
+              <div className="cas-readout-id">
+                <span className="cas-readout-ico" aria-hidden="true">
+                  <selectedItem.Icon size={14} />
+                </span>
+                <strong>{selectedItem.name}</strong>
+                <span className="cas-readout-role">{selectedItem.role}</span>
+              </div>
+              <button
+                type="button"
+                className="cas-readout-close"
+                onClick={() => setSelectedId(null)}
+                aria-label="Dismiss technology details"
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <p className="cas-readout-desc">{selectedItem.detail}</p>
+            {typeof onSelectSection === 'function' && (
+              <div className="cas-readout-foot">
+                <m.button
+                  type="button"
+                  whileTap={reduced ? undefined : PRESS_TAP}
+                  className="cas-readout-cta"
+                  onClick={() => {
+                    haptic.light();
+                    onSelectSection('skills');
+                  }}
+                >
+                  <span>Explore in Skills</span>
+                  <ArrowRight size={12} aria-hidden="true" />
+                </m.button>
+              </div>
+            )}
+          </m.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}
