@@ -1,11 +1,9 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ScrollReveal, RollingText } from '../components';
-import { ChevronLeft, ChevronRight, ExternalLink, Zap, Brain, Code2, Database, Sparkles, Search, X, Star, ChevronDown, ArrowRight } from 'lucide-react';
-import { FaGithub } from 'react-icons/fa';
-import { motion, m, AnimatePresence } from 'framer-motion';
+import { ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
+import { m, AnimatePresence } from 'framer-motion';
 import useRealtimeData from '../hooks/useRealtimeData';
-import { getProjectCaseStudy } from '../data/projectBlueprints';
-import { DURATIONS, PRESS_TAP, SPRINGS, VARIANTS, VIEWPORT_ONCE, useReducedMotion } from '../styles/motion';
+import { useReducedMotion } from '../styles/motion';
 import haptic from '../lib/haptics';
 
 // Modular Sub-Components
@@ -24,298 +22,253 @@ function getProjectCategory(project) {
   return "Data Science";
 }
 
-function projectMatchesCategory(project, filterCat) {
-  if (!filterCat || filterCat === 'All') return true;
-  const normCat = getProjectCategory(project).toLowerCase().replace(/[^a-z0-9]/g, '');
-  const normFilter = filterCat.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (normCat === normFilter || normCat.includes(normFilter) || normFilter.includes(normCat)) return true;
-  const tags = Array.isArray(project?.tags) ? project.tags : [];
-  return tags.some((t) => {
-    const tl = String(t).toLowerCase();
-    if (filterCat === 'AI & ML') {
-      return tl.includes('ai') || tl.includes('ml') || tl.includes('rag') || tl.includes('nlp') || tl.includes('finbert') || tl.includes('gemini') || tl.includes('pytorch') || tl.includes('tensorflow');
-    }
-    if (filterCat === 'Full Stack') {
-      return tl.includes('react') || tl.includes('fastapi') || tl.includes('supabase') || tl.includes('node') || tl.includes('stack');
-    }
-    if (filterCat === 'Data Science') {
-      return tl.includes('data') || tl.includes('pandas') || tl.includes('scikit') || tl.includes('xgb') || tl.includes('lightgbm') || tl.includes('analytics');
-    }
-    return tl.includes(filterCat.toLowerCase());
-  });
-}
-
-function getBadgeTheme(category = '') {
-  const c = category.toLowerCase();
-  if (c.includes('ai') || c.includes('ml') || c.includes('nlp')) return 'purple';
-  if (c.includes('full') || c.includes('stack') || c.includes('web')) return 'blue';
-  return 'green';
-}
-
-/* ─── Inline SVG Metric Sparkline (animates on enter view) ─── */
-function ProjectSparkline({ theme = 'blue', seed = 0, reduced = false }) {
-  const strokeMap = {
-    blue: 'var(--accent-primary, #2563eb)',
-    purple: '#7c3aed',
-    green: 'var(--accent-secondary, #059669)',
-  };
-  const stroke = strokeMap[theme] || strokeMap.blue;
-  const variantPaths = [
-    'M2 15 L11 11 L20 13 L29 6 L38 8 L48 2',
-    'M2 14 L12 14 L21 9 L30 11 L39 5 L48 3',
-    'M2 16 L10 12 L20 7 L29 10 L38 4 L48 2',
-  ];
-  const d = variantPaths[seed % variantPaths.length];
-
+function ProjectCarouselArtwork({ variant }) {
+  const common = { fill: 'none', stroke: 'currentColor', 'aria-hidden': true };
+  if (variant === 0) {
+    return (
+      <svg width="100" height="76" viewBox="0 0 100 76" fill="currentColor" aria-hidden="true">
+        {[18, 27, 38, 48, 58, 68].map((height, index) => (
+          <rect key={index} x={12 + index * 12} y={70 - height} width="8" height={height} rx="1" opacity="0.62" />
+        ))}
+      </svg>
+    );
+  }
+  if (variant === 2) {
+    return (
+      <svg width="100" height="84" viewBox="0 0 100 84" {...common}>
+        <circle cx="50" cy="42" r="31" strokeWidth="1" opacity="0.72" />
+        <ellipse cx="50" cy="42" rx="31" ry="12" strokeWidth="1" opacity="0.72" />
+        <ellipse cx="50" cy="42" rx="12" ry="31" strokeWidth="1" opacity="0.72" />
+      </svg>
+    );
+  }
+  if (variant === 1) {
+    return (
+      <svg width="112" height="76" viewBox="0 0 112 76" {...common}>
+        <path d="M5 25C21 9 37 41 56 25S91 9 107 25" strokeWidth="1.1" opacity="0.8" />
+        <path d="M5 49C21 33 37 65 56 49S91 33 107 49" strokeWidth="1.1" opacity="0.8" />
+      </svg>
+    );
+  }
+  if (variant === 3) {
+    return (
+      <svg width="100" height="76" viewBox="0 0 100 76" {...common}>
+        <path d="M14 68V39C14 19 30 7 50 7s36 12 36 32v29" strokeWidth="1.1" opacity="0.78" />
+        <path d="M27 68V41c0-13 9-22 23-22s23 9 23 22v27" strokeWidth="1.1" opacity="0.78" />
+        <path d="M39 68V43c0-7 4-11 11-11s11 4 11 11v25" strokeWidth="1.1" opacity="0.78" />
+      </svg>
+    );
+  }
   return (
-    <svg width="50" height="18" viewBox="0 0 50 18" fill="none" aria-hidden="true">
-      <m.path
-        d={d}
-        stroke={stroke}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        initial={reduced ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.4 }}
-        whileInView={{ pathLength: 1, opacity: 1 }}
-        viewport={VIEWPORT_ONCE}
-        transition={reduced ? { duration: 0.01 } : { duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      />
+    <svg width="92" height="92" viewBox="0 0 92 92" {...common}>
+      {[0, 30, 60, 90, 120, 150].map((angle) => (
+        <circle key={angle} cx="46" cy="30" r="17" strokeWidth="0.9" opacity="0.72" transform={`rotate(${angle} 46 46)`} />
+      ))}
+      <circle cx="46" cy="46" r="25" strokeWidth="0.9" opacity="0.72" />
     </svg>
   );
 }
 
-/* ─── Interactive Inline Pipeline Micro-Demo (Stripe Showcase Technique) ─── */
-function ProjectPipelineDemo({ project, reduced }) {
-  const study = useMemo(() => getProjectCaseStudy(project), [project]);
-  const steps = (study?.pipeline || []).slice(0, 3);
-  const [activeIdx, setActiveIdx] = useState(0);
+/* ─── Mobile editorial project carousel ─── */
+function MobileProjectFeed({ projects, onOpen }) {
+  const reduced = useReducedMotion();
+  const railRef = useRef(null);
+  const cardRefs = useRef([]);
+  const tickingRef = useRef(false);
+  const [activeIndex, setActiveIndex] = useState(0);
 
-  if (steps.length === 0) return null;
-  const activeStep = steps[activeIdx] || steps[0];
+  useEffect(() => {
+    setActiveIndex(0);
+    cardRefs.current = [];
+  }, [projects]);
+
+  const selectedIndex = activeIndex % projects.length;
+  const activeProject = projects[selectedIndex];
+  const projectTags = Array.isArray(activeProject?.stack)
+    ? activeProject.stack
+    : Array.isArray(activeProject?.tags)
+      ? activeProject.tags
+      : typeof activeProject?.tags === 'string'
+        ? activeProject.tags.split(',').map((tag) => tag.trim()).filter(Boolean)
+        : [];
+  const stack = projectTags.slice(0, 10);
+  const reducedSpring = reduced
+    ? { duration: 0.01 }
+    : { type: 'spring', stiffness: 280, damping: 30 };
+  const updateActiveCard = useCallback(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+
+    const railCenter = rail.scrollLeft + rail.clientWidth / 2;
+    let nearestIndex = 0;
+    let nearestDistance = Infinity;
+
+    cardRefs.current.forEach((card, index) => {
+      if (!card) return;
+      const cardCenter = card.offsetLeft + card.offsetWidth / 2;
+      const distance = Math.abs(railCenter - cardCenter);
+      const amount = Math.min(1, distance / (card.offsetWidth + 12));
+      card.style.transform = `scale(${1 - 0.08 * amount})`;
+      card.style.opacity = String(1 - 0.5 * amount);
+
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+      }
+    });
+
+    setActiveIndex(nearestIndex);
+  }, []);
+
+  const handleRailScroll = () => {
+    if (tickingRef.current) return;
+    tickingRef.current = true;
+    requestAnimationFrame(() => {
+      tickingRef.current = false;
+      updateActiveCard();
+    });
+  };
+
+  const centerCard = useCallback((index) => {
+    const rail = railRef.current;
+    const card = cardRefs.current[index];
+    if (!rail || !card) return;
+    rail.scrollTo({
+      left: card.offsetLeft + card.offsetWidth / 2 - rail.clientWidth / 2,
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  }, [reduced]);
+
+  const moveTo = (index) => centerCard((index + projects.length) % projects.length);
+  const movePrev = () => moveTo(selectedIndex - 1);
+  const moveNext = () => moveTo(selectedIndex + 1);
+
+  useEffect(() => {
+    updateActiveCard();
+    window.addEventListener('resize', updateActiveCard);
+    return () => window.removeEventListener('resize', updateActiveCard);
+  }, [updateActiveCard, projects.length]);
+
+  if (!activeProject) return null;
 
   return (
     <div
-      className="mcf-proj-demo"
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
+      className="pm-root"
+      role="region"
+      aria-label="Projects carousel"
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          movePrev();
+        } else if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          moveNext();
+        }
+      }}
     >
-      <div className="mcf-proj-demo-head">
-        <span className="mcf-proj-demo-kicker">Interactive pipeline</span>
-        {activeStep.latency && (
-          <span className="mcf-proj-demo-lat tnum">{activeStep.latency}</span>
-        )}
-      </div>
-
-      <div className="mcf-proj-demo-steps" role="tablist" aria-label="Pipeline stages">
-        {steps.map((st, idx) => {
-          const isCurrent = idx === activeIdx;
-          const shortName = String(st.name || st.label || `Step ${idx + 1}`).split(' ')[0];
-          return (
-            <button
-              key={`${st.name || idx}`}
-              type="button"
-              role="tab"
-              aria-selected={isCurrent}
-              className={`mcf-proj-demo-step${isCurrent ? ' is-active' : ''}`}
-              onClick={() => {
-                haptic.light();
-                setActiveIdx(idx);
-              }}
-            >
-              <span className="mcf-proj-demo-idx tnum">{idx + 1}</span>
-              <span>{shortName}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <AnimatePresence mode="wait">
-        <m.p
-          key={activeIdx}
-          className="mcf-proj-demo-note"
-          initial={reduced ? { opacity: 1 } : { opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-          transition={{ duration: reduced ? 0.01 : DURATIONS.fast }}
-        >
-          <strong>{activeStep.name}:</strong> {activeStep.note || activeStep.opLabel}
-        </m.p>
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/* ─── Mobile Vertical Project Feed (3 cards + "View all N") ─── */
-function MobileProjectFeed({ projects, onOpen }) {
-  const reduced = useReducedMotion();
-  const [expanded, setExpanded] = useState(false);
-
-  if (projects.length === 0) return null;
-
-  const INITIAL_COUNT = 3;
-  const visibleProjects = expanded ? projects : projects.slice(0, INITIAL_COUNT);
-  const hiddenCount = Math.max(0, projects.length - INITIAL_COUNT);
-
-  return (
-    <div className="mcf-proj-wrap">
-      <m.div
-        className="mcf-proj-list"
-        variants={reduced ? undefined : VARIANTS.stagger}
-        initial={reduced ? false : 'hidden'}
-        whileInView={reduced ? undefined : 'visible'}
-        viewport={VIEWPORT_ONCE}
+      <div
+        className="pm-rail"
+        ref={railRef}
+        onScroll={handleRailScroll}
+        role="group"
+        aria-roledescription="carousel"
+        aria-label="Projects, swipe sideways"
       >
-        {visibleProjects.map((project, i) => {
+        {projects.map((project, index) => {
+          const isActive = index === selectedIndex;
           const category = getProjectCategory(project);
-          const badgeTheme = getBadgeTheme(category);
-          const techTags = Array.isArray(project.tags)
-            ? project.tags
-            : typeof project.tags === 'string'
-              ? project.tags.split(',').map((t) => t.trim()).filter(Boolean)
-              : [];
-          const shownTags = techTags.slice(0, 3);
-          const extraTagCount = Math.max(0, techTags.length - 3);
-          const CategoryIcon = category === 'AI & ML' ? Brain : category === 'Full Stack' ? Code2 : Database;
-
-          const metricMatch = (project.description || '').match(/(\d+[%.+k]+)/i);
-          const metric = project.stats?.[0]?.value || (metricMatch ? metricMatch[1] : null);
-          const scoreText = metric || (project.liveUrl ? 'Live' : null);
 
           return (
-            <m.article
-              key={project.id || project.title || i}
-              custom={i}
-              variants={reduced ? undefined : VARIANTS.fadeUp}
-              whileTap={reduced ? undefined : PRESS_TAP}
-              className="mcf-proj-card"
-              onClick={() => {
-                haptic.light();
-                onOpen(project);
-              }}
+            <article
+              key={project.id || project.title || index}
+              ref={(element) => { cardRefs.current[index] = element; }}
+              className={`pm-card${isActive ? ' on' : ''}`}
               role="button"
               tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  haptic.light();
-                  onOpen(project);
+              aria-label={`${isActive ? 'Open' : 'Go to'} ${project.title}`}
+              onClick={() => {
+                haptic.light();
+                if (isActive) onOpen(project);
+                else centerCard(index);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  if (isActive) onOpen(project);
+                  else centerCard(index);
                 }
               }}
-              aria-label={`${project.title}, ${category}. Open case study`}
             >
-              <div className="mcf-proj-top">
-                <div className="mcf-proj-id-wrap">
-                  <div
-                    className={`mcf-proj-chip mcf-proj-chip--${badgeTheme}`}
-                    aria-hidden="true"
-                  >
-                    <CategoryIcon size={16} />
-                  </div>
-                  <div className="mcf-proj-title-block">
-                    <span className={`mpj-feat-badge mpj-feat-badge--${badgeTheme}`}>
-                      <span className="mpj-badge-dot" />
-                      {category}
-                    </span>
-                    <h3 className="mcf-proj-title">{project.title}</h3>
-                  </div>
-                </div>
-
-                <div className="mcf-proj-metric-col">
-                  <ProjectSparkline theme={badgeTheme} seed={i} reduced={reduced} />
-                  {scoreText && (
-                    <span className="mcf-proj-metric-chip tnum">
-                      <Star size={9} style={{ color: '#F59E0B' }} aria-hidden="true" />
-                      <span>{scoreText}</span>
-                    </span>
-                  )}
-                </div>
+              <div className="pm-top">
+                <span className="pm-tag">{category}</span>
+                <ArrowUpRight size={18} aria-hidden="true" />
               </div>
-
-              <p className="mcf-proj-desc">{project.description || ''}</p>
-
-              {/* Inline Interactive Micro-Demo on top 2 flagship projects */}
-              {i < 2 && <ProjectPipelineDemo project={project} reduced={reduced} />}
-
-              {shownTags.length > 0 && (
-                <div className="mpj-feat-tags" style={{ marginBottom: 4 }}>
-                  {shownTags.map((t) => (
-                    <span key={t} className="mpj-feat-tag">
-                      {t}
-                    </span>
-                  ))}
-                  {extraTagCount > 0 && (
-                    <span className="mpj-feat-tag tnum">+{extraTagCount}</span>
-                  )}
-                </div>
-              )}
-
-              <div className="mcf-proj-foot" onClick={(e) => e.stopPropagation()}>
-                <div className="mpj-feat-links">
-                  {project.githubUrl && (
-                    <button
-                      type="button"
-                      className="mpj-feat-icon-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        window.open(project.githubUrl, '_blank', 'noopener,noreferrer');
-                      }}
-                      aria-label={`${project.title} GitHub repository`}
-                    >
-                      <FaGithub size={13} />
-                    </button>
-                  )}
-                  {project.liveUrl && (
-                    <button
-                      type="button"
-                      className="mpj-feat-icon-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        window.open(project.liveUrl, '_blank', 'noopener,noreferrer');
-                      }}
-                      aria-label={`${project.title} live demo`}
-                    >
-                      <ExternalLink size={13} />
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  className="mpj-feat-action-btn"
-                  onClick={() => {
-                    haptic.light();
-                    onOpen(project);
-                  }}
-                >
-                  <span>Case Study</span>
-                  <ArrowRight size={13} className="mcf-proj-cta-arrow" aria-hidden="true" />
-                </button>
+              <div className="pm-art">
+                <ProjectCarouselArtwork variant={index % 5} />
               </div>
-            </m.article>
+              <div>
+                <h3 className="pm-title">{project.title}</h3>
+                <p className="pm-meta">Project {String(index + 1).padStart(2, '0')} · {category}</p>
+              </div>
+            </article>
           );
         })}
-      </m.div>
+      </div>
 
-      {hiddenCount > 0 && (
-        <m.button
+      <div className="pm-controls" aria-label="Project carousel controls">
+        <button type="button" className="pm-nav" onClick={movePrev} aria-label="Previous project">
+          <ChevronLeft size={18} aria-hidden="true" />
+        </button>
+        <div className="pm-dots" role="group" aria-label="Choose a project">
+          {projects.map((project, index) => (
+            <button
+              key={project.id || project.title || index}
+              type="button"
+              className="pm-dotbtn"
+              onClick={() => centerCard(index)}
+              aria-label={`Go to ${project.title}`}
+              aria-current={index === selectedIndex ? 'true' : undefined}
+            >
+              {index === selectedIndex ? (
+                <m.span
+                  layoutId="projectsMobilePill"
+                  className="pm-pill"
+                  transition={reducedSpring}
+                />
+              ) : (
+                <span className="pm-dot" />
+              )}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="pm-nav" onClick={moveNext} aria-label="Next project">
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="pm-now">
+        <span className="pm-count" aria-live="polite">
+          <b>{String(selectedIndex + 1).padStart(2, '0')}</b> / {String(projects.length).padStart(2, '0')}
+        </span>
+        <button
           type="button"
-          whileTap={reduced ? undefined : PRESS_TAP}
-          transition={SPRINGS.snappy}
-          className="mcf-expand-toggle"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((v) => !v)}
+          className="pm-more"
+          onClick={() => onOpen(activeProject)}
+          aria-label={`View details for ${activeProject.title}`}
         >
-          <span>{expanded ? 'Show fewer projects' : `View all ${projects.length} projects (+${hiddenCount})`}</span>
-          <ChevronDown
-            size={14}
-            aria-hidden="true"
-            style={{
-              transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 0.2s ease',
-            }}
-          />
-        </m.button>
-      )}
+          <span>View details</span>
+          <span className="pm-more-icon">
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </span>
+        </button>
+      </div>
+
+      <div className="pm-chips" aria-label="Project technology stack">
+        {stack.map((item, index) => {
+          const label = typeof item === 'string' ? item : item?.name || item?.label;
+          return label ? <span key={`${label}-${index}`} className="pm-chip">{label}</span> : null;
+        })}
+      </div>
     </div>
   );
 }
@@ -325,36 +278,11 @@ export default function Projects({ embedMode = false }) {
   const { data: projectsData, loading } = useRealtimeData('projects', { orderColumn: 'created_at', ascending: true, disableRealtime: true });
   
   const [selectedProject, setSelectedProject] = useState(null);
-  const [activeCategory, setActiveCategory] = useState('All');
-  const [searchQuery, setSearchQuery] = useState('');
-
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 900);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-
-  const categories = ['All', 'AI & ML', 'Full Stack', 'Data Science'];
-
-  const filteredProjects = useMemo(() => {
-    return (projectsData || []).filter(project => {
-      const cat = getProjectCategory(project);
-      const matchesCategory = projectMatchesCategory(project, activeCategory);
-
-      if (!searchQuery.trim()) return matchesCategory;
-
-      const q = searchQuery.toLowerCase();
-      const matchesQuery =
-        (project.title && project.title.toLowerCase().includes(q)) ||
-        (project.description && project.description.toLowerCase().includes(q)) ||
-        (project.tags && project.tags.some(t => t.toLowerCase().includes(q))) ||
-        cat.toLowerCase().includes(q);
-
-      return matchesCategory && matchesQuery;
-    });
-  }, [projectsData, activeCategory, searchQuery]);
-
-
 
   return (
     <ScrollReveal className="wide-content">
@@ -721,23 +649,472 @@ export default function Projects({ embedMode = false }) {
             margin: 0; display: flex; align-items: center; gap: 6px;
           }
 
-          /* Filter chips row (Stripe/Groww obsidian segmented tabs with layoutId pill) */
-          .mpj-filter-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            padding: 4px;
-            margin-bottom: 14px;
-            border-radius: 14px;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.11);
-          }
-
-          /* Vertical Project Feed inside Midnight Obsidian Band */
+          /* Mobile editorial project carousel */
           .mcf-proj-wrap {
             display: flex;
             flex-direction: column;
-            gap: 14px;
+            gap: 0;
+          }
+          .mcf-editorial-bento {
+            width: 100%;
+            max-width: 560px;
+            margin: 0 auto;
+            padding: 16px;
+            box-sizing: border-box;
+            border: 1px solid var(--border, #e5e5e5);
+            border-radius: 16px;
+            background: var(--surface-1, #ffffff);
+            color: var(--text-primary, #171717);
+          }
+          .mcf-editorial-stage {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+            border: 1px solid var(--border, #e5e5e5);
+            border-radius: 12px;
+            background: var(--surface-2, #f5f5f5);
+            padding: 20px 0;
+          }
+          .mcf-editorial-track {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 236px;
+            overflow: hidden;
+            touch-action: pan-y;
+            isolation: isolate;
+          }
+          .mcf-editorial-slide {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 240px;
+            height: 228px;
+            margin-top: -114px;
+            margin-left: -120px;
+            padding: 20px 24px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            border: 1px solid var(--border, #e5e5e5);
+            border-radius: 16px;
+            background: var(--surface-1, #ffffff);
+            color: var(--text-primary, #171717);
+            cursor: pointer;
+            text-align: left;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+          }
+          .mcf-editorial-slide.is-active {
+            border-color: transparent;
+            background: var(--text-primary, #171717);
+            color: var(--surface-1, #ffffff);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+          }
+          .mcf-editorial-slide:focus-visible {
+            outline: 2px solid var(--accent-primary, #2563eb);
+            outline-offset: 3px;
+          }
+          .mcf-editorial-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+          }
+          .mcf-editorial-tag {
+            overflow: hidden;
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.14em;
+            text-overflow: ellipsis;
+            text-transform: uppercase;
+            white-space: nowrap;
+            opacity: 0.55;
+          }
+          .mcf-editorial-arrow {
+            flex: 0 0 auto;
+            opacity: 0.55;
+          }
+          .mcf-editorial-art {
+            display: flex;
+            flex: 1;
+            align-items: center;
+            justify-content: center;
+          }
+          .mcf-editorial-copy h3 {
+            margin: 0;
+            display: -webkit-box;
+            overflow: hidden;
+            color: inherit;
+            font-size: 17px;
+            font-weight: 600;
+            line-height: 1.25;
+            letter-spacing: -0.01em;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+          }
+          .mcf-editorial-copy p {
+            margin: 4px 0 0;
+            font-size: 12px;
+            line-height: 1.4;
+            color: inherit;
+            opacity: 0.55;
+          }
+          .mcf-editorial-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 16px;
+            user-select: none;
+          }
+          .mcf-editorial-nav {
+            width: 24px;
+            height: 24px;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            background: transparent;
+            color: var(--text-secondary, #737373);
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+          }
+          [data-theme="dark"] .mcf-editorial-nav,
+          .dark .mcf-editorial-nav {
+            color: var(--text-secondary, #a3a3a3);
+          }
+          .mcf-editorial-nav:focus-visible,
+          .mcf-editorial-dot:focus-visible {
+            outline: 2px solid var(--accent-primary, #2563eb);
+            outline-offset: 2px;
+          }
+          .mcf-editorial-dots {
+            max-width: min(62vw, 280px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            overflow-x: auto;
+            scrollbar-width: none;
+          }
+          .mcf-editorial-dots::-webkit-scrollbar { display: none; }
+          .mcf-editorial-dot {
+            width: 14px;
+            height: 24px;
+            flex: 0 0 14px;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+          }
+          .mcf-editorial-active-pill {
+            width: 20px;
+            height: 6px;
+            display: block;
+            border-radius: 999px;
+            background: var(--text-primary, #171717);
+          }
+          .mcf-editorial-inactive-dot {
+            width: 6px;
+            height: 6px;
+            display: block;
+            border-radius: 50%;
+            background: var(--border-strong, #d4d4d4);
+            opacity: 0.55;
+          }
+          .mcf-editorial-footer {
+            position: relative;
+            padding: 16px 4px 4px;
+            text-align: left;
+          }
+          .mcf-editorial-footer h3 {
+            margin: 0;
+            color: var(--text-primary, #171717);
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+          }
+          .mcf-editorial-footer p {
+            margin: 4px 0 0;
+            max-width: 54ch;
+            color: var(--text-secondary, #737373);
+            font-size: 13px;
+            line-height: 1.45;
+          }
+          #projects > .mcf-sec-head {
+            margin-bottom: 14px;
+          }
+          .pm-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+          }
+          .pm-num {
+            flex-shrink: 0;
+            color: transparent;
+            font-family: var(--font-display);
+            font-size: clamp(2.35rem, 10vw, 3.1rem);
+            font-weight: 800;
+            line-height: 0.88;
+            letter-spacing: -0.05em;
+            -webkit-text-stroke: 1.4px var(--mob-line-strong, #cbd5e1);
+            font-variant-numeric: tabular-nums;
+          }
+          .pm-head h2 {
+            margin: 0;
+            font-family: var(--font-display);
+            font-size: var(--fluid-h2);
+            line-height: 1.1;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+          }
+          .pm-head p {
+            margin: 4px 0 0;
+            color: var(--text-secondary, #6d6d76);
+            font-size: var(--fluid-meta);
+            line-height: 1.4;
+          }
+          .pm-root {
+            --pm-cw: min(248px, 66vw);
+            --pm-half-cw: min(124px, 33vw);
+            --pm-ch: clamp(230px, 64vw, 250px);
+            --pm-gap: 12px;
+            width: 100%;
+            min-width: 0;
+            color: var(--text-primary, #16161a);
+          }
+          .pm-rail {
+            position: relative;
+            display: flex;
+            gap: var(--pm-gap);
+            margin-top: 22px;
+            margin-inline: calc(-1 * var(--pm-gutter, 16px));
+            padding-inline: calc(50% - var(--pm-half-cw));
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            scrollbar-width: none;
+            overscroll-behavior-x: contain;
+            -webkit-overflow-scrolling: touch;
+          }
+          .pm-rail::-webkit-scrollbar,
+          .pm-chips::-webkit-scrollbar {
+            display: none;
+          }
+          .pm-card {
+            flex: 0 0 var(--pm-cw);
+            height: var(--pm-ch);
+            scroll-snap-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 22px;
+            box-sizing: border-box;
+            border: 1px solid var(--border, #e6e7ec);
+            border-radius: 24px;
+            background: var(--surface-1, #ffffff);
+            color: var(--text-primary, #16161a);
+            cursor: pointer;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color 0.25s, color 0.25s, border-color 0.25s, box-shadow 0.25s;
+            will-change: transform, opacity;
+          }
+          .pm-card.on {
+            border-color: transparent;
+            background: var(--text-primary, #262628);
+            color: var(--surface-1, #f6f6f7);
+            box-shadow: 0 10px 28px rgba(20, 20, 30, 0.16);
+          }
+          .pm-card:focus-visible,
+          .pm-nav:focus-visible,
+          .pm-dotbtn:focus-visible,
+          .pm-more:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: 3px;
+          }
+          .pm-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+          }
+          .pm-tag {
+            overflow: hidden;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.14em;
+            text-overflow: ellipsis;
+            text-transform: uppercase;
+            white-space: nowrap;
+            opacity: 0.55;
+          }
+          .pm-top svg { flex: 0 0 auto; opacity: 0.55; }
+          .pm-art {
+            display: flex;
+            flex: 1;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
+          }
+          .pm-art svg {
+            width: min(112px, 34vw);
+            height: auto;
+            max-height: 100%;
+          }
+          .pm-title {
+            margin: 0;
+            color: inherit;
+            font-size: 22px;
+            font-weight: 600;
+            line-height: 1.2;
+            letter-spacing: -0.015em;
+          }
+          .pm-meta {
+            margin: 6px 0 0;
+            color: inherit;
+            font-size: 13px;
+            line-height: 1.4;
+            opacity: 0.55;
+          }
+          .pm-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 10px;
+          }
+          .pm-nav {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 0;
+            border-radius: 50%;
+            background: transparent;
+            color: var(--text-secondary, #6d6d76);
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+          }
+          .pm-nav:active { background: var(--border, #e6e7ec); }
+          .pm-dots { display: flex; align-items: center; }
+          .pm-dotbtn {
+            min-width: 18px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 6px;
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+          }
+          .pm-dot {
+            display: block;
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--border-strong, #d2d3da);
+          }
+          .pm-pill {
+            display: block;
+            width: 22px;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--text-primary, #16161a);
+          }
+          .pm-now {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 44px;
+            margin-top: 6px;
+            color: var(--text-primary, #16161a);
+          }
+          .pm-count {
+            color: var(--text-secondary, #6d6d76);
+            font: 500 12px ui-monospace, Menlo, monospace;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.02em;
+          }
+          .pm-count b {
+            color: var(--text-primary, #16161a);
+            font-weight: 500;
+          }
+          .pm-more {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            height: 32px;
+            padding: 2px 3px 2px 8px;
+            border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+            border-radius: 999px;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 11px;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.18s ease, background-color 0.18s ease;
+          }
+          .pm-more-icon {
+            width: 20px;
+            height: 20px;
+            display: grid;
+            place-items: center;
+            flex: 0 0 auto;
+            border-radius: 50%;
+            background: var(--border, #e6e7ec);
+            color: var(--text-primary, #16161a);
+          }
+          .pm-more:active { transform: scale(0.97); }
+          .pm-chips {
+            display: flex;
+            gap: 6px;
+            min-height: 28px;
+            margin-top: 8px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            overscroll-behavior-x: contain;
+            -webkit-overflow-scrolling: touch;
+            scroll-snap-type: x proximity;
+            scroll-behavior: smooth;
+            -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 20px), transparent 100%);
+            mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 20px), transparent 100%);
+          }
+          .pm-chip {
+            flex: none;
+            padding: 4px 9px;
+            border: 1px solid var(--border, #e6e7ec);
+            border-radius: 999px;
+            background: var(--surface-1, #ffffff);
+            color: var(--text-secondary, #6d6d76);
+            font-size: 11px;
+            line-height: 1.35;
+            white-space: nowrap;
+            scroll-snap-align: start;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .pm-chips { scroll-behavior: auto; }
+            .pm-more { transition: none; }
+          }
+          @media (max-width: 420px) {
+            .pm-root { --pm-gutter: 16px; }
+          }
+          @media (max-width: 420px) {
+            .mcf-editorial-bento { padding: 12px; }
           }
           .mcf-proj-list {
             display: flex;
@@ -745,11 +1122,11 @@ export default function Projects({ embedMode = false }) {
             gap: 12px;
           }
           .mcf-proj-card {
-            background: var(--mob-band-dark-surface, #121a2f);
-            border: 1px solid var(--mob-band-dark-line, rgba(255, 255, 255, 0.12));
+            background: var(--mob-surface-1, #ffffff);
+            border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.12));
             border-radius: var(--r-20, 20px);
             padding: 15px;
-            box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
             display: flex;
             flex-direction: column;
             gap: 10px;
@@ -807,7 +1184,7 @@ export default function Projects({ embedMode = false }) {
             font-family: var(--font-display);
             font-size: var(--fluid-h3, 1.06rem);
             font-weight: 700;
-            color: #f8fafc;
+            color: var(--mob-ink, #0f172a);
             line-height: 1.2;
             letter-spacing: -0.015em;
           }
@@ -826,30 +1203,51 @@ export default function Projects({ embedMode = false }) {
             font-weight: 700;
             padding: 2px 8px;
             border-radius: var(--r-pill, 999px);
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            color: #f8fafc;
+            background: var(--mob-bg, #f6f7fb);
+            border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1));
+            color: var(--mob-ink-2, #475569);
           }
           .mcf-proj-desc {
             margin: 0;
             font-size: 12.8px;
             line-height: 1.5;
-            color: #cbd5e1;
+            color: var(--mob-ink-2, #475569);
             display: -webkit-box;
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
             overflow: hidden;
           }
 
-          /* Inline Interactive Pipeline Micro-Demo inside Obsidian Card */
+          /* Interactive pipeline details below the selected carousel slide */
           .mcf-proj-demo {
-            background: rgba(7, 11, 22, 0.65);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: var(--mob-surface-1, #ffffff);
+            border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1));
             border-radius: 12px;
             padding: 10px 11px;
             display: flex;
             flex-direction: column;
             gap: 7px;
+          }
+          .mcf-proj-demo-disclosure {
+            margin: 0 2px;
+          }
+          .mcf-proj-demo-disclosure > summary {
+            min-height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: var(--mob-ink-2, #475569);
+            font-size: 11px;
+            font-weight: 600;
+            list-style: none;
+            cursor: pointer;
+          }
+          .mcf-proj-demo-disclosure > summary::-webkit-details-marker { display: none; }
+          .mcf-proj-demo-disclosure[open] > summary svg {
+            transform: rotate(90deg);
+          }
+          .mcf-proj-demo-disclosure > summary svg {
+            transition: transform 0.18s ease;
           }
           .mcf-proj-demo-head {
             display: flex;
@@ -862,12 +1260,15 @@ export default function Projects({ embedMode = false }) {
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.07em;
-            color: #94a3b8;
+            color: var(--text-muted, #64748b);
           }
           .mcf-proj-demo-lat {
             font-family: var(--font-mono);
             font-size: 10px;
             font-weight: 700;
+            color: #059669;
+          }
+          [data-theme="dark"] .mcf-proj-demo-lat {
             color: #34d399;
           }
           .mcf-proj-demo-steps {
@@ -879,9 +1280,9 @@ export default function Projects({ embedMode = false }) {
             min-height: 28px;
             padding: 4px 6px;
             border-radius: 7px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            background: rgba(255, 255, 255, 0.04);
-            color: #94a3b8;
+            border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1));
+            background: var(--mob-bg, #f6f7fb);
+            color: var(--text-secondary, #475569);
             font-size: 10.5px;
             font-weight: 600;
             display: inline-flex;
@@ -895,9 +1296,9 @@ export default function Projects({ embedMode = false }) {
             text-overflow: ellipsis;
           }
           .mcf-proj-demo-step.is-active {
-            background: rgba(37, 99, 235, 0.28);
-            border-color: rgba(96, 165, 250, 0.65);
-            color: #ffffff;
+            background: color-mix(in srgb, var(--primary-blue, #2563eb) 10%, var(--mob-surface-1, #ffffff));
+            border-color: color-mix(in srgb, var(--primary-blue, #2563eb) 35%, transparent);
+            color: var(--primary-blue, #2563eb);
           }
           .mcf-proj-demo-idx {
             font-family: var(--font-mono);
@@ -908,36 +1309,10 @@ export default function Projects({ embedMode = false }) {
             margin: 0;
             font-size: 11px;
             line-height: 1.4;
-            color: #cbd5e1;
+            color: var(--text-secondary, #475569);
           }
           .mcf-proj-demo-note strong {
-            color: #f8fafc;
-          }
-
-          .mcf-section--obsidian .mpj-feat-tag {
-            background: rgba(255, 255, 255, 0.07);
-            border-color: rgba(255, 255, 255, 0.12);
-            color: #cbd5e1;
-          }
-
-          .mcf-section--obsidian .mpj-feat-icon-btn {
-            background: rgba(255, 255, 255, 0.07);
-            border-color: rgba(255, 255, 255, 0.14);
-            color: #e2e8f0;
-          }
-
-          .mcf-section--obsidian .mpj-feat-action-btn {
-            background: #2563eb;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            color: #ffffff;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 11.5px;
-            font-weight: 700;
-            cursor: pointer;
+            color: var(--text-primary, #0f172a);
           }
 
           .mcf-proj-cta-arrow {
@@ -953,7 +1328,7 @@ export default function Projects({ embedMode = false }) {
             align-items: center;
             justify-content: space-between;
             padding-top: 9px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            border-top: 1px solid var(--border-color, rgba(15, 23, 42, 0.1));
           }
           .mcf-expand-toggle {
             align-self: center;
@@ -986,7 +1361,7 @@ export default function Projects({ embedMode = false }) {
             font-weight: 600;
             border: none;
             background: transparent;
-            color: #94a3b8;
+            color: var(--text-secondary, #475569);
             cursor: pointer;
             white-space: nowrap;
             -webkit-tap-highlight-color: transparent;
@@ -998,7 +1373,7 @@ export default function Projects({ embedMode = false }) {
             position: absolute;
             inset: 0;
             border-radius: 10px;
-            background: #2563eb;
+            background: var(--primary-blue, #2563eb);
             z-index: 0;
           }
           .mpj-filter-row {
@@ -1010,7 +1385,7 @@ export default function Projects({ embedMode = false }) {
           }
           .mpj-filter-count {
             font-size: 9.5px; opacity: 0.85; padding: 1px 5px; border-radius: 8px;
-            background: rgba(255,255,255,0.12);
+            background: color-mix(in srgb, var(--text-primary, #0f172a) 7%, transparent);
           }
           .mpj-filter-chip--active .mpj-filter-count { background: rgba(255,255,255,0.22); color: #fff; }
 
@@ -1019,16 +1394,16 @@ export default function Projects({ embedMode = false }) {
             height: 40px;
             padding: 0 34px 0 36px;
             border-radius: 12px;
-            background: rgba(255, 255, 255, 0.07);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            color: #f8fafc;
+            background: var(--mob-surface-1, #ffffff);
+            border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1));
+            color: var(--text-primary, #0f172a);
             font-size: 12.5px;
             font-weight: 500;
             outline: none;
             box-sizing: border-box;
           }
           .mcf-proj-search::placeholder {
-            color: #94a3b8;
+            color: var(--text-muted, #64748b);
           }
 
           /* ── Mobile Carousel Header ── */
@@ -1412,7 +1787,7 @@ export default function Projects({ embedMode = false }) {
             <ProjectSkeleton count={isMobile ? 3 : 6} />
           </m.div>
         ) : isMobile ? (
-        /* ── Mobile Vertical Project Feed ───────────────────────────────────── */
+        /* ── Mobile editorial carousel ─────────────────────────────────────── */
         <m.div
           key="proj-mobile"
           initial={{ opacity: 0 }}
@@ -1421,100 +1796,23 @@ export default function Projects({ embedMode = false }) {
           style={{ width: '100%', padding: embedMode ? '2px 0 4px' : '4px 0 40px' }}
         >
           {!embedMode && (
-            <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-              <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
-                ENGINEERED SYSTEMS
-              </p>
-              <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
-                Production Apps &amp; ML Models
-              </h1>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
-                Explore intelligent applications, ML pipelines, and full-stack solutions.
-              </p>
-            </div>
+            <header className="pm-head">
+              <span className="pm-num" aria-hidden="true">03</span>
+              <div>
+                <h2>Projects</h2>
+                <p>Showcase of intelligent digital applications &amp; systems</p>
+              </div>
+            </header>
           )}
-
-          {/* Search bar */}
-          <div style={{ position: 'relative', width: '100%', marginBottom: '10px' }}>
-            <Search size={14} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', pointerEvents: 'none' }} aria-hidden="true" />
-            <input
-              type="text"
-              className="mcf-proj-search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search projects, stack, models..."
-              aria-label="Search projects"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                style={{
-                  position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'none', border: 'none', padding: 0,
-                  color: '#94a3b8', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
-
-          {/* Category filter segmented tabs with shared layoutId */}
-          <div className="mpj-filter-row" role="group" aria-label="Project categories">
-            {categories.map(cat => {
-              const count = (projectsData || []).filter(p => projectMatchesCategory(p, cat)).length;
-              const isSelected = activeCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    haptic.light();
-                    setActiveCategory(cat);
-                  }}
-                  className={`mpj-filter-chip${isSelected ? ' mpj-filter-chip--active' : ''}`}
-                  aria-pressed={isSelected}
-                >
-                  {isSelected && (
-                    <m.span
-                      layoutId="mcf-proj-filter-pill"
-                      className="mpj-filter-pill-bg"
-                      transition={SPRINGS.snappy}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>{cat}</span>
-                  <span className="mpj-filter-count tnum">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Vertical Stack or Empty State */}
-          {filteredProjects.length > 0 ? (
-            <MobileProjectFeed projects={filteredProjects} onOpen={setSelectedProject} />
+          {projectsData?.length > 0 ? (
+            <MobileProjectFeed projects={projectsData} onOpen={setSelectedProject} />
           ) : (
             <div style={{
-              textAlign: 'center', padding: '36px 16px',
+              textAlign: 'center', padding: '28px 16px',
               background: 'var(--bg-secondary)', border: '1px solid var(--border-color)',
-              borderRadius: '16px', display: 'flex', flexDirection: 'column',
-              alignItems: 'center', gap: '8px', marginTop: '8px'
+              borderRadius: '16px', color: 'var(--text-secondary)', fontSize: '13px'
             }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(239,68,68,0.1)', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '4px' }}>
-                <Search size={18} />
-              </div>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>No projects found</h3>
-              <p style={{ fontSize: '11.5px', color: 'var(--text-secondary)', margin: 0 }}>Try a different keyword or reset filters.</p>
-              <button
-                type="button"
-                onClick={() => { setSearchQuery(''); setActiveCategory('All'); }}
-                style={{ marginTop: '8px', padding: '6px 16px', borderRadius: '20px', border: 'none', background: 'var(--primary-blue)', color: '#fff', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
-              >
-                Reset Filters
-              </button>
+              Projects are not available right now.
             </div>
           )}
         </m.div>

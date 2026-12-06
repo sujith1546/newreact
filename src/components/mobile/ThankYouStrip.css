@@ -1,21 +1,21 @@
 /* ThankYouStrip.css — Slim theme-inverted scroll-velocity closing ribbon (< 768px only) */
 
 .tys-root {
+  position: relative;
   width: 100%;
   box-sizing: border-box;
-  padding: 13px 0;
-  background: var(--mob-ink, #0f172a);
-  color: var(--mob-surface-1, #ffffff);
-  border-top: 1px solid color-mix(in srgb, var(--mob-surface-1, #ffffff) 14%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--mob-surface-1, #ffffff) 10%, transparent);
+  padding: 10px 0;
+  background: var(--mob-surface-2, #f1f4f9);
+  color: var(--mob-ink, #0f172a);
+  border-top: 2px solid var(--accent-primary, #2563eb);
+  border-bottom: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
   overflow: hidden;
 }
 
 :is([data-theme="dark"], html.dark) .tys-root {
-  background: var(--mob-ink, #f8fafc);
-  color: var(--mob-bg, #0b0d12);
-  border-top-color: color-mix(in srgb, var(--mob-bg, #0b0d12) 14%, transparent);
-  border-bottom-color: color-mix(in srgb, var(--mob-bg, #0b0d12) 12%, transparent);
+  background: var(--mob-surface-2, #1a202d);
+  color: var(--mob-ink, #f8fafc);
+  border-bottom-color: rgba(255, 255, 255, 0.09);
 }
 
 @media (min-width: 768px) {
@@ -35,16 +35,16 @@
 
 .tys-row--primary {
   font-family: var(--font-display, var(--font-sans, inherit));
-  font-size: 1.4rem;
+  font-size: clamp(1.05rem, 4.4vw, 1.2rem);
   font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.02em;
 }
 
 .tys-row--secondary {
-  margin-top: 4px;
+  margin-top: 3px;
   font-family: var(--font-sans, inherit);
-  font-size: 0.68rem;
+  font-size: 0.62rem;
   font-weight: 600;
   text-transform: uppercase;
   line-height: 1.375;

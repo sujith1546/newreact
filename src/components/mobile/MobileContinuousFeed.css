@@ -116,61 +116,6 @@
   scroll-margin-top: calc(52px + env(safe-area-inset-top, 0px));
 }
 
-/* Stripe-inspired Midnight Obsidian Showcase Band for Flagship Projects */
-.mcf-section--obsidian {
-  border-top: none;
-  background: var(--mob-band-dark, #0a1020);
-  color: var(--mob-band-dark-ink, #f8fafc);
-  padding: 40px 16px 42px;
-  background-image: linear-gradient(
-    to right,
-    transparent calc(50% - 170px),
-    rgba(255, 255, 255, 0.04) calc(50% - 170px),
-    rgba(255, 255, 255, 0.04) calc(50% - 169px),
-    transparent calc(50% - 169px),
-    transparent calc(50% + 169px),
-    rgba(255, 255, 255, 0.04) calc(50% + 169px),
-    rgba(255, 255, 255, 0.04) calc(50% + 170px),
-    transparent calc(50% + 170px)
-  );
-}
-
-/* GPU-safe clip-path diagonal wedges (zero skewY overflow) */
-.mcf-section--obsidian::before,
-.mcf-section--obsidian::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 22px;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.mcf-section--obsidian::before {
-  top: 0;
-  background: var(--mcf-wedge-top-bg, var(--mob-surface-1, #ffffff));
-  clip-path: polygon(0 0, 100% 0, 100% 4%, 0 100%);
-}
-
-.mcf-section--obsidian::after {
-  bottom: 0;
-  background: var(--mcf-wedge-bottom-bg, var(--mob-surface-1, #ffffff));
-  clip-path: polygon(100% 0, 100% 100%, 0 100%, 0 96%);
-}
-
-.mcf-section--obsidian .mcf-sec-title {
-  color: #f8fafc;
-}
-
-.mcf-section--obsidian .mcf-sec-subtitle {
-  color: #94a3b8;
-}
-
-.mcf-section--obsidian .mcf-sec-numeral {
-  -webkit-text-stroke: 1.4px rgba(148, 163, 184, 0.34);
-}
-
 /* Deferred inner body reserves height cleanly without breaking parent sticky rail */
 .mcf-section-body {
   width: 100%;

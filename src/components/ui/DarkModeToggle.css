@@ -1,0 +1,154 @@
+/* ==========================================================================
+   DARK MODE SEGMENTED SWITCH — MATHEMATHICALLY SYMMETRIC LIGHT / DARK TOGGLE
+   ========================================================================== */
+
+.theme-toggle-pill {
+  --t-pad: 3px;
+  --t-w: 64px;
+  --t-h: 34px;
+  --t-track-bg: oklch(0.955 0.008 250);
+  --t-track-border: oklch(0.86 0.014 250);
+  --t-track-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.07);
+  --t-thumb-bg: #ffffff;
+  --t-thumb-border: oklch(0.9 0.01 250);
+  --t-thumb-shadow: 0 1px 2px rgba(15, 23, 42, 0.14), 0 1px 1px rgba(15, 23, 42, 0.06);
+  --t-sun-active: oklch(0.66 0.17 55);
+  --t-sun-idle: oklch(0.56 0.02 250);
+  --t-moon-active: oklch(0.84 0.14 82);
+  --t-moon-idle: oklch(0.49 0.02 250);
+
+  position: relative;
+  box-sizing: border-box;
+  width: var(--t-w);
+  height: var(--t-h);
+  padding: var(--t-pad);
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid var(--t-track-border);
+  background: var(--t-track-bg);
+  box-shadow: var(--t-track-shadow);
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme="dark"] .theme-toggle-pill,
+.theme-toggle-pill.is-dark {
+  --t-track-bg: oklch(0.205 0.018 260);
+  --t-track-border: oklch(0.32 0.022 260);
+  --t-track-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.48);
+  --t-thumb-bg: oklch(0.295 0.026 260);
+  --t-thumb-border: oklch(0.4 0.028 260);
+  --t-thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --t-sun-idle: oklch(0.68 0.02 250);
+}
+
+.theme-toggle-pill:hover {
+  border-color: oklch(0.76 0.02 250);
+}
+
+[data-theme="dark"] .theme-toggle-pill:hover,
+.theme-toggle-pill.is-dark:hover {
+  border-color: oklch(0.42 0.03 260);
+}
+
+.theme-toggle-pill:active {
+  transform: scale(0.96);
+}
+
+.theme-toggle-pill:focus-visible {
+  outline: 2px solid var(--accent-primary, #2563eb);
+  outline-offset: 2px;
+}
+
+/* Sliding Pill Thumb — percentage-locked so left/right inset symmetry is exact at every size */
+.theme-toggle-thumb {
+  position: absolute;
+  top: var(--t-pad);
+  left: var(--t-pad);
+  width: calc(50% - var(--t-pad));
+  height: calc(100% - var(--t-pad) * 2);
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--t-thumb-bg);
+  border: 1px solid var(--t-thumb-border);
+  box-shadow: var(--t-thumb-shadow);
+  pointer-events: none;
+  z-index: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.theme-toggle-pill.is-dark .theme-toggle-thumb {
+  transform: translate3d(100%, 0, 0);
+}
+
+/* Fixed 2-column centered icon slots */
+.theme-toggle-slot {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition:
+    color 0.24s ease,
+    opacity 0.24s ease,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-toggle-slot--sun {
+  color: var(--t-sun-active);
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.theme-toggle-pill.is-dark .theme-toggle-slot--sun {
+  color: var(--t-sun-idle);
+  opacity: 0.72;
+  transform: scale(0.9) rotate(-18deg);
+}
+
+.theme-toggle-slot--moon {
+  color: var(--t-moon-idle);
+  opacity: 0.72;
+  transform: scale(0.9) rotate(14deg);
+}
+
+.theme-toggle-pill.is-dark .theme-toggle-slot--moon {
+  color: var(--t-moon-active);
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+/* Compact mobile top-header alignment beside 36px/38px icon buttons */
+.mobile-top-header .theme-toggle-pill {
+  --t-w: 58px;
+  --t-h: 32px;
+  --t-pad: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle-pill,
+  .theme-toggle-thumb,
+  .theme-toggle-slot {
+    transition-duration: 0.01ms !important;
+  }
+}

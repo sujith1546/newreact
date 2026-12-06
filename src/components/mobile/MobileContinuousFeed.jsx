@@ -398,17 +398,10 @@ export default function MobileContinuousFeed({
         const bandClass = isHero
           ? ' mcf-section--hero home-content'
           : sec.id === 'projects'
-            ? ' wide-content mcf-section--obsidian'
+            ? ' wide-content mcf-section--paper'
             : isPaperBand(idx)
               ? ' wide-content mcf-section--paper'
               : ' wide-content';
-
-        const wedgeVars = sec.id === 'projects'
-          ? {
-              '--mcf-wedge-top-bg': isPaperBand(idx - 1) ? 'var(--mob-band-paper, #f3f6fb)' : 'var(--mob-surface-1, #ffffff)',
-              '--mcf-wedge-bottom-bg': isPaperBand(idx + 1) ? 'var(--mob-band-paper, #f3f6fb)' : 'var(--mob-surface-1, #ffffff)',
-            }
-          : {};
 
         return (
           <section
@@ -422,7 +415,7 @@ export default function MobileContinuousFeed({
             aria-labelledby={isHero ? undefined : headingId}
             tabIndex={isHero ? -1 : undefined}
             className={`mcf-section${bandClass}`}
-            style={{ '--mcf-intrinsic-h': `${intrinsicHeight}px`, ...wedgeVars }}
+            style={{ '--mcf-intrinsic-h': `${intrinsicHeight}px` }}
           >
             {!isHero && sec.numeral && (
               <MobileSectionHeader
