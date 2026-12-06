@@ -1,0 +1,89 @@
+/* ThankYouStrip.css — Slim theme-inverted scroll-velocity closing ribbon (< 768px only) */
+
+.tys-root {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 0;
+  background: var(--mob-ink, #0f172a);
+  color: var(--mob-surface-1, #ffffff);
+  border-top: 1px solid color-mix(in srgb, var(--mob-surface-1, #ffffff) 14%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--mob-surface-1, #ffffff) 10%, transparent);
+  overflow: hidden;
+}
+
+:is([data-theme="dark"], html.dark) .tys-root {
+  background: var(--mob-ink, #f8fafc);
+  color: var(--mob-bg, #0b0d12);
+  border-top-color: color-mix(in srgb, var(--mob-bg, #0b0d12) 14%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--mob-bg, #0b0d12) 12%, transparent);
+}
+
+@media (min-width: 768px) {
+  .tys-root {
+    display: none;
+  }
+}
+
+.tys-fade {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+
+.tys-row {
+  width: 100%;
+}
+
+.tys-row--primary {
+  font-family: var(--font-display, var(--font-sans, inherit));
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.tys-row--secondary {
+  margin-top: 4px;
+  font-family: var(--font-sans, inherit);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  line-height: 1.375;
+  letter-spacing: 0.2em;
+  opacity: 0.65;
+}
+
+.tys-item {
+  margin-left: 0.9em;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tys-item::after {
+  content: '';
+  margin-left: 0.9em;
+  width: 0.2em;
+  height: 0.2em;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tys-root .sv-group[aria-hidden="true"] {
+    display: none;
+  }
+
+  .tys-root .sv-track {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .tys-root .tys-item {
+    margin-left: 0;
+  }
+
+  .tys-root .tys-item::after {
+    display: none;
+  }
+}

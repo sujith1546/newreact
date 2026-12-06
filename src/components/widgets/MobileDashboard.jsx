@@ -22,7 +22,7 @@ export default function MobileDashboard({ onNavClick }) {
       <div className="hd-root" aria-busy="true" aria-label="Loading profile overview">
         <div
           style={{
-            height: 300,
+            minHeight: 520,
             background: 'var(--mob-surface-1)',
             borderBottom: '1px solid var(--mob-line)',
             padding: 16,
@@ -34,7 +34,10 @@ export default function MobileDashboard({ onNavClick }) {
           <div className="mcf-shimmer-line" style={{ width: '42%', height: 14 }} />
           <div className="mcf-shimmer-line" style={{ width: '78%', height: 32 }} />
           <div className="mcf-shimmer-line" style={{ width: '92%', height: 18 }} />
+          <div className="mcf-shimmer-line" style={{ width: '100%', height: 48 }} />
+          <div className="mcf-shimmer-line" style={{ width: '100%', height: 68 }} />
           <div className="mcf-shimmer-line" style={{ width: '100%', height: 44 }} />
+          <div className="mcf-shimmer-line" style={{ width: '100%', height: 64, marginTop: 12 }} />
         </div>
       </div>
     );

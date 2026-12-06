@@ -502,8 +502,8 @@
 
 .mcf-f8-cols {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.06fr) minmax(0, 1.18fr) minmax(0, 0.88fr);
+  gap: 8px;
 }
 
 .mcf-f8-col {
@@ -524,6 +524,27 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+@media (max-width: 360px) {
+  .mcf-f8-cols {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.05fr) minmax(0, 1.24fr) minmax(0, 0.86fr);
+    gap: 6px;
+  }
+
+  .mcf-f8-col-title {
+    font-size: 11.5px;
+  }
+
+  .mcf-f8-link {
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .mcf-f8-badge {
+    padding: 1px 4px;
+    font-size: 8.5px;
+  }
 }
 
 .mcf-f8-link {

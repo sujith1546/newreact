@@ -1,0 +1,25 @@
+.sv-container {
+  position: relative;
+  width: 100%;
+}
+
+.sv-viewport {
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.sv-track {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sv-group {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}

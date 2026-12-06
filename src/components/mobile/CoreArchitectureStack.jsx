@@ -15,6 +15,7 @@ import {
   SiTypescript,
 } from 'react-icons/si';
 import { DURATIONS, PRESS_TAP, SPRINGS, useReducedMotion } from '../../styles/motion';
+import { ScrollVelocityContainer, ScrollVelocityRow } from './ScrollVelocity';
 import haptic from '../../lib/haptics';
 import './CoreArchitectureStack.css';
 
@@ -167,6 +168,7 @@ export default function CoreArchitectureStack({ onSelectSection }) {
 
   const [isOffscreen, setIsOffscreen] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
+  const [focusPaused, setFocusPaused] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
 
   useEffect(() => {
@@ -198,13 +200,26 @@ export default function CoreArchitectureStack({ onSelectSection }) {
     ? ALL_ITEMS.find((entry) => entry.id === selectedId) || null
     : null;
 
-  const isPausedState = userPaused || isOffscreen || Boolean(selectedItem);
+  const isPausedState = userPaused || isOffscreen || Boolean(selectedItem) || focusPaused;
 
   return (
     <section
       ref={rootRef}
       className={`cas-root${isPausedState ? ' is-paused' : ''}${selectedItem ? ' has-selection' : ''}`}
       aria-label="Core architecture technology stack"
+      onFocusCapture={(e) => {
+        if (e.target && typeof e.target.matches === 'function' && e.target.matches(':focus-visible')) {
+          setFocusPaused(true);
+        }
+      }}
+      onBlurCapture={() => {
+        requestAnimationFrame(() => {
+          const active = document.activeElement;
+          if (!rootRef.current || !active || !rootRef.current.contains(active) || !active.matches?.(':focus-visible')) {
+            setFocusPaused(false);
+          }
+        });
+      }}
     >
       <div className="cas-header">
         <div className="cas-title-group">
@@ -226,7 +241,7 @@ export default function CoreArchitectureStack({ onSelectSection }) {
               aria-label={userPaused ? 'Resume stack animation' : 'Pause stack animation'}
               title={userPaused ? 'Play marquee' : 'Pause marquee'}
             >
-              {userPaused ? <Play size={10} /> : <Pause size={10} />}
+              {userPaused ? <Play size={12} /> : <Pause size={12} />}
             </button>
           )}
         </div>
@@ -245,61 +260,53 @@ export default function CoreArchitectureStack({ onSelectSection }) {
           ))}
         </div>
       ) : (
-        <div className="cas-ribbons">
-          {/* Track 1: AI & ML drifting left */}
-          <div className="cas-viewport" aria-label="AI and machine learning stack">
-            <div className="cas-track cas-track--left">
-              <div className="cas-group">
-                {AI_ML_TRACK.map((item) => (
-                  <StackChip
-                    key={item.id}
-                    item={item}
-                    isSelected={selectedId === item.id}
-                    onToggle={handleToggleItem}
-                  />
-                ))}
-              </div>
-              <div className="cas-group" aria-hidden="true">
-                {AI_ML_TRACK.map((item) => (
-                  <StackChip
-                    key={`${item.id}-clone`}
-                    item={item}
-                    isSelected={selectedId === item.id}
-                    onToggle={handleToggleItem}
-                    isClone
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
+        <ScrollVelocityContainer className="cas-ribbons" maxBoost={2.8}>
+          {/* Track 1: AI & ML drifting left with scroll velocity boost */}
+          <ScrollVelocityRow
+            baseVelocity={3.8}
+            direction={1}
+            paused={isPausedState}
+            className="cas-viewport"
+            trackClassName="cas-track"
+            groupClassName="cas-group"
+            aria-label="AI and machine learning stack"
+          >
+            {(isClone) =>
+              AI_ML_TRACK.map((item) => (
+                <StackChip
+                  key={isClone ? `${item.id}-clone` : item.id}
+                  item={item}
+                  isSelected={selectedId === item.id}
+                  onToggle={handleToggleItem}
+                  isClone={isClone}
+                />
+              ))
+            }
+          </ScrollVelocityRow>
 
-          {/* Track 2: Full-Stack & Infra drifting right */}
-          <div className="cas-viewport" aria-label="Full-stack and infrastructure technologies">
-            <div className="cas-track cas-track--right">
-              <div className="cas-group">
-                {STACK_INFRA_TRACK.map((item) => (
-                  <StackChip
-                    key={item.id}
-                    item={item}
-                    isSelected={selectedId === item.id}
-                    onToggle={handleToggleItem}
-                  />
-                ))}
-              </div>
-              <div className="cas-group" aria-hidden="true">
-                {STACK_INFRA_TRACK.map((item) => (
-                  <StackChip
-                    key={`${item.id}-clone`}
-                    item={item}
-                    isSelected={selectedId === item.id}
-                    onToggle={handleToggleItem}
-                    isClone
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+          {/* Track 2: Full-Stack & Infra drifting opposite with scroll velocity boost */}
+          <ScrollVelocityRow
+            baseVelocity={3.3}
+            direction={-1}
+            paused={isPausedState}
+            className="cas-viewport"
+            trackClassName="cas-track"
+            groupClassName="cas-group"
+            aria-label="Full-stack and infrastructure technologies"
+          >
+            {(isClone) =>
+              STACK_INFRA_TRACK.map((item) => (
+                <StackChip
+                  key={isClone ? `${item.id}-clone` : item.id}
+                  item={item}
+                  isSelected={selectedId === item.id}
+                  onToggle={handleToggleItem}
+                  isClone={isClone}
+                />
+              ))
+            }
+          </ScrollVelocityRow>
+        </ScrollVelocityContainer>
       )}
 
       {/* Interactive Architecture Capability Readout Bar */}
@@ -340,6 +347,7 @@ export default function CoreArchitectureStack({ onSelectSection }) {
                   className="cas-readout-cta"
                   onClick={() => {
                     haptic.light();
+                    setSelectedId(null);
                     onSelectSection('skills');
                   }}
                 >

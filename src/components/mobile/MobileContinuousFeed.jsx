@@ -5,6 +5,7 @@ import { FaGithub, FaInstagram, FaLinkedinIn } from 'react-icons/fa';
 import ErrorBoundary from '../ui/ErrorBoundary';
 import DisabledModuleGate from '../common/DisabledModuleGate';
 import MobileSectionHeader from './MobileSectionHeader';
+import ThankYouStrip from './ThankYouStrip';
 import { PRESS_TAP, useReducedMotion } from '../../styles/motion';
 import haptic from '../../lib/haptics';
 import './MobileContinuousFeed.css';
@@ -69,6 +70,7 @@ export default function MobileContinuousFeed({
   utilities,
   onOpenGithub,
   onOpenProfile,
+  onOpenSiteInfo,
 }) {
   const reducedMotion = useReducedMotion();
   const feedRef = useRef(null);
@@ -467,6 +469,9 @@ export default function MobileContinuousFeed({
         </Suspense>
       </ErrorBoundary>
 
+      {/* Mobile-only Inverted Scroll Velocity Thank-You Strip (< 768px) */}
+      <ThankYouStrip scrollContainerRef={scrollRef} />
+
       {/* Mobile Obsidian Editorial Footer (React Bits Footer 8-inspired architecture) */}
       <footer className="mcf-dir-footer" aria-label="Portfolio directory footer">
         <div className="mcf-f8-top">
@@ -624,6 +629,26 @@ export default function MobileContinuousFeed({
                   onClick={() => window.dispatchEvent(new CustomEvent('open-all-settings'))}
                 >
                   <span>Settings</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="mcf-f8-col">
+              <span className="mcf-f8-col-title">Site Info</span>
+              <div className="mcf-f8-list">
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => {
+                    haptic.light();
+                    if (onOpenSiteInfo) {
+                      onOpenSiteInfo();
+                    } else {
+                      window.dispatchEvent(new CustomEvent('open-site-info'));
+                    }
+                  }}
+                >
+                  <span>Details</span>
                 </button>
               </div>
             </div>

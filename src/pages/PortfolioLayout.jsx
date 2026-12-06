@@ -20,6 +20,7 @@ import {
 } from '../components';
 import MobileNavDrawer from '../components/mobile/MobileNavDrawer';
 import MobileGitHubSheet from '../components/mobile/MobileGitHubSheet';
+import MobileSiteInfoSheet from '../components/mobile/MobileSiteInfoSheet';
 import AdvancedProfile from '../components/widgets/AdvancedProfile';
 import useMobilePortfolioUtilities from '../hooks/useMobilePortfolioUtilities';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
@@ -154,6 +155,7 @@ export default function PortfolioLayout() {
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
   const [isGithubSheetOpen, setIsGithubSheetOpen] = useState(false);
+  const [isSiteInfoOpen, setIsSiteInfoOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const mobileUtilities = useMobilePortfolioUtilities();
   const { playSound } = useTheme();
@@ -394,16 +396,19 @@ export default function PortfolioLayout() {
     };
     const onOpenNav = () => setIsNavDrawerOpen(true);
     const onOpenGithub = () => setIsGithubSheetOpen(true);
+    const onOpenSiteInfo = () => setIsSiteInfoOpen(true);
     const onOpenProfile = () => setIsProfileOpen(true);
 
     window.addEventListener('navigate-section', onNavigate);
     window.addEventListener('open-mobile-nav', onOpenNav);
     window.addEventListener('open-mobile-github', onOpenGithub);
+    window.addEventListener('open-site-info', onOpenSiteInfo);
     window.addEventListener('open-mobile-profile', onOpenProfile);
     return () => {
       window.removeEventListener('navigate-section', onNavigate);
       window.removeEventListener('open-mobile-nav', onOpenNav);
       window.removeEventListener('open-mobile-github', onOpenGithub);
+      window.removeEventListener('open-site-info', onOpenSiteInfo);
       window.removeEventListener('open-mobile-profile', onOpenProfile);
     };
   }, []);
@@ -766,6 +771,7 @@ export default function PortfolioLayout() {
               utilities={mobileUtilities}
               onOpenGithub={() => setIsGithubSheetOpen(true)}
               onOpenProfile={() => setIsProfileOpen(true)}
+              onOpenSiteInfo={() => setIsSiteInfoOpen(true)}
             />
           ) : (
             <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
@@ -858,6 +864,10 @@ export default function PortfolioLayout() {
       <ChatBot />
       <CommandPalette />
       <SettingsSidebar />
+      <MobileSiteInfoSheet
+        isOpen={isSiteInfoOpen}
+        onClose={() => setIsSiteInfoOpen(false)}
+      />
 
       {isMobile && <MobileStatusPanel isOpen={isStatusOpen} onClose={() => setIsStatusOpen(false)} />}
       {isMobile && (

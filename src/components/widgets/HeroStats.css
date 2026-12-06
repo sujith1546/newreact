@@ -69,7 +69,9 @@
     var(--mob-line) calc(50% + 170px),
     transparent calc(50% + 170px)
   );
-  opacity: 0.45;
+  opacity: 0.42;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 66%, transparent 90%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 66%, transparent 90%);
 }
 
 :root[data-tier="low"] .hero-aurora-layer {
@@ -439,7 +441,7 @@
 .hero-stats-bottom {
   display: flex;
   flex-direction: column;
-  padding: 8px 8px;
+  padding: 10px 8px 16px;
   width: 100%;
   box-sizing: border-box;
   background: transparent;

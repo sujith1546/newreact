@@ -194,7 +194,6 @@ export default function MobileReachMapCard() {
       <section className="gr" id="global-reach" aria-label="Global Reach and Timezones">
         <header className="gr-head">
           <span className="gr-pill">&#9679; IST &middot; UTC+5:30</span>
-          <p className="gr-eyebrow">GLOBAL REACH &amp; TIMEZONES</p>
           <h2>
             Based in India.
             <br />

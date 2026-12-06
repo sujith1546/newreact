@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useId, useState, useEffect, useRef, useCallback } from 'react';
 import { ScrollReveal, RollingText } from '../components';
 import { 
-  Award, ChevronLeft, ChevronRight, ChevronDown,
-  ShieldCheck, Copy, Check
+  ChevronRight, ChevronDown,
+  ShieldCheck, Copy, Check, ArrowRight
 } from 'lucide-react';
 import { m } from 'framer-motion';
 import useRealtimeData from '../hooks/useRealtimeData';
@@ -216,6 +216,57 @@ function CertCard({ cert, isMobile = false, onVerifyClick }) {
   );
 }
 
+function MobileCertSeal({ cert, selected, index, onSelect }) {
+  const uid = useId().replace(/:/g, '');
+  const topPath = `mobile-cert-top-${uid}`;
+  const bottomPath = `mobile-cert-bottom-${uid}`;
+  const upcoming = cert.status === 'upcoming';
+  const centerSize = cert.center.length > 5 ? 10.5 : 13;
+
+  return (
+    <button
+      type="button"
+      className={`mobile-cert-seal${selected ? ' is-selected' : ''}${upcoming ? ' is-upcoming' : ''}`}
+      style={{ '--seal-delay': `${index * 60}ms` }}
+      aria-pressed={selected}
+      aria-label={`${cert.title}, ${upcoming ? cert.date : `earned ${cert.date}`}`}
+      onClick={onSelect}
+    >
+      <svg viewBox="0 0 120 120" aria-hidden="true" className="mobile-cert-seal-svg">
+        <defs>
+          <path id={topPath} d="M 18 60 A 42 42 0 0 1 102 60" />
+          <path id={bottomPath} d="M 11 60 A 49 49 0 0 0 109 60" />
+        </defs>
+        <circle
+          cx="60"
+          cy="60"
+          r="57"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={selected ? 2.4 : 1.2}
+          strokeDasharray={upcoming ? '3.2 2.6' : undefined}
+        />
+        <circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" strokeWidth="0.7" />
+        <circle cx="60" cy="60" r="33" fill="none" stroke="currentColor" strokeWidth={selected ? 1.8 : 1.1} />
+        <text fill="currentColor" fontSize="6.4" fontWeight="500" letterSpacing="0.02em">
+          <textPath href={`#${topPath}`} startOffset="50%" textAnchor="middle">{cert.ringTop}</textPath>
+        </text>
+        <text fill="currentColor" fontSize="6.2" fontWeight="500" letterSpacing="0.02em">
+          <textPath href={`#${bottomPath}`} startOffset="50%" textAnchor="middle">{cert.ringBottom}</textPath>
+        </text>
+        <circle cx="14.5" cy="60" r="1.3" fill="currentColor" />
+        <circle cx="105.5" cy="60" r="1.3" fill="currentColor" />
+        <text x="60" y="59" textAnchor="middle" fill="currentColor" fontSize={centerSize} fontWeight="700" letterSpacing="-0.01em">
+          {cert.center}
+        </text>
+        <text x="60" y="70" textAnchor="middle" fill="currentColor" fontSize="6" letterSpacing="0.04em" className="mobile-cert-year">
+          {cert.year}
+        </text>
+      </svg>
+    </button>
+  );
+}
+
 export default function Certifications({ embedMode = false }) {
   const reduced = useReducedMotion();
   const { data: dbData } = useRealtimeData('certifications', { orderColumn: 'display_order', ascending: true });
@@ -224,11 +275,14 @@ export default function Certifications({ embedMode = false }) {
   const [activeCertId, setActiveCertId] = useState(null);
   const [showAllMobile, setShowAllMobile] = useState(false);
   const [copiedCredId, setCopiedCredId] = useState(null);
+  const [mobileSelected, setMobileSelected] = useState(0);
+  const [mobileAuto, setMobileAuto] = useState(true);
   const trackRef = useRef(null);
 
   const handleCopyCredentialId = useCallback((e, credId) => {
     e.stopPropagation();
     if (!credId) return;
+    setMobileAuto(false);
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(credId).catch(() => {});
     }
@@ -322,6 +376,72 @@ export default function Certifications({ embedMode = false }) {
         color: idx % 2 === 0 ? 'accent' : 'danger',
         icon: idx === 0 ? 'ti-brand-google' : 'ti-cloud',
       }));
+
+  const earnedMobileCerts = certifications.length >= 2
+    ? certifications.slice(0, 2)
+    : [...certifications, ...CERTIFICATIONS_DATA].filter((cert, index, all) =>
+        all.findIndex((candidate) => candidate.id === cert.id) === index
+      ).slice(0, 2);
+
+  const mobileCerts = [
+    ...earnedMobileCerts.map((cert, idx) => ({
+      status: 'earned',
+      issuer: cert.issuer,
+      title: cert.title,
+      date: cert.issuedDate,
+      id: cert.credentialId,
+      url: cert.verifyUrl,
+      center: idx === 0 ? 'TF' : 'GenAI',
+      year: idx === 0 ? '2024' : '2025',
+      ringTop: idx === 0 ? 'Google for Developers' : 'Oracle University',
+      ringBottom: idx === 0 ? 'TensorFlow · AI' : 'OCI Generative AI Professional',
+    })),
+    {
+      status: 'upcoming',
+      issuer: 'Google Cloud',
+      title: 'Professional Machine Learning Engineer',
+      date: 'Expected Q1 2027',
+      center: 'PMLE',
+      year: '2027',
+      ringTop: 'Google Cloud',
+      ringBottom: 'Professional ML Engineer',
+    },
+    {
+      status: 'upcoming',
+      issuer: 'Microsoft',
+      title: 'Azure AI Engineer Associate',
+      date: 'Expected Q2 2027',
+      center: 'AI-102',
+      year: '2027',
+      ringTop: 'Microsoft',
+      ringBottom: 'Azure AI Engineer Associate',
+    },
+    {
+      status: 'upcoming',
+      issuer: 'Amazon Web Services',
+      title: 'AWS Certified AI Practitioner',
+      date: 'Expected Q3 2027',
+      center: 'AIF-C01',
+      year: '2027',
+      ringTop: 'Amazon Web Services',
+      ringBottom: 'Certified AI Practitioner',
+    },
+  ];
+
+  useEffect(() => {
+    if (!isMobile || !mobileAuto) return undefined;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      setMobileSelected((current) => (current + 1) % mobileCerts.length);
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [isMobile, mobileAuto, mobileCerts.length]);
+
+  const selectMobileCert = (index) => {
+    setMobileAuto(false);
+    setMobileSelected(index);
+  };
 
   // Selected certification for the slide panel
   const activeCert = certifications.find((c) => c.id === activeCertId) ?? null;
@@ -533,6 +653,355 @@ export default function Certifications({ embedMode = false }) {
           background: var(--primary-blue, #3B82F6);
           width: 14px;
           border-radius: 3px;
+        }
+
+        /* ── Mobile seal showcase (mobile-only) ── */
+        .mobile-cert-showcase {
+          width: 100%;
+          max-width: 420px;
+          margin: 0 auto;
+          padding: 10px 8px 20px;
+          box-sizing: border-box;
+          text-align: center;
+        }
+
+        .mobile-cert-heading {
+          margin: 0;
+          max-width: none;
+          margin-inline: auto;
+          white-space: nowrap;
+          font-size: clamp(20px, 5.6vw, 23px);
+          line-height: 1.12;
+          letter-spacing: -0.028em;
+          font-weight: 800;
+          text-wrap: balance;
+          color: var(--text-primary);
+        }
+
+        .mobile-cert-intro {
+          max-width: none;
+          margin: 10px auto 0;
+          white-space: nowrap;
+          color: var(--text-muted);
+          font-size: 11.5px;
+          line-height: 1.55;
+          text-wrap: balance;
+        }
+
+        .mobile-cert-seals {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          column-gap: 12px;
+          row-gap: 12px;
+          margin-top: 34px;
+        }
+
+        .mobile-cert-seal {
+          flex: 0 0 calc(33.333% - 8px);
+          max-width: 112px;
+          aspect-ratio: 1;
+          border: none;
+          border-radius: 50%;
+          padding: 0;
+          background: transparent;
+          color: var(--text-primary);
+          cursor: pointer;
+          opacity: 0;
+          transform: translateY(10px);
+          animation: mobile-cert-in 500ms var(--seal-delay, 0ms) ease-out forwards;
+          transition: transform 300ms ease, color 300ms ease;
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        .mobile-cert-seal.is-upcoming {
+          color: var(--text-muted);
+        }
+
+        .mobile-cert-seal.is-selected {
+          transform: translateY(-4px);
+        }
+
+        .mobile-cert-seal:not(.is-selected):hover,
+        .mobile-cert-seal:not(.is-selected):active {
+          transform: translateY(-2px);
+        }
+
+        .mobile-cert-seal:focus-visible,
+        .mobile-cert-tick:focus-visible,
+        .mobile-cert-copy:focus-visible,
+        .mobile-cert-verify:focus-visible,
+        .mobile-cert-view-all:focus-visible {
+          outline: 2px solid var(--primary-blue, #2563eb);
+          outline-offset: 3px;
+        }
+
+        .mobile-cert-seal-svg {
+          display: block;
+          width: 100%;
+          height: 100%;
+          overflow: visible;
+        }
+
+        .mobile-cert-year {
+          opacity: 0.72;
+          font-family: var(--font-mono);
+        }
+
+        @keyframes mobile-cert-in {
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        .mobile-cert-detail {
+          position: relative;
+          max-width: 340px;
+          min-height: 150px;
+          margin: 36px auto 0;
+          padding: 28px 4px 0;
+        }
+
+        .mobile-cert-detail::before {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: 50%;
+          width: 44px;
+          height: 1px;
+          transform: translateX(-50%);
+          background: var(--border-color);
+        }
+
+        .mobile-cert-status {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          min-height: 16px;
+          font-family: var(--font-mono);
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          color: var(--text-muted);
+        }
+
+        .mobile-cert-live-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #22c55e;
+          box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5);
+          animation: mobile-cert-pulse 1.8s ease-out infinite;
+        }
+
+        .mobile-cert-muted-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: var(--text-muted);
+        }
+
+        @keyframes mobile-cert-pulse {
+          70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+
+        .mobile-cert-detail-title {
+          max-width: 30ch;
+          margin: 12px auto 0;
+          font-size: 18px;
+          line-height: 1.35;
+          font-weight: 700;
+          letter-spacing: -0.02em;
+          text-wrap: balance;
+          color: var(--text-primary);
+        }
+
+        .mobile-cert-actions {
+          display: flex;
+          flex-wrap: nowrap;
+          align-items: center;
+          justify-content: stretch;
+          gap: 8px;
+          width: 100%;
+          max-width: 310px;
+          margin: 16px auto 0;
+        }
+
+        .mobile-cert-copy,
+        .mobile-cert-verify {
+          min-height: 38px;
+          border-radius: 12px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          box-sizing: border-box;
+          font-size: 11px;
+          font-weight: 700;
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        .mobile-cert-copy {
+          flex: 1 1 auto;
+          min-width: 0;
+          justify-content: flex-start;
+          padding: 0 10px;
+          border: 1px solid var(--border-color, #dbe2ea);
+          background: var(--bg-secondary, #fff);
+          color: var(--text-secondary);
+          font-family: var(--font-mono);
+          cursor: pointer;
+          transition: border-color 180ms ease, background 180ms ease, color 180ms ease;
+        }
+
+        .mobile-cert-copy-label {
+          flex-shrink: 0;
+          color: var(--text-muted);
+          font-family: inherit;
+          font-size: 9px;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+        }
+
+        .mobile-cert-copy-value {
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          font-size: 10px;
+        }
+
+        .mobile-cert-copy.is-copied {
+          color: #16a34a;
+          border-color: rgba(22, 163, 74, 0.35);
+          background: rgba(22, 163, 74, 0.06);
+        }
+
+        .mobile-cert-copy:hover {
+          border-color: var(--primary-blue, #2563eb);
+        }
+
+        .mobile-cert-verify {
+          flex: 0 0 auto;
+          padding: 0 13px;
+          border: 1px solid color-mix(in srgb, var(--primary-blue, #2563eb) 35%, transparent);
+          background: color-mix(in srgb, var(--primary-blue, #2563eb) 8%, transparent);
+          color: var(--primary-blue, #2563eb);
+          text-decoration: none;
+          white-space: nowrap;
+          transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
+        }
+
+        .mobile-cert-verify:hover {
+          background: var(--primary-blue, #2563eb);
+          border-color: var(--primary-blue, #2563eb);
+          color: #fff;
+        }
+
+        @media (max-width: 360px) {
+          .mobile-cert-actions { gap: 6px; }
+          .mobile-cert-copy { padding-inline: 8px; }
+          .mobile-cert-verify { padding-inline: 10px; }
+          .mobile-cert-copy-value { font-size: 9px; }
+        }
+
+        .mobile-cert-not-earned {
+          font-size: 12px;
+          color: var(--text-muted);
+        }
+
+        .mobile-cert-ticks {
+          display: flex;
+          justify-content: center;
+          gap: 6px;
+          margin-top: 18px;
+        }
+
+        .mobile-cert-tick {
+          width: 24px;
+          height: 21px;
+          border: none;
+          background: transparent;
+          padding: 9px 0;
+          cursor: pointer;
+        }
+
+        .mobile-cert-tick span {
+          display: block;
+          height: 3px;
+          border-radius: 3px;
+          background: var(--border-color);
+          transition: background 300ms ease;
+        }
+
+        .mobile-cert-tick.is-active span {
+          background: var(--text-primary);
+        }
+
+        .mobile-cert-footer {
+          margin-top: 24px;
+          color: var(--text-muted);
+          font-size: 13px;
+        }
+
+        .mobile-cert-view-all {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 40px;
+          margin-top: 4px;
+          border: none;
+          background: transparent;
+          color: var(--text-primary);
+          font-size: 13px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .mobile-cert-view-all svg {
+          transition: transform 180ms ease;
+        }
+
+        .mobile-cert-view-all:hover svg {
+          transform: translateX(3px);
+        }
+
+        .mobile-cert-extra {
+          display: flex;
+          flex-direction: column;
+          margin-top: 12px;
+          border: 1px solid var(--border-color);
+          border-radius: 16px;
+          overflow: hidden;
+          background: var(--bg-secondary);
+          text-align: left;
+        }
+
+        .mobile-cert-extra-row {
+          width: 100%;
+          border: none;
+          border-bottom: 1px solid var(--border-color);
+          background: transparent;
+          color: var(--text-primary);
+          padding: 12px;
+          text-align: left;
+          cursor: pointer;
+        }
+
+        .mobile-cert-extra-row:last-child { border-bottom: none; }
+        .mobile-cert-extra-row strong,
+        .mobile-cert-extra-row span { display: block; }
+        .mobile-cert-extra-row strong { font-size: 12.5px; margin-top: 2px; }
+        .mobile-cert-extra-row span { color: var(--text-muted); font-size: 10px; }
+
+        @media (prefers-reduced-motion: reduce) {
+          .mobile-cert-seal,
+          .mobile-cert-live-dot {
+            animation: none;
+            opacity: 1;
+            transform: none;
+          }
         }
 
         /* Groww-inspired Authority Verification Strip & Ledger */
@@ -751,129 +1220,112 @@ export default function Certifications({ embedMode = false }) {
       )}
 
       {isMobile ? (
-        <div className="cert-mobile-wrap" style={embedMode ? { paddingBottom: '4px' } : undefined}>
-          {!embedMode && (
-            <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-              <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
-                VERIFIED CREDENTIALS
-              </p>
-              <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
-                Licensures &amp; Certifications
-              </h1>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
-                Explore and verify technical accreditations, cloud badges, and honors.
-              </p>
+        <div className="mobile-cert-showcase" style={embedMode ? { paddingBottom: '4px' } : undefined}>
+          <h1 className="mobile-cert-heading">Certified, and ready to verify.</h1>
+          <p className="mobile-cert-intro">
+            Google and Oracle credentials · Three in progress
+          </p>
+
+          <div className="mobile-cert-seals" role="group" aria-label="Certifications">
+            {mobileCerts.map((cert, index) => (
+              <MobileCertSeal
+                key={`${cert.issuer}-${cert.title}`}
+                cert={cert}
+                index={index}
+                selected={index === mobileSelected}
+                onSelect={() => selectMobileCert(index)}
+              />
+            ))}
+          </div>
+
+          <div
+            className="mobile-cert-detail"
+            key={mobileSelected}
+            aria-live={mobileAuto ? 'off' : 'polite'}
+          >
+            {(() => {
+              const cert = mobileCerts[mobileSelected];
+              const isEarned = cert.status === 'earned';
+              const isCopied = copiedCredId === cert.id;
+              return (
+                <>
+                  <div className="mobile-cert-status">
+                    <span className={isEarned ? 'mobile-cert-live-dot' : 'mobile-cert-muted-dot'} aria-hidden="true" />
+                    <span>{isEarned ? `${cert.issuer} · ${cert.date}` : `Upcoming · ${cert.date}`}</span>
+                  </div>
+                  <p className="mobile-cert-detail-title">{cert.title}</p>
+                  <div className="mobile-cert-actions">
+                    {isEarned && cert.id ? (
+                      <>
+                        <button
+                          type="button"
+                          className={`mobile-cert-copy${isCopied ? ' is-copied' : ''}`}
+                          onClick={(event) => handleCopyCredentialId(event, cert.id)}
+                          aria-label={`Copy credential ID ${cert.id}`}
+                        >
+                          {isCopied ? <Check size={13} /> : <Copy size={13} />}
+                          <span className="mobile-cert-copy-label">{isCopied ? 'Done' : 'ID'}</span>
+                          <span className="mobile-cert-copy-value">{isCopied ? 'Copied!' : cert.id}</span>
+                        </button>
+                        <a
+                          className="mobile-cert-verify"
+                          href={cert.url || '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Verify <ChevronRight size={13} aria-hidden="true" />
+                        </a>
+                      </>
+                    ) : (
+                      <span className="mobile-cert-not-earned">{cert.issuer} · not earned yet</span>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+
+          <div className="mobile-cert-ticks" aria-label="Credential selection">
+            {mobileCerts.map((cert, index) => (
+              <button
+                type="button"
+                key={`${cert.issuer}-tick`}
+                className={`mobile-cert-tick${index === mobileSelected ? ' is-active' : ''}`}
+                aria-label={`Show ${cert.title}`}
+                aria-current={index === mobileSelected ? 'true' : undefined}
+                onClick={() => selectMobileCert(index)}
+              >
+                <span />
+              </button>
+            ))}
+          </div>
+
+          <p className="mobile-cert-footer">2 earned, 3 on the way.</p>
+          <button
+            type="button"
+            className="mobile-cert-view-all"
+            aria-expanded={showAllMobile}
+            onClick={() => setShowAllMobile((value) => !value)}
+          >
+            <span>{showAllMobile ? 'Hide credentials' : 'View all credentials'}</span>
+            <ArrowRight size={15} aria-hidden="true" />
+          </button>
+
+          {showAllMobile && (
+            <div className="mobile-cert-extra">
+              {certifications.map((cert) => (
+                <button
+                  type="button"
+                  className="mobile-cert-extra-row"
+                  key={cert.id}
+                  onClick={() => handleVerify(cert.id)}
+                >
+                  <span>{cert.issuer} · {cert.issuedDate}</span>
+                  <strong>{cert.title}</strong>
+                </button>
+              ))}
             </div>
           )}
-
-          {(() => {
-            const INITIAL_CERTS = 4;
-            const visibleCerts = showAllMobile ? certifications : certifications.slice(0, INITIAL_CERTS);
-            const hiddenCount = Math.max(0, certifications.length - INITIAL_CERTS);
-
-            return (
-              <>
-                <div className="mcf-cert-authority">
-                  <div className="mcf-cert-auth-left">
-                    <ShieldCheck size={16} className="mcf-cert-auth-ico" aria-hidden="true" />
-                    <div className="mcf-cert-auth-copy">
-                      <strong>Verified Technical Records</strong>
-                      <span>Direct issuer audit &amp; credential copy</span>
-                    </div>
-                  </div>
-                  <span className="mcf-cert-auth-count tnum">{certifications.length} verified</span>
-                </div>
-
-                <m.div
-                  className="mcf-cert-stack"
-                  variants={reduced ? undefined : VARIANTS.stagger}
-                  initial={reduced ? false : 'hidden'}
-                  whileInView={reduced ? undefined : 'visible'}
-                  viewport={VIEWPORT_ONCE}
-                >
-                  {visibleCerts.map((cert, idx) => {
-                    const tone = COLORS[cert.color] || COLORS.accent;
-                    const isCredCopied = copiedCredId === cert.credentialId;
-                    return (
-                      <m.div
-                        key={cert.id || idx}
-                        role="button"
-                        tabIndex={0}
-                        custom={idx}
-                        variants={reduced ? undefined : VARIANTS.fadeUp}
-                        whileTap={reduced ? undefined : PRESS_TAP}
-                        className="mcf-cert-row"
-                        onClick={() => handleVerify(cert.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            handleVerify(cert.id);
-                          }
-                        }}
-                        aria-label={`Verify ${cert.title} by ${cert.issuer}`}
-                      >
-                        <div
-                          className="mcf-cert-ico"
-                          style={{
-                            background: tone.headerBg,
-                            border: `1px solid ${tone.pillBorder}`,
-                            color: tone.badgeIcon,
-                          }}
-                          aria-hidden="true"
-                        >
-                          <i className={`ti ${cert.icon || 'ti-award'}`} style={{ fontSize: 18 }} />
-                        </div>
-
-                        <div className="mcf-cert-main">
-                          <span className="mcf-cert-issuer">{cert.issuer}</span>
-                          <span className="mcf-cert-title">{cert.title}</span>
-                          <div className="mcf-cert-id-row">
-                            <span className="mcf-cert-meta tnum">{cert.issuedDate}</span>
-                            {cert.credentialId && (
-                              <button
-                                type="button"
-                                className={`mcf-cert-copy-id${isCredCopied ? ' is-copied' : ''}`}
-                                onClick={(e) => handleCopyCredentialId(e, cert.credentialId)}
-                                aria-label={`Copy credential ID ${cert.credentialId}`}
-                              >
-                                {isCredCopied ? <Check size={10} /> : <Copy size={10} />}
-                                <span>{isCredCopied ? 'Copied' : cert.credentialId}</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <span className="mcf-cert-verify-pill">
-                          <span>Verify</span>
-                          <ChevronRight size={12} aria-hidden="true" />
-                        </span>
-                      </m.div>
-                    );
-                  })}
-                </m.div>
-
-                {hiddenCount > 0 && (
-                  <m.button
-                    type="button"
-                    whileTap={reduced ? undefined : PRESS_TAP}
-                    className="mcf-cert-toggle"
-                    aria-expanded={showAllMobile}
-                    onClick={() => setShowAllMobile((v) => !v)}
-                  >
-                    <span>{showAllMobile ? 'Show fewer' : `Show all ${certifications.length} credentials`}</span>
-                    <ChevronDown
-                      size={14}
-                      aria-hidden="true"
-                      style={{
-                        transform: showAllMobile ? 'rotate(180deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.2s ease',
-                      }}
-                    />
-                  </m.button>
-                )}
-              </>
-            );
-          })()}
         </div>
       ) : (
         <div className="cert-desktop-grid">

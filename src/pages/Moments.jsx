@@ -29,7 +29,7 @@ import {
 import useRealtimeData from '../hooks/useRealtimeData';
 import { useTheme } from '../context/ThemeContext';
 import { PRESS_TAP, VARIANTS, VIEWPORT_ONCE, useReducedMotion } from '../styles/motion';
-import { ConcaveCarousel } from '../components/mobile/MobileConcaveMoments';
+import { OrbitReel } from '../components/mobile/MobileOrbitReel';
 
 /* ─── Default Archival Moments — Sujith Thota ─────────────────────────────────── */
 const DEFAULT_MOMENTS = [
@@ -764,7 +764,7 @@ export default function Moments({ embedMode = false }) {
           </nav>
         )}
 
-        {/* ── 3. Main Stage: Curved Concave Wall (Mobile) or Motion Carousel (Desktop) ── */}
+        {/* ── 3. Main Stage: Turning OrbitReel (Mobile) or Motion Carousel (Desktop) ── */}
         {isMobileViewport ? (
           <div className="mcf-moments-stage">
             {visible.length === 0 ? (
@@ -780,35 +780,12 @@ export default function Moments({ embedMode = false }) {
                 </button>
               </div>
             ) : !reduced ? (
-              <ConcaveCarousel
-                aspect={1.15}
-                size={0.46}
-                curvature={0.72}
-                distance={4.0}
-                tilt={0}
-                gap={16}
-                radius={14}
-                reflection={0.06}
-                dim={0.35}
-                autoplay="drift"
-                speed={0.16}
-                interval={4.0}
-                inertia={0.5}
-                snap
-                pauseOnHover
-                draggable
-                wheel
-                captions
-                controls
+              <OrbitReel
                 items={visible}
                 activeIndex={activeIndex}
                 onChangeIndex={setActiveIndex}
                 onOpenLightbox={(id) => setActiveLightboxId(id)}
-                reactions={reactions}
-                reactionDefs={REACTIONS}
-                onReact={handleReact}
                 fallbacks={FALLBACKS}
-                embedMode={embedMode}
                 paused={Boolean(activeLightboxId)}
               />
             ) : (() => {
