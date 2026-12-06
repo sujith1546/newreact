@@ -1,17 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, useDragControls } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
-  MapPin, Trophy, Laptop, BookOpen, School, X, Hand, ChevronRight,
-  ChevronLeft, ChevronDown, Loader2, GraduationCap, Award, Calendar,
-  RotateCcw, Sparkles, Check
+  MapPin, Trophy, Laptop, BookOpen, School, X, Loader2, GraduationCap,
+  Award, Calendar, RotateCcw, Sparkles, Check
 } from 'lucide-react';
 import { ScrollReveal, RollingText } from '../components';
 import useRealtimeData from '../hooks/useRealtimeData';
-import useBottomSheetBehavior from '../hooks/useBottomSheetBehavior';
-import { SPRINGS, useReducedMotion } from '../styles/motion';
-import MobileScrollTimeline from '../components/mobile/MobileScrollTimeline';
-import haptic from '../lib/haptics';
+import MobileEducationJourney from '../components/mobile/MobileEducationJourney';
 
 const iconMap = {
   'School': School,
@@ -147,73 +142,6 @@ const DEFAULT_EDUCATION = [
     display_order: 4,
   }
 ];
-
-const RING_RADIUS = 27;
-const RING_CIRC = 2 * Math.PI * RING_RADIUS;
-
-function ScoreRing({ percent, color, size = 46 }) {
-  const offset = RING_CIRC - (percent / 100) * RING_CIRC;
-  return (
-    <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
-      <svg width={size} height={size} viewBox="0 0 64 64">
-        <circle
-          cx="32" cy="32" r={RING_RADIUS}
-          fill="none" stroke="var(--border-color, #e5e5e5)" strokeWidth="6"
-        />
-        <circle
-          cx="32" cy="32" r={RING_RADIUS}
-          fill="none" stroke={color} strokeWidth="6"
-          strokeDasharray={RING_CIRC}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          transform="rotate(-90 32 32)"
-          style={{ transition: "stroke-dashoffset 0.6s ease" }}
-        />
-      </svg>
-      <div style={{
-        position: "absolute", inset: 0, display: "flex",
-        flexDirection: "column", alignItems: "center", justifyContent: "center"
-      }}>
-        <span style={{ fontSize: size <= 50 ? 11.5 : 14, fontWeight: 700, color: "var(--text-primary)", lineHeight: 1 }}>{percent}%</span>
-        <span style={{ fontSize: size <= 50 ? 7.5 : 9, color: "var(--text-muted)", fontWeight: 600 }}>score</span>
-      </div>
-    </div>
-  );
-}
-
-function TimelineStrip({ stages, activeId }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", marginTop: 5 }}>
-      {stages.map((s, i) => (
-        <div key={s.id} style={{ display: "flex", alignItems: "center", flex: i === stages.length - 1 ? "none" : 1 }}>
-          <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <div style={{
-              width: s.id === activeId ? 8 : 6,
-              height: s.id === activeId ? 8 : 6,
-              borderRadius: "50%",
-              background: s.id === activeId ? s.color : "var(--border-color)",
-              marginBottom: 3,
-              transition: "all 0.3s ease"
-            }} />
-            <div style={{
-              fontSize: 8.5,
-              fontWeight: s.id === activeId ? 700 : 500,
-              color: s.id === activeId ? "var(--text-primary)" : "var(--text-muted)",
-              letterSpacing: "-0.01em"
-            }}>{s.shortLabel}</div>
-          </div>
-          {i < stages.length - 1 && (
-            <div style={{ flex: 1, height: 1.5, background: "var(--border-color)", margin: "0 6px", alignSelf: "flex-start", marginTop: 3 }} />
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function SectionLabel({ children }) {
-  return <div className="dsheet-section-label" style={{ marginBottom: 3, marginTop: 7 }}>{children}</div>;
-}
 
 const containerVariants = {
   hidden: {},
@@ -411,42 +339,6 @@ export default function Education({ embedMode = false }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [flippedIndex, setFlippedIndex] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
-  const [selectedItem, setSelectedItem] = useState(null);
-  const [sheetScrolled, setSheetScrolled] = useState(false);
-  const [sheetScrollable, setSheetScrollable] = useState(false);
-  const sheetContentRef = useRef(null);
-  const [mobileActiveIdx, setMobileActiveIdx] = useState(0);
-  const mobileTrackRef = useRef(null);
-  const dragControls = useDragControls();
-  const dsheetRef = useRef(null);
-  const reduced = useReducedMotion();
-
-  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
-    open: Boolean(selectedItem && isMobile),
-    onClose: () => setSelectedItem(null),
-    sheetRef: dsheetRef,
-    sheetKey: `edu-${selectedItem?.id || 'sheet'}`,
-  });
-
-  const handleMobileScroll = () => {
-    const track = mobileTrackRef.current;
-    if (!track) return;
-    const { scrollLeft, offsetWidth } = track;
-    const card = track.querySelector('.medu-snap-card');
-    const cardWidth = card ? card.offsetWidth + 12 : offsetWidth * 0.85;
-    const idx = Math.round(scrollLeft / cardWidth);
-    setMobileActiveIdx(Math.min(Math.max(0, idx), timelineData.length - 1));
-  };
-
-  const scrollToMobileStage = (idx) => {
-    const track = mobileTrackRef.current;
-    if (!track) return;
-    const cards = track.querySelectorAll('.medu-snap-card');
-    if (cards[idx]) {
-      cards[idx].scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
-      setMobileActiveIdx(idx);
-    }
-  };
 
   useEffect(() => {
     if (rawEducation && rawEducation.length > 0) {
@@ -467,48 +359,11 @@ export default function Education({ embedMode = false }) {
     const handleResize = () => {
       const mobile = window.innerWidth <= 900;
       setIsMobile(mobile);
-      if (!mobile) {
-        setSelectedItem(null);
-      }
     };
     handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
-
-  // Lock body scroll and listen for Escape key when mobile detail sheet is open
-  useEffect(() => {
-    if (isMobile && selectedItem) {
-      const originalOverflow = document.body.style.overflow;
-      const originalTouchAction = document.body.style.touchAction;
-      document.body.style.overflow = 'hidden';
-      document.body.style.touchAction = 'none';
-
-      const handleKeyDown = (e) => {
-        if (e.key === 'Escape') setSelectedItem(null);
-      };
-      window.addEventListener('keydown', handleKeyDown);
-
-      return () => {
-        document.body.style.overflow = originalOverflow;
-        document.body.style.touchAction = originalTouchAction;
-        window.removeEventListener('keydown', handleKeyDown);
-      };
-    }
-  }, [isMobile, selectedItem]);
-
-  useEffect(() => {
-    if (selectedItem) {
-      setSheetScrolled(false);
-      setSheetScrollable(false);
-      setTimeout(() => {
-        if (sheetContentRef.current) {
-          const { scrollHeight, clientHeight } = sheetContentRef.current;
-          setSheetScrollable(scrollHeight > clientHeight + 5);
-        }
-      }, 200);
-    }
-  }, [selectedItem]);
 
   const handleCardClick = (idx) => {
     setActiveIndex(idx);
@@ -1994,66 +1849,8 @@ export default function Education({ embedMode = false }) {
               ))}
             </motion.div>
 
-            {/* ── MOBILE SCROLL-DRAWN VERTICAL TIMELINE VIEW ── */}
             {isMobile && (
-              <div className="edu-mobile-wrap">
-                {!embedMode && (
-                  <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-                    <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
-                      ACADEMIC FOUNDATION
-                    </p>
-                    <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
-                      Degrees, Honors &amp; Studies
-                    </h1>
-                    <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
-                      Explore academic milestones, university coursework, and honors.
-                    </p>
-                  </div>
-                )}
-
-                <MobileScrollTimeline
-                  items={timelineData.map((item, idx) => {
-                    const highlights = Array.isArray(item.highlights)
-                      ? item.highlights.slice(0, 4)
-                      : typeof item.highlights === 'string'
-                        ? item.highlights.split(',').slice(0, 4).map(h => h.trim())
-                        : [];
-
-                    return {
-                      id: String(item.id || idx),
-                      badge: item.year || item.shortLabel || 'Milestone',
-                      title: item.title,
-                      subtitle: `${item.institution}${item.location ? ` · ${item.location}` : ''}`,
-                      period: item.score || '',
-                      summary: item.description,
-                      chips: highlights,
-                      accent: item.color || '#2563eb',
-                      actionLabel: 'View Breakdown',
-                      raw: item,
-                    };
-                  })}
-                  onSelect={(item) => setSelectedItem(item.raw)}
-                  renderBadgeIcon={() => <GraduationCap size={10} />}
-                />
-
-                {/* Academic Specialization Bento Hub */}
-                <div className="edu-bento-hub">
-                  <div className="edu-bento-hub-header">
-                    <Trophy size={12} style={{ color: '#F59E0B' }} />
-                    <span>Academic Honors &amp; Specialization</span>
-                  </div>
-                  <div className="edu-bento-grid">
-                    <div className="edu-bento-item">
-                      <span className="edu-bento-val">8.7 CGPA</span>
-                      <span className="edu-bento-label">Top 5% · Convocation Honors</span>
-                    </div>
-                    <div className="edu-bento-item">
-                      <span className="edu-bento-val">Data Science</span>
-                      <span className="edu-bento-label">AI, ML &amp; Deep Learning Focus</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <MobileEducationJourney items={timelineData} embedMode={embedMode} />
             )}
 
 
@@ -2061,161 +1858,6 @@ export default function Education({ embedMode = false }) {
         )}
       </div>
 
-      {/* ── DETAIL SHEET (Strictly Mobile Only) ── */}
-      {isMobile && typeof document !== 'undefined' && createPortal(
-        <AnimatePresence>
-          {isMobile && selectedItem && (() => {
-            const itemIndex = timelineData.indexOf(selectedItem);
-            const accents = ['#3b82f6', '#eab308', '#10b981', '#8b5cf6'];
-            const accent = accents[itemIndex % accents.length];
-            const Icon = iconMap[selectedItem.icon_class] || School;
-            return (
-              <div style={{ position: 'relative', zIndex: 9999 }}>
-                <motion.div
-                  className="dsheet-backdrop"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: reduced ? 0.1 : 0.22, ease: 'easeOut' }}
-                  style={reduced ? undefined : { opacity: backdropOpacity }}
-                  onClick={() => setSelectedItem(null)}
-                />
-                <motion.div
-                  ref={dsheetRef}
-                  tabIndex={-1}
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label={selectedItem.title}
-                  className="dsheet"
-                  initial={reduced ? { opacity: 0 } : { y: '100%' }}
-                  animate={reduced ? { opacity: 1 } : { y: 0 }}
-                  exit={reduced ? { opacity: 0 } : { y: '100%' }}
-                  transition={reduced ? { duration: 0.12 } : SPRINGS.snappy}
-                  drag={reduced ? false : 'y'}
-                  dragControls={dragControls}
-                  dragListener={false}
-                  dragConstraints={{ top: 0, bottom: 0 }}
-                  dragElastic={{ top: 0.05, bottom: 0.42 }}
-                  onDragEnd={handleDragEnd}
-                  style={reduced ? undefined : { y: dragY }}
-                >
-                  {/* Dedicated Touch Handle Bar */}
-                  <div
-                    className="dsheet-handle-bar"
-                    onPointerDown={(e) => dragControls.start(e)}
-                  >
-                    <div className="dsheet-handle" />
-                  </div>
-
-                  {/* Header with accent icon (also draggable) */}
-                  <div
-                    className="dsheet-header"
-                    onPointerDown={(e) => {
-                      if (!e.target.closest('.dsheet-close')) {
-                        dragControls.start(e);
-                      }
-                    }}
-                  >
-                    <div className="dsheet-header-left">
-                      <div className="dsheet-header-icon" style={{ background: accent + '18', color: accent, border: `1px solid ${accent}30` }}>
-                        <Icon size={16} />
-                      </div>
-                      <div className="dsheet-title">
-                        <h3>{selectedItem.title}</h3>
-                        <p>{selectedItem.institution}</p>
-                      </div>
-                    </div>
-                    <button
-                      className="dsheet-close"
-                      onClick={() => setSelectedItem(null)}
-                      aria-label="Close details"
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-
-                  <div
-                    className="dsheet-body"
-                    ref={sheetContentRef}
-                    onScroll={(e) => { if (e.target.scrollTop > 10 && !sheetScrolled) setSheetScrolled(true); }}
-                  >
-                    <div className="dsheet-content">
-
-                      {/* Ring + Meta Box */}
-                      <div style={{ background: "var(--bg-primary)", border: "1px solid var(--border-color)", borderRadius: 14, padding: "10px 12px", display: "flex", gap: 12, alignItems: "center", marginBottom: 2 }}>
-                        {selectedItem.progress != null ? (
-                          <ScoreRing percent={selectedItem.progress} color={selectedItem.color} size={46} />
-                        ) : (
-                          <div style={{ width: 46, height: 46, borderRadius: 12, background: selectedItem.bg, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, border: `1px solid ${selectedItem.color}30` }}>
-                            <Icon size={22} style={{ color: selectedItem.color }} />
-                          </div>
-                        )}
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", lineHeight: 1.25 }}>{selectedItem.institution}</div>
-                          <div style={{ fontSize: 10, color: "var(--text-secondary)", marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <MapPin size={10} /> {selectedItem.location}
-                          </div>
-                          <div style={{ fontSize: 10, color: "var(--text-secondary)", marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <School size={10} /> {selectedItem.year}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Stats grid */}
-                      <div>
-                        <SectionLabel>at a glance</SectionLabel>
-                        <div className="ps-stats" style={{ gridTemplateColumns: `repeat(${selectedItem.backStats.length}, 1fr)`, gap: 6 }}>
-                          {selectedItem.backStats.map(stat => (
-                            <div key={stat.label} className="ps-stat" style={{ padding: '7px 6px', alignItems: 'center' }}>
-                              <p className="ps-stat-label" style={{ fontSize: 8, textTransform: 'lowercase' }}>{stat.label}</p>
-                              <p className="ps-stat-value" style={{ color: selectedItem.color, fontSize: 13.5, marginTop: 1 }}>{stat.value}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Description */}
-                      <div>
-                        <SectionLabel>about</SectionLabel>
-                        <p className="dsheet-desc" style={{ fontSize: 11 }}>{selectedItem.description}</p>
-                      </div>
-
-                      {/* Highlights */}
-                      <div>
-                        <SectionLabel>highlights</SectionLabel>
-                        <div className="edu-detail-tags">
-                          {selectedItem.highlights.map(h => (
-                            <span key={h} className="edu-detail-tag" style={{ color: selectedItem.textColor, background: selectedItem.bg, border: `1px solid ${selectedItem.color}20`, fontWeight: 600 }}>{h}</span>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Timeline Strip */}
-                      <div>
-                        <SectionLabel>timeline context</SectionLabel>
-                        <TimelineStrip stages={timelineData} activeId={selectedItem.id} />
-                      </div>
-
-                    </div>
-
-                    <AnimatePresence>
-                      {sheetScrollable && !sheetScrolled && (
-                        <motion.div className="dsheet-scroll-hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-                          <motion.div animate={{ y: [0, 6, 0] }} transition={{ repeat: Infinity, duration: 1.5, ease: 'easeInOut' }} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                            <span style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '.05em', textTransform: 'uppercase', marginBottom: '2px' }}>Scroll</span>
-                            <ChevronDown size={16} />
-                          </motion.div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </motion.div>
-              </div>
-            );
-          })()}
-        </AnimatePresence>,
-        document.body
-      )}
     </ScrollReveal>
   );
 }

@@ -71,6 +71,9 @@ export default function MobileContinuousFeed({
   onOpenGithub,
   onOpenProfile,
   onOpenSiteInfo,
+  onOpenLiveMetrics,
+  onOpenAiRuntime,
+  onOpenSecurityPosture,
 }) {
   const reducedMotion = useReducedMotion();
   const feedRef = useRef(null);
@@ -642,6 +645,50 @@ export default function MobileContinuousFeed({
                   }}
                 >
                   <span>Details</span>
+                </button>
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => {
+                    haptic.light();
+                    if (onOpenLiveMetrics) {
+                      onOpenLiveMetrics();
+                    } else {
+                      window.dispatchEvent(new CustomEvent('open-live-metrics'));
+                    }
+                  }}
+                >
+                  <span>Live Metrics</span>
+                  <span className="mcf-f8-badge">Live</span>
+                </button>
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => {
+                    haptic.light();
+                    if (onOpenAiRuntime) {
+                      onOpenAiRuntime();
+                    } else {
+                      window.dispatchEvent(new CustomEvent('open-ai-runtime'));
+                    }
+                  }}
+                >
+                  <span>AI Runtime</span>
+                </button>
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => {
+                    haptic.light();
+                    if (onOpenSecurityPosture) {
+                      onOpenSecurityPosture();
+                    } else {
+                      window.dispatchEvent(new CustomEvent('open-security-posture'));
+                    }
+                  }}
+                >
+                  <span>Security</span>
+                  <span className="mcf-f8-badge">Live</span>
                 </button>
               </div>
             </div>

@@ -1,0 +1,598 @@
+/* ==========================================================================
+   MOBILE ATOM AI RUNTIME SHEET — BENTO-31 STAGE + PORTFOLIO DESIGN TOKENS
+   ========================================================================== */
+
+.mar-portal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10060;
+  pointer-events: none;
+}
+
+.mar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 16, 32, 0.5);
+  pointer-events: auto;
+}
+
+.mar-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0 auto;
+  max-width: 460px;
+  max-height: min(88dvh, 760px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--mob-line-strong, rgba(15, 23, 42, 0.14));
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+  background: var(--mob-surface-1, #ffffff);
+  color: var(--mob-ink, #0f172a);
+  box-shadow: var(--elev-3, 0 24px 60px rgba(15, 23, 42, 0.22));
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+
+[data-theme="dark"] .mar-sheet {
+  background: #111318;
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.mar-handle-bar {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 6px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.mar-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--mob-line-strong, rgba(15, 23, 42, 0.18));
+}
+
+.mar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 16px 12px;
+  border-bottom: 1px solid var(--mob-line, rgba(15, 23, 42, 0.08));
+  touch-action: none;
+}
+
+.mar-header-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mar-header-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #0f172a;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .mar-header-icon {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.mar-header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--mob-ink, #0f172a);
+}
+
+.mar-header p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mob-muted, #64748b);
+}
+
+.mar-live-dot,
+.mar-state-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.mar-live-dot.is-emerald,
+.mar-state-dot.is-emerald,
+.mar-dot-ping.is-emerald {
+  background: #10b981;
+}
+
+.mar-state-dot.is-blue,
+.mar-dot-ping.is-blue {
+  background: #3b82f6;
+}
+
+.mar-live-dot.is-rose,
+.mar-state-dot.is-rose,
+.mar-dot-ping.is-rose {
+  background: #f43f5e;
+}
+
+.mar-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1));
+  background: var(--mob-surface-2, #f8fafc);
+  color: var(--mob-ink, #0f172a);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mar-body {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mar-body > * {
+  flex-shrink: 0;
+}
+
+/* ── Top Bento Graphic Stage ── */
+.mar-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(238px, 64vw, 276px);
+  border-radius: 18px;
+  border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
+  background: #f8f9fa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+[data-theme="dark"] .mar-stage {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: #14161a;
+}
+
+/* Radial-masked dot grid isolated strictly on its own background layer */
+.mar-stage-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.12) 1px, transparent 1px);
+  background-size: 16px 16px;
+  -webkit-mask-image: radial-gradient(circle at center, #000 38%, transparent 82%);
+  mask-image: radial-gradient(circle at center, #000 38%, transparent 82%);
+}
+
+[data-theme="dark"] .mar-stage-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+}
+
+.mar-traces {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.mar-trace-base {
+  stroke: rgba(148, 163, 184, 0.45);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-theme="dark"] .mar-trace-base {
+  stroke: rgba(255, 255, 255, 0.11);
+}
+
+.mar-trace-end {
+  fill: #ffffff;
+  stroke: rgba(100, 116, 139, 0.55);
+  stroke-width: 1.25;
+}
+
+[data-theme="dark"] .mar-trace-end {
+  fill: #1b1e24;
+  stroke: rgba(255, 255, 255, 0.28);
+}
+
+/* ── Floating Bento Telemetry Pills ── */
+.mar-pill {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  background: rgba(255, 255, 255, 0.96);
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+[data-theme="dark"] .mar-pill {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(13, 15, 20, 0.94);
+  color: #e2e8f0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+
+.mar-pill-ico {
+  flex-shrink: 0;
+  color: #2563eb;
+}
+
+[data-theme="dark"] .mar-pill-ico {
+  color: #60a5fa;
+}
+
+.mar-pill.is-retrieval {
+  border-color: rgba(59, 130, 246, 0.45);
+  background: rgba(239, 246, 255, 0.96);
+  color: #1d4ed8;
+}
+
+[data-theme="dark"] .mar-pill.is-retrieval {
+  border-color: rgba(96, 165, 250, 0.42);
+  background: rgba(23, 37, 84, 0.85);
+  color: #bfdbfe;
+}
+
+.mar-pill.is-inference {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(236, 253, 245, 0.96);
+  color: #047857;
+}
+
+.mar-pill.is-inference .mar-pill-ico {
+  color: #059669;
+}
+
+[data-theme="dark"] .mar-pill.is-inference {
+  border-color: rgba(52, 211, 153, 0.42);
+  background: rgba(6, 78, 59, 0.82);
+  color: #a7f3d0;
+}
+
+[data-theme="dark"] .mar-pill.is-inference .mar-pill-ico {
+  color: #34d399;
+}
+
+.mar-pill--top-left {
+  top: 12px;
+  left: 12px;
+}
+
+.mar-pill--top-right {
+  top: 12px;
+  right: 12px;
+}
+
+.mar-pill--bottom {
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 13px;
+}
+
+.mar-dot-wrap {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mar-dot-ping {
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  opacity: 0.6;
+  animation: mar-ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes mar-ping {
+  75%, 100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+/* ── Center Silicon Chip Die ── */
+.mar-core {
+  position: relative;
+  z-index: 4;
+  width: 82px;
+  height: 82px;
+  padding: 0;
+  border-radius: 22px;
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mar-core:hover {
+  border-color: #94a3b8;
+}
+
+.mar-core:focus-visible {
+  outline: 2px solid var(--accent-primary, #2563eb);
+  outline-offset: 3px;
+}
+
+[data-theme="dark"] .mar-core {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #131418;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+}
+
+[data-theme="dark"] .mar-core:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.mar-core-grid {
+  position: absolute;
+  inset: 6px;
+  border-radius: 16px;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+  background-size: 10px 10px;
+}
+
+[data-theme="dark"] .mar-core-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+}
+
+.mar-core-badge {
+  position: relative;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #111112;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+[data-theme="dark"] .mar-core-badge {
+  background: #ffffff;
+  color: #111112;
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+}
+
+.mar-core-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  border: 1.5px solid rgba(59, 130, 246, 0.5);
+  pointer-events: none;
+}
+
+[data-theme="dark"] .mar-core-ripple {
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+/* ── Live Infrastructure Strip (2 clean symmetrical cards) ── */
+.mar-infra-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mar-infra-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
+  background: var(--mob-surface-2, #f8fafc);
+  font-size: 12px;
+}
+
+[data-theme="dark"] .mar-infra-card {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mar-infra-key {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--mob-muted, #64748b);
+  font-weight: 500;
+}
+
+.mar-infra-card strong {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--mob-ink, #0f172a);
+}
+
+.mar-infra-card strong.is-online {
+  color: var(--accent-secondary, #059669);
+}
+
+[data-theme="dark"] .mar-infra-card strong.is-online {
+  color: #34d399;
+}
+
+.mar-infra-card strong.is-offline {
+  color: #e11d48;
+}
+
+.mar-ico-emerald { color: #10b981; }
+.mar-ico-amber { color: #f59e0b; }
+.mar-ico-rose { color: #f43f5e; }
+.mar-ico-muted { color: var(--mob-muted, #94a3b8); }
+
+/* ── Editorial Summary & 3-Step Pipeline ── */
+.mar-copy-block {
+  padding: 2px 2px 0;
+}
+
+.mar-copy-block h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--mob-ink, #0f172a);
+}
+
+.mar-copy-block p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mob-ink-2, #475569);
+}
+
+.mar-pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mar-pipeline-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.08));
+  background: var(--mob-surface-2, #f8fafc);
+}
+
+[data-theme="dark"] .mar-pipeline-cell {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mar-pipeline-cell span {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--mob-muted, #64748b);
+}
+
+.mar-pipeline-cell strong {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mob-ink, #0f172a);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 360px) {
+  .mar-body {
+    padding-inline: 12px;
+  }
+
+  .mar-stage {
+    height: 224px;
+  }
+
+  .mar-pill {
+    padding: 4px 8px;
+    font-size: 10px;
+    gap: 5px;
+  }
+
+  .mar-pill--top-left {
+    left: 8px;
+    top: 10px;
+  }
+
+  .mar-pill--top-right {
+    right: 8px;
+    top: 10px;
+  }
+
+  .mar-core {
+    width: 74px;
+    height: 74px;
+    border-radius: 20px;
+  }
+
+  .mar-core-badge {
+    width: 36px;
+    height: 36px;
+  }
+
+  .mar-pipeline-cell {
+    padding: 8px;
+  }
+
+  .mar-infra-grid {
+    gap: 6px;
+  }
+
+  .mar-infra-card {
+    padding: 8px 9px;
+    font-size: 11px;
+  }
+
+  .mar-infra-key {
+    gap: 4px;
+    font-size: 10.5px;
+  }
+}

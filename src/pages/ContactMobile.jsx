@@ -34,7 +34,10 @@ const TOPICS = [
     key: "hiring",
     deskId: "rec",
     tag: "REC",
+    desk: "Hiring desk",
     title: "Hiring / Recruiting",
+    selectorDesc: "Roles, internships, interviews",
+    selectorNext: "Tell me about the role",
     hint: "You've got a role and want to know if I'm a fit.",
     color: "#3b82f6",
     btnColor: "#2563eb",
@@ -53,7 +56,10 @@ const TOPICS = [
     key: "collab",
     deskId: "col",
     tag: "COL",
+    desk: "Collaboration desk",
     title: "Collaboration",
+    selectorDesc: "Projects, open source, ideas",
+    selectorNext: "Share your idea",
     hint: "You want to build or ship something together.",
     color: "#10b981",
     btnColor: "#059669",
@@ -72,7 +78,10 @@ const TOPICS = [
     key: "freelance",
     deskId: "frl",
     tag: "FRL",
+    desk: "Freelance desk",
     title: "Freelance / Client work",
+    selectorDesc: "Paid work for your team",
+    selectorNext: "Describe the work",
     hint: "You have a project and scope to talk through.",
     color: "#8b5cf6",
     btnColor: "#7c3aed",
@@ -91,7 +100,10 @@ const TOPICS = [
     key: "hi",
     deskId: "gen",
     tag: "GEN",
+    desk: "General desk",
     title: "Just saying hi",
+    selectorDesc: "No agenda, just hello",
+    selectorNext: "Say hello",
     hint: "Question, feedback, or anything else on your mind.",
     color: "#06b6d4",
     btnColor: "#0891b2",
@@ -547,7 +559,19 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
   const isCompactPhone = useIsCompactPhone(767);
   const [selected, setSelected] = useState(null);
   const [lastTopic, setLastTopic] = useState(null);
+  const [isMessageSheetOpen, setIsMessageSheetOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copyToast, setCopyToast] = useState("");
+  const copiedTimerRef = useRef(null);
+  const toastTimerRef = useRef(null);
+  const selectedTopic = TOPICS.find((topic) => topic.key === selected)
+    || TOPICS.find((topic) => topic.key === "collab")
+    || TOPICS[0];
+
+  useEffect(() => () => {
+    clearTimeout(copiedTimerRef.current);
+    clearTimeout(toastTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (!requestedDesk) return;
@@ -555,6 +579,7 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
     if (match) {
       setSelected(match.key);
       setLastTopic(match);
+      setIsMessageSheetOpen(true);
     }
     onRequestedDeskHandled?.();
   }, [requestedDesk, onRequestedDeskHandled]);
@@ -563,8 +588,23 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
     haptic.light();
     setSelected(t.key);
     setLastTopic(t);
+    setIsMessageSheetOpen(true);
   };
-  const close = () => setSelected(null);
+  const chooseTicket = (t) => {
+    haptic.light();
+    setSelected(t.key);
+    setLastTopic(t);
+  };
+  const close = () => {
+    setIsMessageSheetOpen(false);
+    if (!isCompactPhone) setSelected(null);
+  };
+
+  const showCopyToast = (message) => {
+    setCopyToast(message);
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setCopyToast(""), 2000);
+  };
 
   const copyEmail = async () => {
     haptic.light();
@@ -589,15 +629,18 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
     }
     if (copied) {
       setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2000);
+      clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = setTimeout(() => setCopiedEmail(false), 2000);
+      showCopyToast("Email copied");
     } else {
+      showCopyToast("Could not copy email");
       window.location.href = `mailto:${CONTACT.email}`;
     }
   };
 
   if (isCompactPhone) {
     return (
-      <div className={`mc${embedMode ? " mc--embedded" : ""}`}>
+      <div className={`mc mc-redesign${embedMode ? " mc--embedded" : ""}`}>
         {!embedMode && (
           <div className="mc-head">
             <span className="mc-num" aria-hidden="true">08</span>
@@ -605,91 +648,169 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
           </div>
         )}
 
-        <div className="mc-row">
-          <span className="mc-kicker">GET IN TOUCH</span>
-          <span className="mc-live">
-            <span className="mc-live-dot" aria-hidden="true" />
+        <div className="mc-r-row">
+          <span className="mc-r-kicker">GET IN TOUCH</span>
+          <span className="mc-r-badge">
+            <span className="mc-r-pulse" aria-hidden="true" />
             <span>Replies &lt;24h</span>
           </span>
         </div>
 
-        <h3 className="mc-lead">Route to the right desk.</h3>
+        <h3 className="mc-r-lead">Route to the right desk.</h3>
 
-        <div className="mc-mail" role="group" aria-label="Direct contact channels">
-          <span className="mc-mail-addr">{CONTACT.email}</span>
+        <div className="mc-r-inquiry">
+          <h4 className="mc-r-inquiry-title" id="mc-r-inquiry-title">WHAT BRINGS YOU HERE?</h4>
+          <fieldset className="mc-r-grid" role="radiogroup" aria-labelledby="mc-r-inquiry-title">
+            {TOPICS.map((topic) => (
+              <label className="mc-r-opt" key={topic.key}>
+                <input
+                  type="radio"
+                  name="reason"
+                  value={topic.key}
+                  checked={selectedTopic.key === topic.key}
+                  onChange={() => chooseTicket(topic)}
+                />
+                <span className="mc-r-card">
+                  <span className="mc-r-tile-top">
+                    <span className="mc-r-icon" aria-hidden="true"><topic.Icon size={22} strokeWidth={1.8} /></span>
+                    <span className="mc-r-code">{topic.tag}</span>
+                  </span>
+                  <span className="mc-r-card-copy">
+                    <span className="mc-r-label">{topic.title}</span>
+                    <span className="mc-r-description">{topic.selectorDesc}</span>
+                  </span>
+                </span>
+                <span className="mc-r-check" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="mc-r-hint" aria-live="polite">
+            <ArrowRight size={14} aria-hidden="true" />
+            <span>Next: <strong>{selectedTopic.selectorNext}</strong></span>
+          </div>
+        </div>
+
+        <section className="mc-r-ticket" aria-label={`${selectedTopic.title} contact details`} aria-live="polite">
+          <div className="mc-r-meta">
+            <span>{selectedTopic.tag}</span>
+            <span className="mc-r-separator" aria-hidden="true" />
+            <span>{selectedTopic.desk}</span>
+          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.p
+              key={selectedTopic.key}
+              className="mc-r-message"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: reduced ? 0.01 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {selectedTopic.hint}
+            </motion.p>
+          </AnimatePresence>
+
+          <div className="mc-r-perforation" aria-hidden="true" />
+
+          <div className="mc-r-recipient">
+            <span className="mc-r-to">TO</span>
+            <span className="mc-r-address">{CONTACT.email}</span>
+          </div>
+
+          <div className="mc-r-actions">
+            <a
+              className="mc-r-write"
+              href={`mailto:${CONTACT.email}?subject=${encodeURIComponent(`[${selectedTopic.tag}] ${selectedTopic.title}`)}`}
+            >
+              <Mail size={18} aria-hidden="true" />
+              <span>Write email</span>
+            </a>
+            <button
+              type="button"
+              className="mc-r-icon-button"
+              onClick={copyEmail}
+              aria-label={copiedEmail ? "Email address copied" : "Copy email address"}
+              title="Copy email address"
+            >
+              {copiedEmail ? <Check size={19} aria-hidden="true" /> : <Copy size={19} aria-hidden="true" />}
+            </button>
+            {CONTACT.linkedin && (
+              <a
+                className="mc-r-icon-button"
+                href={CONTACT.linkedin}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="LinkedIn profile"
+                title="LinkedIn profile"
+              >
+                <LinkedinIcon size={18} />
+              </a>
+            )}
+            {CONTACT.booking && (
+              <a
+                className="mc-r-icon-button"
+                href={CONTACT.booking}
+                aria-label="Book a call"
+                title="Book a call"
+              >
+                <CalendarDays size={18} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+
           <button
             type="button"
-            className={`mc-copy${copiedEmail ? " is-copied" : ""}`}
-            onClick={copyEmail}
-            aria-label="Copy email address"
+            className="mc-r-form-link"
+            onClick={() => openTopic(selectedTopic)}
+            aria-label={`Open message form for ${selectedTopic.title}`}
           >
-            {copiedEmail ? "Copied" : "Copy"}
+            <span>Prefer a message form?</span>
+            <strong>Send a message <ArrowRight size={13} aria-hidden="true" /></strong>
           </button>
-          <a
-            href={CONTACT.linkedin}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="LinkedIn"
-            title="LinkedIn"
-            className="mc-in"
-          >
-            <LinkedinIcon size={15} />
-          </a>
-          <a
-            href={CONTACT.booking}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Book a time"
-            title="Schedule a call"
-            className="mc-cal"
-          >
-            <CalendarDays size={16} aria-hidden="true" />
-          </a>
-        </div>
+        </section>
 
-        <div className="mc-grid" role="group" aria-label="Message desks">
-          {TOPICS.map((t) => {
-            const on = selected === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                aria-haspopup="dialog"
-                className={`mc-box mc-${t.deskId}${on ? " is-selected" : ""}`}
-                onClick={() => openTopic(t)}
-              >
-                <span className="mc-box-ico" aria-hidden="true">
-                  <t.Icon size={17} />
-                </span>
-                <em className="mc-box-tag">{t.tag}</em>
-                <strong className="mc-box-title">{t.title}</strong>
-                <p className="mc-box-desc">{t.hint}</p>
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          className="mc-faq"
-          onClick={() => {
-            haptic.light();
-            onOpenFaq?.();
-          }}
-        >
-          <div className="mc-faq-copy">
+        <div className="mc-r-faq">
+          <div>
             <b>Quick question first?</b>
-            <small>Availability, response time &amp; rates</small>
+            <span>Availability, response time &amp; rates</span>
           </div>
-          <span className="mc-faq-cta">View FAQ →</span>
-        </button>
+          <button
+            type="button"
+            className="mc-r-faq-link"
+            onClick={() => {
+              haptic.light();
+              onOpenFaq?.();
+            }}
+          >
+            FAQ <ArrowRight size={15} aria-hidden="true" />
+          </button>
+        </div>
 
         <MessageSheet
           topic={lastTopic}
-          open={selected !== null}
+          open={isMessageSheetOpen}
           onClose={close}
           onSend={onSend}
         />
+
+        {typeof document !== "undefined" && createPortal(
+          <AnimatePresence>
+            {copyToast && (
+              <motion.div
+                key="copy-toast"
+                className="mc-r-toast"
+                role="status"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                transition={{ duration: reduced ? 0.01 : 0.2 }}
+              >
+                {copyToast === "Email copied" && <Check size={14} aria-hidden="true" />}
+                {copyToast}
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
       </div>
     );
   }
@@ -837,7 +958,7 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
 
       <MessageSheet
         topic={lastTopic}
-        open={selected !== null}
+        open={isMessageSheetOpen}
         onClose={close}
         onSend={onSend}
       />

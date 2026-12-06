@@ -433,6 +433,272 @@ export default function Experience({ onNavClick, embedMode = false }) {
             color: #10b981;
           }
 
+          /* ── Open mobile career overview ── */
+          .exp-open-head {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            margin-bottom: 12px;
+          }
+
+          .exp-open-number {
+            flex: 0 0 auto;
+            color: transparent;
+            font: 800 56px/0.9 var(--font-display, Inter, sans-serif);
+            letter-spacing: -0.04em;
+            -webkit-text-stroke: 1.5px var(--mob-line-strong, #cbd5e1);
+          }
+
+          .exp-open-head h1 {
+            margin: 0;
+            color: var(--mob-ink, #0f172a);
+            font: 800 26px/1.15 var(--font-display, Inter, sans-serif);
+            letter-spacing: -0.02em;
+          }
+
+          .exp-open-head p {
+            margin: 4px 0 0;
+            color: var(--mob-ink-2, #475569);
+            font-size: 13px;
+            line-height: 1.4;
+          }
+
+          .exp-open-status {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 0;
+            border-top: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1));
+            border-bottom: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1));
+          }
+
+          .exp-open-status-label {
+            color: var(--mob-ink-2, #475569);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+          }
+
+          .exp-open-live {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--accent-secondary, #059669);
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+          }
+
+          .exp-open-dot {
+            position: relative;
+            width: 9px;
+            height: 9px;
+            flex: 0 0 auto;
+            border-radius: 50%;
+            background: var(--accent-secondary, #059669);
+          }
+
+          .exp-open-dot::after {
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            background: inherit;
+            content: "";
+            animation: exp-open-ping 2s ease-out infinite;
+          }
+
+          @keyframes exp-open-ping {
+            to { transform: scale(2.8); opacity: 0; }
+          }
+
+          .exp-open-content {
+            --exp-open-bg: var(--mob-surface-1, #ffffff);
+            display: flex;
+            width: 100%;
+            max-width: 560px;
+            flex-direction: column;
+            margin: 0 auto;
+          }
+
+          .mcf-section--paper .exp-open-content {
+            --exp-open-bg: var(--mob-band-paper, #f3f6fb);
+          }
+
+          .exp-open-statement {
+            padding: 22px 0 8px;
+          }
+
+          .exp-open-kicker {
+            margin-bottom: 12px;
+            color: var(--accent-primary, #2563eb);
+            font-size: 13px;
+            font-weight: 600;
+          }
+
+          .exp-open-statement h2 {
+            margin: 0;
+            color: var(--mob-ink, #0f172a);
+            font-size: clamp(20px, 5.6vw, 23px);
+            font-weight: 800;
+            letter-spacing: -0.028em;
+            line-height: 1.12;
+            text-wrap: balance;
+          }
+
+          .exp-open-statement h2 em {
+            background: linear-gradient(
+              transparent 62%,
+              color-mix(in srgb, var(--accent-secondary, #10b981) 28%, transparent) 0
+            );
+            font-style: normal;
+          }
+
+          .exp-open-statement > p {
+            max-width: none;
+            margin: 10px 0 0;
+            color: var(--mob-ink-2, #475569);
+            font-size: 11.5px;
+            line-height: 1.55;
+          }
+
+          .exp-open-timeline {
+            position: relative;
+            margin: 24px 0 8px;
+            padding-left: 24px;
+          }
+
+          .exp-open-item {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 0 0 14px;
+          }
+
+          .exp-open-item:not(:last-child)::after {
+            position: absolute;
+            top: 10px;
+            bottom: -10px;
+            left: -19px;
+            z-index: 0;
+            width: 2px;
+            background: repeating-linear-gradient(
+              to bottom,
+              var(--mob-line-strong, #cbd5e1) 0 4px,
+              transparent 4px 8px
+            );
+            content: "";
+          }
+
+          .exp-open-item:last-child {
+            padding-bottom: 0;
+          }
+
+          .exp-open-item::before {
+            position: absolute;
+            top: 4px;
+            left: -24px;
+            z-index: 1;
+            width: 12px;
+            height: 12px;
+            border: 2px solid var(--mob-line-strong, #cbd5e1);
+            border-radius: 50%;
+            background: var(--exp-open-bg, var(--mob-surface-1, #ffffff));
+            box-sizing: border-box;
+            content: "";
+          }
+
+          .exp-open-item.is-now::before {
+            border-color: var(--accent-secondary, #10b981);
+            background: var(--accent-secondary, #10b981);
+          }
+
+          .exp-open-item strong {
+            color: var(--mob-ink, #0f172a);
+            font-size: 13.5px;
+            font-weight: 700;
+          }
+
+          .exp-open-item span {
+            color: var(--mob-ink-2, #475569);
+            font-size: 11.5px;
+            line-height: 1.4;
+          }
+
+          .exp-open-actions {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+          }
+
+          .exp-open-button {
+            display: inline-flex;
+            min-height: 42px;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 0 18px;
+            border: 0;
+            border-radius: 999px;
+            background: var(--mob-ink, #0f172a);
+            color: var(--mob-surface-1, #ffffff);
+            font: 700 12.5px/1 var(--font-sans, Inter, sans-serif);
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            -webkit-tap-highlight-color: transparent;
+          }
+
+          .exp-open-button:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--elev-2, 0 8px 24px rgba(15, 23, 42, 0.16));
+          }
+
+          .exp-open-button-arrow {
+            transition: transform 0.2s ease;
+          }
+
+          .exp-open-button:hover .exp-open-button-arrow {
+            transform: translateX(4px);
+          }
+
+          .exp-open-resume {
+            padding: 0 0 2px;
+            border: 0;
+            border-bottom: 2px solid var(--accent-secondary, #10b981);
+            background: transparent;
+            color: var(--mob-ink, #0f172a);
+            font: 600 12.5px/1.3 var(--font-sans, Inter, sans-serif);
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+          }
+
+          .exp-open-resume:hover {
+            color: var(--accent-secondary, #059669);
+          }
+
+          .exp-open-sla {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 16px;
+            color: var(--mob-ink-2, #475569);
+            font-size: 11.5px;
+          }
+
+          .exp-open-sla svg {
+            flex: 0 0 auto;
+            color: var(--accent-secondary, #059669);
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .exp-open-dot::after { animation: none; }
+            .exp-open-button,
+            .exp-open-button-arrow { transition: none; }
+          }
+
           /* ── Experience Snap Track (When Records Exist) ── */
           .exp-mobile-carousel-section {
             display: flex;
@@ -707,37 +973,25 @@ export default function Experience({ onNavClick, embedMode = false }) {
           </div>
         )}
 
-        {/* Mobile Hero Header */}
+        {/* Standalone mobile header; the continuous feed supplies its own section header. */}
         {isMobile && !embedMode && (
-          <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-            <p style={{ fontSize: '10px', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.22em', textTransform: 'uppercase', margin: '0 0 6px' }}>
-              CAREER TRAJECTORY
-            </p>
-            <h1 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--text-primary)', margin: '0 0 8px', letterSpacing: '-0.025em', lineHeight: 1.2 }}>
-              Professional Journey &amp; Roles
-            </h1>
-            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '0 auto', lineHeight: 1.55 }}>
-              Explore career milestones, engineering impact, and current availability status.
-            </p>
+          <div className="exp-open-head">
+            <span className="exp-open-number" aria-hidden="true">05</span>
+            <div>
+              <h1>Experience</h1>
+              <p>Professional background, internships, and project roles</p>
+            </div>
           </div>
         )}
 
-        {/* Mobile Modern Section Header */}
+        {/* The section title is supplied by MobileSectionHeader in the continuous feed. */}
         {isMobile && (
-          <div className="exp-mobile-header">
-            <div className="exp-mobile-title-wrap">
-              <div className="exp-mobile-icon-box">
-                <Briefcase size={15} />
-              </div>
-              <div>
-                <h2 className="exp-mobile-heading">Work &amp; Experience</h2>
-                <p className="exp-mobile-sub">Engineering roles &amp; opportunity status</p>
-              </div>
-            </div>
-            <div className="exp-mobile-status-pill">
-              <span className="exp-status-dot" />
-              <span>Available</span>
-            </div>
+          <div className="exp-open-status">
+            <span className="exp-open-status-label">WORK &amp; EXPERIENCE</span>
+            <span className="exp-open-live">
+              <span className="exp-open-dot" />
+              Available
+            </span>
           </div>
         )}
 
@@ -762,63 +1016,58 @@ export default function Experience({ onNavClick, embedMode = false }) {
           )
         ) : (!experiences || experiences.length === 0) ? (
           isMobile ? (
-            /* ── MOBILE SEEKING OPPORTUNITIES CARD (Clean, Focused, Direct) ── */
-            <div className="exp-mob-seeking-wrap">
+            /* ── Open mobile career overview ── */
+            <div className="exp-open-content">
               <motion.div
-                className="exp-mob-seeking-card"
-                initial={{ opacity: 0, y: 10 }}
+                className="exp-open-statement"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
+                transition={{ duration: reduced ? 0.01 : 0.3 }}
               >
-                <div className="exp-seeking-glow" />
-                
-                {/* Elevated Briefcase Icon */}
-                <div className="exp-seeking-icon-wrap">
-                  <Briefcase size={26} />
-                </div>
-
-                {/* Candidate Badge */}
-                <div className="exp-seeking-badge">
-                  <span className="exp-status-dot" />
-                  <span>Fresher · Open to Roles</span>
-                </div>
-
-                {/* Exact Requested Title */}
-                <h2 className="exp-seeking-title">Seeking Opportunities</h2>
-
-                {/* Exact Requested Content */}
-                <p className="exp-seeking-desc">
-                  I am currently a fresher, eagerly building my technical foundation through personal projects and continuous learning. I am actively looking for opportunities to apply my skills in a real-world environment.
+                <div className="exp-open-kicker">Fresher · Open to roles</div>
+                <h2>Seeking <em>opportunities.</em></h2>
+                <p>
+                  I&apos;m building my technical foundation through personal projects and continuous
+                  learning, and looking for a real-world environment to apply my skills.
                 </p>
 
-                {/* Response SLA */}
-                <div className="exp-sla-bar">
-                  <Clock size={11} style={{ color: '#10b981' }} />
-                  <span>Quick Response SLA · Replies within 24 hours</span>
+                <div className="exp-open-timeline" role="list" aria-label="Current career status">
+                  <div className="exp-open-item is-now" role="listitem">
+                    <strong>Now</strong>
+                    <span>Open to full-time and internship roles</span>
+                  </div>
+                  <div className="exp-open-item" role="listitem">
+                    <strong>Ongoing</strong>
+                    <span>Personal projects and continuous learning</span>
+                  </div>
                 </div>
 
-                      <div className="exp-mob-actions">
+                <div className="exp-open-actions">
                   <motion.button
                     type="button"
                     whileTap={reduced ? undefined : PRESS_TAP}
-                    className="exp-mob-action-btn exp-mob-action-btn--primary"
+                    className="exp-open-button"
                     onClick={() => {
                       if (onNavClick) onNavClick('contact');
                       else window.dispatchEvent(new CustomEvent('navigate-section', { detail: { section: 'contact' } }));
                     }}
                   >
-                    <Send size={13} />
-                    Get in Touch
+                    Get in touch
+                    <ArrowRight size={16} className="exp-open-button-arrow" aria-hidden="true" />
                   </motion.button>
                   <motion.button
                     type="button"
                     whileTap={reduced ? undefined : PRESS_TAP}
-                    className="exp-mob-action-btn exp-mob-action-btn--secondary"
+                    className="exp-open-resume"
                     onClick={() => window.dispatchEvent(new CustomEvent('open-resume'))}
                   >
-                    <FileText size={13} />
-                    View Resume
+                    View resume
                   </motion.button>
+                </div>
+
+                <div className="exp-open-sla">
+                  <Clock size={14} aria-hidden="true" />
+                  <span>Replies within 24 hours</span>
                 </div>
               </motion.div>
             </div>

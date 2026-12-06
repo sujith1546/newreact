@@ -238,29 +238,29 @@
   max-width: 38ch;
 }
 
-/* Primary Bar + 3-Col Bento Action Row + Email Copy Bar */
+/* Compact hero actions without a stack of card-like blocks */
 .hero-actions-block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
   padding: 2px 16px 12px;
 }
 
 .hero-primary-bar {
   width: 100%;
-  min-height: 48px;
-  padding: 6px 6px 6px 16px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, #60a5fa 32%, transparent);
-  background: linear-gradient(135deg, #0b66f5 0%, #1d6bf3 100%);
-  color: #ffffff;
+  min-height: 42px;
+  padding: 2px 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--mob-line, #e2e8f0);
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent-primary, #2563eb);
   font-family: inherit;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   cursor: pointer;
-  box-shadow: 0 6px 18px -6px rgba(13, 110, 253, 0.45);
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
@@ -269,15 +269,15 @@
   font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.015em;
-  color: #ffffff;
+  color: var(--accent-primary, #2563eb);
 }
 
 .hero-primary-arrow-box {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-primary-soft, rgba(37, 99, 235, 0.1));
+  color: var(--accent-primary, #2563eb);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -295,37 +295,43 @@
 .hero-bento-trio {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0;
+  border-bottom: 1px solid var(--mob-line, #e2e8f0);
 }
 
 .hero-tile-btn {
-  padding: 12px 8px 11px;
-  border-radius: 14px;
-  border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
-  background: var(--mob-surface-2, #f1f4f9);
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--mob-ink, #0f172a);
   font-family: inherit;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   cursor: pointer;
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
 
+.hero-tile-btn + .hero-tile-btn {
+  border-left: 1px solid var(--mob-line, #e2e8f0);
+}
+
 [data-theme="dark"] .hero-tile-btn {
-  background: #141821;
-  border-color: rgba(255, 255, 255, 0.08);
+  background: transparent;
+  border-color: var(--mob-line, rgba(255, 255, 255, 0.1));
   color: #f8fafc;
 }
 
 .hero-tile-ico {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: rgba(37, 99, 235, 0.1);
+  width: 18px;
+  height: 18px;
+  border-radius: 0;
+  background: transparent;
   color: var(--accent-primary, #2563eb);
   display: inline-flex;
   align-items: center;
@@ -333,12 +339,12 @@
 }
 
 [data-theme="dark"] .hero-tile-ico {
-  background: #132240;
-  color: #2f80ff;
+  background: transparent;
+  color: var(--accent-primary, #60a5fa);
 }
 
 .hero-tile-lbl {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--mob-ink, #0f172a);
   line-height: 1.15;
@@ -350,11 +356,11 @@
 
 .hero-email-bar {
   width: 100%;
-  min-height: 44px;
-  padding: 0 13px;
-  border-radius: 13px;
-  border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
-  background: var(--mob-surface-2, #f1f4f9);
+  min-height: 38px;
+  padding: 5px 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--mob-ink, #0f172a);
   font-family: inherit;
   display: flex;
@@ -367,8 +373,8 @@
 }
 
 [data-theme="dark"] .hero-email-bar {
-  background: #11151d;
-  border-color: rgba(255, 255, 255, 0.08);
+  background: transparent;
+  border-color: transparent;
   color: #e2e8f0;
 }
 

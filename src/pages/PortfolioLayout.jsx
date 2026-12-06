@@ -21,6 +21,8 @@ import {
 import MobileNavDrawer from '../components/mobile/MobileNavDrawer';
 import MobileGitHubSheet from '../components/mobile/MobileGitHubSheet';
 import MobileSiteInfoSheet from '../components/mobile/MobileSiteInfoSheet';
+import MobileLiveMetricsSheet from '../components/mobile/MobileLiveMetricsSheet';
+import MobileAIRuntimeSheet from '../components/mobile/MobileAIRuntimeSheet';
 import AdvancedProfile from '../components/widgets/AdvancedProfile';
 import useMobilePortfolioUtilities from '../hooks/useMobilePortfolioUtilities';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
@@ -34,6 +36,7 @@ const Experience = lazy(() => import('./Experience'));
 const Certifications = lazy(() => import('./Certifications'));
 const Moments = lazy(() => import('./Moments'));
 const Contact = lazy(() => import('./Contact'));
+const MobileSecurityPostureSheet = lazy(() => import('../components/mobile/MobileSecurityPostureSheet'));
 import DisabledModuleGate from '../components/common/DisabledModuleGate';
 import useModuleStatus from '../hooks/useModuleStatus';
 import { useTheme } from '../context/ThemeContext';
@@ -156,6 +159,9 @@ export default function PortfolioLayout() {
   const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
   const [isGithubSheetOpen, setIsGithubSheetOpen] = useState(false);
   const [isSiteInfoOpen, setIsSiteInfoOpen] = useState(false);
+  const [isLiveMetricsOpen, setIsLiveMetricsOpen] = useState(false);
+  const [isAiRuntimeOpen, setIsAiRuntimeOpen] = useState(false);
+  const [isSecurityPostureOpen, setIsSecurityPostureOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const mobileUtilities = useMobilePortfolioUtilities();
   const { playSound } = useTheme();
@@ -397,18 +403,27 @@ export default function PortfolioLayout() {
     const onOpenNav = () => setIsNavDrawerOpen(true);
     const onOpenGithub = () => setIsGithubSheetOpen(true);
     const onOpenSiteInfo = () => setIsSiteInfoOpen(true);
+    const onOpenLiveMetrics = () => setIsLiveMetricsOpen(true);
+    const onOpenAiRuntime = () => setIsAiRuntimeOpen(true);
+    const onOpenSecurityPosture = () => setIsSecurityPostureOpen(true);
     const onOpenProfile = () => setIsProfileOpen(true);
 
     window.addEventListener('navigate-section', onNavigate);
     window.addEventListener('open-mobile-nav', onOpenNav);
     window.addEventListener('open-mobile-github', onOpenGithub);
     window.addEventListener('open-site-info', onOpenSiteInfo);
+    window.addEventListener('open-live-metrics', onOpenLiveMetrics);
+    window.addEventListener('open-ai-runtime', onOpenAiRuntime);
+    window.addEventListener('open-security-posture', onOpenSecurityPosture);
     window.addEventListener('open-mobile-profile', onOpenProfile);
     return () => {
       window.removeEventListener('navigate-section', onNavigate);
       window.removeEventListener('open-mobile-nav', onOpenNav);
       window.removeEventListener('open-mobile-github', onOpenGithub);
       window.removeEventListener('open-site-info', onOpenSiteInfo);
+      window.removeEventListener('open-live-metrics', onOpenLiveMetrics);
+      window.removeEventListener('open-ai-runtime', onOpenAiRuntime);
+      window.removeEventListener('open-security-posture', onOpenSecurityPosture);
       window.removeEventListener('open-mobile-profile', onOpenProfile);
     };
   }, []);
@@ -772,6 +787,9 @@ export default function PortfolioLayout() {
               onOpenGithub={() => setIsGithubSheetOpen(true)}
               onOpenProfile={() => setIsProfileOpen(true)}
               onOpenSiteInfo={() => setIsSiteInfoOpen(true)}
+              onOpenLiveMetrics={() => setIsLiveMetricsOpen(true)}
+              onOpenAiRuntime={() => setIsAiRuntimeOpen(true)}
+              onOpenSecurityPosture={() => setIsSecurityPostureOpen(true)}
             />
           ) : (
             <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
@@ -868,6 +886,20 @@ export default function PortfolioLayout() {
         isOpen={isSiteInfoOpen}
         onClose={() => setIsSiteInfoOpen(false)}
       />
+      <MobileLiveMetricsSheet
+        isOpen={isLiveMetricsOpen}
+        onClose={() => setIsLiveMetricsOpen(false)}
+      />
+      <MobileAIRuntimeSheet
+        isOpen={isAiRuntimeOpen}
+        onClose={() => setIsAiRuntimeOpen(false)}
+      />
+      <Suspense fallback={null}>
+        <MobileSecurityPostureSheet
+          isOpen={isSecurityPostureOpen}
+          onClose={() => setIsSecurityPostureOpen(false)}
+        />
+      </Suspense>
 
       {isMobile && <MobileStatusPanel isOpen={isStatusOpen} onClose={() => setIsStatusOpen(false)} />}
       {isMobile && (
