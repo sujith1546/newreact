@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase, safeRemoveChannel } from '../lib/supabaseClient';
+import { prefetchTable, subscribeTableRealtime } from '../hooks/useRealtimeData';
+import { supabase } from '../lib/supabaseClient';
 import MaintenancePage from './MaintenancePage';
 import '../styles/maintenance.css';
 
@@ -10,7 +11,7 @@ const BYPASS_SECRET = import.meta.env.VITE_MAINTENANCE_BYPASS_SECRET || 'preview
 // =================================================================
 // 1. REALTIME HOOK
 // =================================================================
-export function useMaintenanceStatus() {
+export function useMaintenanceStatus(skip = false) {
   // Synchronous localStorage read — no loading flash on page load.
   const [status, setStatus] = useState(() => {
     if (typeof window === 'undefined') {
@@ -26,9 +27,9 @@ export function useMaintenanceStatus() {
   });
 
   useEffect(() => {
+    if (skip) return undefined;
+
     // ── Fast local sync (same browser, cross-tab) ──────────────
-    // Reads directly from localStorage — NO Supabase round-trip —
-    // so the overlay appears instantly when admin toggles in same browser.
     const syncFromLocalStorage = () => {
       setStatus({
         loading:    false,
@@ -39,86 +40,63 @@ export function useMaintenanceStatus() {
       });
     };
 
-    // ── Full DB load (mount + visibility change) ───────────────
-    // Writes fresh DB values into localStorage, then syncs state.
-    // This is the authoritative source on first load and tab refocus.
-    async function loadFromDatabase() {
-      try {
-        const { data } = await supabase
-          .from('site_settings')
-          .select('maintenance_enabled, maintenance_enabled_at, maintenance_eta, maintenance_message')
-          .limit(1)
-          .single();
+    const applyRow = (row) => {
+      if (!row) return;
+      localStorage.setItem('pcms_maint_enabled', String(!!row.maintenance_enabled));
+      localStorage.setItem('pcms_maint_at',      String(row.maintenance_enabled_at || ''));
+      localStorage.setItem('pcms_maint_eta',     String(row.maintenance_eta ?? 20));
+      localStorage.setItem('pcms_maint_msg',     String(row.maintenance_message ?? ''));
+      setStatus({
+        loading:    false,
+        enabled:    !!row.maintenance_enabled,
+        enabledAt:  row.maintenance_enabled_at || null,
+        etaMinutes: row.maintenance_eta ?? 20,
+        message:    row.maintenance_message ?? '',
+      });
+    };
 
-        if (data) {
-          localStorage.setItem('pcms_maint_enabled', String(!!data.maintenance_enabled));
-          localStorage.setItem('pcms_maint_at',      String(data.maintenance_enabled_at || ''));
-          localStorage.setItem('pcms_maint_eta',     String(data.maintenance_eta ?? 20));
-          localStorage.setItem('pcms_maint_msg',     String(data.maintenance_message ?? ''));
-          syncFromLocalStorage();
-        }
+    // ── Shared store DB load (uses global TTL cache, no duplicate request) ──
+    async function loadFromDatabase(forceRefresh = false) {
+      try {
+        const { data } = await prefetchTable(
+          'site_settings',
+          { single: true },
+          forceRefresh
+        );
+        if (data) applyRow(data);
       } catch (_) {
         // On error, leave state as-is (localStorage cached value).
       }
     }
 
-    loadFromDatabase();
+    loadFromDatabase(false);
 
-    // ── Event listeners (same-browser) ─────────────────────────
-    // 'storage' fires in OTHER tabs of same browser when localStorage changes.
-    // 'pcms_lock_changed' is fired by SettingsPanel in the SAME tab.
     window.addEventListener('storage',           syncFromLocalStorage);
     window.addEventListener('pcms_lock_changed', syncFromLocalStorage);
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') loadFromDatabase();
+      if (document.visibilityState === 'visible') loadFromDatabase(true);
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
-    // ── Supabase Realtime (cross-browser / Vercel production) ──
-    // IMPORTANT: Each visitor needs a UNIQUE channel name.
-    // A static name causes Supabase to deduplicate all clients as ONE
-    // subscriber — only the first-connected visitor gets the event.
-    const channelName = `maint_${Math.random().toString(36).slice(2, 10)}`;
-    const channel = supabase
-      .channel(channelName)
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'site_settings' },
-        (payload) => {
-          const row = payload?.new;
-          if (!row) return;
-          // Write to localStorage first so syncFromLocalStorage reads correctly.
-          localStorage.setItem('pcms_maint_enabled', String(!!row.maintenance_enabled));
-          localStorage.setItem('pcms_maint_at',      String(row.maintenance_enabled_at || ''));
-          localStorage.setItem('pcms_maint_eta',     String(row.maintenance_eta ?? 20));
-          localStorage.setItem('pcms_maint_msg',     String(row.maintenance_message ?? ''));
-          // Then directly setStatus — works even if localStorage read has latency.
-          setStatus({
-            loading:    false,
-            enabled:    !!row.maintenance_enabled,
-            enabledAt:  row.maintenance_enabled_at || null,
-            etaMinutes: row.maintenance_eta ?? 20,
-            message:    row.maintenance_message ?? '',
-          });
-        }
-      )
-      .subscribe();
+    // ── Shared Supabase Realtime listener (1 channel for all site_settings consumers) ──
+    const unsubscribeRealtime = subscribeTableRealtime('site_settings', (payload) => {
+      applyRow(payload?.new);
+    });
 
-    // ── Polling fallback ───────────────────────────────────────
-    // Safety net for Vercel deployments where Supabase Realtime may
-    // not be enabled for the site_settings table. Polls every 10s.
-    // This guarantees all visitors see maintenance mode within 10s max.
-    const poll = setInterval(loadFromDatabase, 10_000);
+    // ── Lightweight polling fallback (visibility-aware) ─────────
+    const poll = setInterval(() => {
+      if (!document.hidden) loadFromDatabase(true);
+    }, 60_000);
 
     return () => {
       window.removeEventListener('storage',           syncFromLocalStorage);
       window.removeEventListener('pcms_lock_changed', syncFromLocalStorage);
       document.removeEventListener('visibilitychange', handleVisibility);
       clearInterval(poll);
-      safeRemoveChannel(channel);
+      unsubscribeRealtime();
     };
-  }, []);
+  }, [skip]);
 
   return status;
 }
@@ -252,10 +230,7 @@ export function MaintenanceSettingsPanel() {
   const [rowId,      setRowId]      = useState(null);
 
   useEffect(() => {
-    supabase
-      .from('site_settings')
-      .select('id, maintenance_enabled, maintenance_eta, maintenance_message, maintenance_enabled_at')
-      .limit(1).single()
+    prefetchTable('site_settings', { single: true }, true)
       .then(({ data }) => {
         if (data) {
           setRowId(data.id);

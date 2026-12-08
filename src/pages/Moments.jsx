@@ -398,7 +398,7 @@ function MotionLightbox({
                 aria-label={`View ${item.title}`}
               >
                 {thumbImg ? (
-                  <img src={thumbImg} alt={item.title} />
+                  <img src={thumbImg} alt={item.title} width={44} height={44} loading="lazy" decoding="async" />
                 ) : (
                   <div className="lb-dock-placeholder">{item.icon || '💬'}</div>
                 )}

@@ -67,7 +67,7 @@ export default function MobileGitHubSheet({ isOpen, onClose }) {
   const [commits, setCommits] = useState(DEFAULT_COMMITS);
   const [loading, setLoading] = useState(false);
 
-  const { dragY, backdropOpacity } = useBottomSheetBehavior({
+  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
     open: isOpen,
     onClose,
     sheetRef,
@@ -146,9 +146,7 @@ export default function MobileGitHubSheet({ isOpen, onClose }) {
               dragListener={false}
               dragConstraints={{ top: 0, bottom: 0 }}
               dragElastic={{ top: 0, bottom: 0.45 }}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 90 || info.velocity.y > 460) onClose();
-              }}
+              onDragEnd={handleDragEnd}
             >
             <div
               className="mgh-handle-bar"
@@ -187,7 +185,19 @@ export default function MobileGitHubSheet({ isOpen, onClose }) {
 
             <div className="mgh-body">
               <div className="mgh-profile-strip">
-                <img src="/IMG_0322.jpg" alt="Sujith Thota" className="mgh-avatar" />
+                <picture>
+                  <source srcSet="/IMG_0322.avif" type="image/avif" />
+                  <source srcSet="/IMG_0322.webp" type="image/webp" />
+                  <img
+                    src="/IMG_0322.jpg"
+                    alt="Sujith Thota"
+                    className="mgh-avatar"
+                    width={46}
+                    height={46}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </picture>
                 <div className="mgh-profile-meta">
                   <div className="mgh-profile-row">
                     <strong>Sujith Thota</strong>

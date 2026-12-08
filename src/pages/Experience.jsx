@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ScrollReveal, RollingText } from '../components';
+import ScrollReveal from '../components/ui/ScrollReveal';
+import { RollingText } from '../components/ui/RollingText';
 import { 
   Briefcase, Loader2, Calendar, Send, FileText, 
   Clock, ArrowRight, Building2, ChevronLeft, ChevronRight, X

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import DottedMap from './DottedMap';
+import { useSectionInView } from '../../context/SectionVisibilityContext';
 import { projectLatLng, WORLD_BASE_HEIGHT, WORLD_BASE_WIDTH } from '../../data/worldDottedPoints';
 import haptic from '../../lib/haptics';
 import './DottedMap.css';
@@ -143,15 +144,18 @@ function computeZoneReadouts(now) {
  */
 export default function MobileReachMapCard() {
   const isCompactPhone = useIsMobileReach(640);
+  const isInView = useSectionInView();
   const [activeId, setActiveId] = useState('india');
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    if (!isCompactPhone) return undefined;
+    if (!isCompactPhone || !isInView) return undefined;
     setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), 30000);
+    const id = setInterval(() => {
+      if (!document.hidden) setNow(new Date());
+    }, 30000);
     return () => clearInterval(id);
-  }, [isCompactPhone]);
+  }, [isCompactPhone, isInView]);
 
   const zoneReadouts = useMemo(() => computeZoneReadouts(now), [now]);
 

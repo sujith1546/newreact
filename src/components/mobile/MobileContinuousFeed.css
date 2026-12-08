@@ -116,12 +116,19 @@
   scroll-margin-top: calc(52px + env(safe-area-inset-top, 0px));
 }
 
-/* Deferred inner body reserves height cleanly without breaking parent sticky rail */
+/* Deferred inner body isolates layout/style without tearing down layout across passes */
 .mcf-section-body {
   width: 100%;
   box-sizing: border-box;
-  content-visibility: auto;
-  contain-intrinsic-size: auto var(--mcf-intrinsic-h, 480px);
+  contain: layout style;
+}
+
+/* Future-proof scoped GPU guard: pause offscreen ambient keyframe animations without wildcard recalc */
+.mcf-section.mcf-is-offscreen .hero-aurora-orb,
+.mcf-section.mcf-is-offscreen .hero-beacon-ring,
+.mcf-section.mcf-is-offscreen .mcf-skel-bar::after,
+.mcf-section.mcf-is-offscreen .mcf-shimmer-line::after {
+  animation-play-state: paused !important;
 }
 
 .mcf-section-placeholder {
@@ -146,8 +153,9 @@
   background: var(--mob-surface-2);
 }
 
-.mcf-skel-bar::after,
-.mcf-shimmer-line::after {
+.mcf-section:not(.mcf-is-offscreen) .mcf-skel-bar::after,
+.mcf-section:not(.mcf-is-offscreen) .mcf-shimmer-line::after,
+.hd-root .mcf-shimmer-line::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -162,8 +170,9 @@
   pointer-events: none;
 }
 
-[data-theme="dark"] .mcf-skel-bar::after,
-[data-theme="dark"] .mcf-shimmer-line::after {
+[data-theme="dark"] .mcf-section:not(.mcf-is-offscreen) .mcf-skel-bar::after,
+[data-theme="dark"] .mcf-section:not(.mcf-is-offscreen) .mcf-shimmer-line::after,
+[data-theme="dark"] .hd-root .mcf-shimmer-line::after {
   background: linear-gradient(
     90deg,
     transparent 0%,
@@ -471,27 +480,6 @@
   gap: 2px;
 }
 
-@media (max-width: 360px) {
-  .mcf-f8-cols {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.05fr) minmax(0, 1.24fr) minmax(0, 0.86fr);
-    gap: 6px;
-  }
-
-  .mcf-f8-col-title {
-    font-size: 11.5px;
-  }
-
-  .mcf-f8-link {
-    font-size: 11px;
-    gap: 4px;
-  }
-
-  .mcf-f8-badge {
-    padding: 1px 4px;
-    font-size: 8.5px;
-  }
-}
-
 .mcf-f8-link {
   width: 100%;
   min-height: 34px;
@@ -528,6 +516,40 @@
   font-size: 9.5px;
   font-weight: 600;
   line-height: 1.25;
+}
+
+@media (max-width: 600px) {
+  .mcf-f8-cols {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 6px;
+  }
+
+  .mcf-f8-link {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 360px) {
+  .mcf-f8-cols {
+    gap: 10px 4px;
+  }
+
+  .mcf-f8-col-title {
+    font-size: 11.5px;
+  }
+
+  .mcf-f8-link {
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .mcf-f8-badge {
+    padding: 1px 4px;
+    font-size: 8.5px;
+  }
 }
 
 /* Giant Hollow Outlined Watermark with Smooth Bottom Fade */

@@ -31,33 +31,47 @@ export function detectDeviceTier() {
   return 'high';
 }
 
+let currentTier = detectDeviceTier();
+if (typeof document !== 'undefined') {
+  document.documentElement.dataset.tier = currentTier;
+}
+
+const listeners = new Set();
+let attachedOsListeners = false;
+
+function refreshTier() {
+  const next = detectDeviceTier();
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.tier = next;
+  }
+  if (next !== currentTier) {
+    currentTier = next;
+    listeners.forEach((fn) => fn(next));
+  }
+}
+
+function attachOnce() {
+  if (attachedOsListeners || typeof window === 'undefined') return;
+  attachedOsListeners = true;
+  const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  mq?.addEventListener?.('change', refreshTier);
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  conn?.addEventListener?.('change', refreshTier);
+}
+
 /**
- * Returns "high" | "low" and mirrors the active tier onto documentElement[data-tier]
- * so CSS can disable backdrop blurs and heavy textures automatically.
+ * Shared singleton hardware/preference tier hook ("high" | "low") that keeps
+ * documentElement[data-tier] synchronized without per-component listener leaks.
  */
 export function useDeviceTier() {
-  const [tier, setTier] = useState(detectDeviceTier);
+  const [tier, setTier] = useState(currentTier);
 
   useEffect(() => {
-    const update = () => {
-      const next = detectDeviceTier();
-      setTier(next);
-      if (typeof document !== 'undefined') {
-        document.documentElement.dataset.tier = next;
-      }
-    };
-
-    update();
-
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    mq?.addEventListener?.('change', update);
-
-    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    conn?.addEventListener?.('change', update);
-
+    attachOnce();
+    refreshTier();
+    listeners.add(setTier);
     return () => {
-      mq?.removeEventListener?.('change', update);
-      conn?.removeEventListener?.('change', update);
+      listeners.delete(setTier);
     };
   }, []);
 

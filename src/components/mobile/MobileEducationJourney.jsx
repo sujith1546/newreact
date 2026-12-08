@@ -1,892 +1,783 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  ChevronLeft,
-  ChevronRight,
-  Check,
-  CheckCircle2,
-  Pause,
-  Play,
-  Trophy,
-  X,
-} from 'lucide-react';
-import { useReducedMotion } from '../../styles/motion';
+  animate,
+  motion,
+  useMotionValueEvent,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  useInView,
+} from 'framer-motion';
+import { ArrowUp, Check, CheckCircle2, GraduationCap, MapPin } from 'lucide-react';
+import { useReducedMotion as useAppReducedMotion } from '../../styles/motion';
+import { useSectionInView } from '../../context/SectionVisibilityContext';
+import useDeviceTier from '../../hooks/useDeviceTier';
 import haptic from '../../lib/haptics';
 import './MobileEducationJourney.css';
 
-const TOUR_MS = 2800;
-const RING_RADIUS = 38;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-const GAUGE_TICKS = Array.from({ length: 60 }, (_, index) => {
-  const angle = (index / 60) * 2 * Math.PI - Math.PI / 2;
-  const innerRadius = 48;
-  const outerRadius = index % 5 === 0 ? 55 : 52.5;
-  return {
-    x1: 60 + innerRadius * Math.cos(angle),
-    y1: 60 + innerRadius * Math.sin(angle),
-    x2: 60 + outerRadius * Math.cos(angle),
-    y2: 60 + outerRadius * Math.sin(angle),
-  };
-});
+const cn = (...classes) => classes.filter(Boolean).join(' ');
 
-const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+const EASE = [0.22, 1, 0.36, 1];
+const SPRING = { type: 'spring', stiffness: 420, damping: 30 };
+const stagger = { hide: {}, show: { transition: { staggerChildren: 0.06 } } };
+const rise = {
+  hide: { opacity: 0, y: 14 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.42, ease: EASE },
+  },
+};
+const pop = {
+  hide: { opacity: 0, scale: 0.7 },
+  show: { opacity: 1, scale: 1, transition: SPRING },
+};
+const roll = {
+  hide: { y: '105%' },
+  show: { y: '0%', transition: { duration: 0.5, ease: EASE } },
+};
 
-function getYearRange(value) {
-  const yearText = String(value || '');
-  const years = [...yearText.matchAll(/\b(?:19|20)\d{2}\b/g)].map((match) => Number(match[0]));
-  const currentYear = new Date().getFullYear();
-  const from = years[0] || currentYear;
-  const to = years[1]
-    || (/present|current|ongoing/i.test(yearText) ? currentYear : from);
-
-  return {
-    from,
-    to,
-    duration: Math.max(1, to - from),
-  };
+function RollingText({ text = '' }) {
+  return (
+    <span className="ej-rolling-text">
+      <span className="ej-rolling-character">
+        <motion.span variants={roll} className="ej-rolling-character-inner">
+          {text}
+        </motion.span>
+      </span>
+    </span>
+  );
 }
 
-function getScore(item) {
-  const text = String(item.score || '').trim();
-  const percentMatch = text.match(/(\d+(?:\.\d+)?)\s*%/);
-  const ratioMatch = text.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
-  const numberMatch = text.match(/\d+(?:\.\d+)?/);
+function CountUp({ value = '', still }) {
+  const ref = useRef(null);
+  const seen = useInView(ref, { once: true, amount: 0.8 });
+  const match = String(value).match(/^(\d+(?:\.(\d+))?)(.*)$/);
+  const target = match ? Number(match[1]) : 0;
+  const places = match?.[2]?.length ?? 0;
+  const count = useMotionValue(still ? target : 0);
+  const shown = useTransform(count, (number) => `${number.toFixed(places)}${match?.[3] ?? ''}`);
 
-  if (!numberMatch) return null;
+  useEffect(() => {
+    if (!seen) return undefined;
+    if (still) {
+      count.set(target);
+      return undefined;
+    }
 
-  const value = Number(percentMatch?.[1] || ratioMatch?.[1] || numberMatch[0]);
-  const denominator = ratioMatch ? Number(ratioMatch[2]) : null;
-  const progressValue = Number(item.progress);
-  const percent = percentMatch
-    ? Number(percentMatch[1])
-    : denominator
-      ? (value / denominator) * 100
-      : Number.isFinite(progressValue)
-        ? progressValue
-        : null;
-  const suffix = percentMatch
-    ? 'PERCENT'
-    : ratioMatch
-      ? `/ ${ratioMatch[2]} ${text.match(/CGPA|GPA/i)?.[0] || ''}`.trim()
-      : text.match(/CGPA|GPA/i)?.[0] || 'SCORE';
+    const animation = animate(count, target, { duration: 1.4, ease: EASE });
+    return () => animation.stop();
+  }, [seen, still, target, count]);
 
-  return {
-    value,
-    displayValue: percentMatch?.[1] || ratioMatch?.[1] || numberMatch[0],
-    suffix,
-    percent: percent == null ? null : clamp(percent, 0, 100),
-  };
+  return (
+    <span ref={ref} className="ej-tabular-nums">
+      <span className="ej-sr-only">{value}</span>
+      <motion.span aria-hidden="true">{match ? shown : value}</motion.span>
+    </span>
+  );
 }
+
+export const DEFAULT_EDUCATION = [
+  {
+    id: 'primary',
+    shortYear: '2009',
+    period: '2009–2015',
+    stage: 'Primary Education',
+    institution: 'Aditya Birla Public School',
+    location: 'Thummalapenta',
+    result: 'A+',
+    highlight: 'Grade 5th · CBSE',
+    description: 'Built foundations in reading, writing and mathematics from KG through 5th grade, developing early analytical curiosity.',
+    tags: ['Foundation Skills', 'Early Learning', 'School Activities'],
+    graphicType: 'foundation',
+  },
+  {
+    id: 'secondary',
+    shortYear: '2015',
+    period: '2015–2019',
+    stage: 'Secondary Education',
+    institution: 'Viswabharathi High School',
+    location: 'Gudivada',
+    result: '10.0 / 10',
+    highlight: 'GPA · State Board · Class 1st',
+    description: 'Established a strong base in Mathematics, Science and English while taking part in school extracurriculars.',
+    tags: ['Perfect GPA', 'Math & Science', 'Extracurriculars'],
+    graphicType: 'gpa',
+  },
+  {
+    id: 'intermediate',
+    shortYear: '2019',
+    period: '2019–2022',
+    stage: 'Intermediate · 11th–12th',
+    institution: 'Narayana Junior College',
+    location: 'Vijayawada',
+    result: '92.7%',
+    highlight: '927 / 1000 · MPC · State Board',
+    description: 'Focused on Mathematics, Physics and Chemistry alongside JEE and EAMCET preparation.',
+    checkpoints: [
+      {
+        label: '1st Year Board Exam (IPE)',
+        detail: 'Built the MPC foundation across Mathematics, Physics and Chemistry.',
+      },
+      {
+        label: '2nd Year Finals & Entrance Prep',
+        detail: 'Finished 12th at 92.7% alongside JEE and EAMCET.',
+      },
+    ],
+    tags: ['MPC Stream', 'JEE / EAMCET', 'Math & Physics'],
+    graphicType: 'mpc',
+  },
+  {
+    id: 'btech',
+    shortYear: '2022',
+    period: '2022–2026',
+    stage: 'Bachelor of Technology',
+    institution: 'VIT University',
+    location: 'Katpadi, Vellore',
+    result: '8.7 / 10',
+    highlight: 'CGPA · Computer Science & Engineering',
+    status: 'Graduated Aug 2026',
+    description: 'Completed a B.Tech in Computer Science & Engineering at VIT University in 2026, with a focus on Data Science, AI and Machine Learning.',
+    tags: ['AI & ML', 'DSA & Dev', '3 Projects', '2 Hackathons'],
+    graphicType: 'neural',
+  },
+];
 
 function toList(value) {
   if (Array.isArray(value)) return value;
   if (typeof value !== 'string') return [];
+
   try {
     const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed : value.split(',').map((item) => item.trim()).filter(Boolean);
+    return Array.isArray(parsed)
+      ? parsed
+      : value.split(',').map((item) => item.trim()).filter(Boolean);
   } catch {
     return value.split(',').map((item) => item.trim()).filter(Boolean);
   }
 }
 
+function findStat(stats, expression) {
+  return stats.find((stat) => expression.test(String(stat.label || '')))?.value;
+}
+
+function cleanScore(value, type) {
+  const score = String(value || '').trim();
+  const percent = score.match(/\d+(?:\.\d+)?\s*%/);
+  const ratio = score.match(/\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?/);
+
+  if (type === 'primary') return score === 'CBSE Foundation' ? '' : score;
+  if (type === 'intermediate' && percent) return percent[0];
+  if ((type === 'secondary' || type === 'btech') && ratio) return ratio[0];
+  return score.replace(/\s*(?:GPA|CGPA)\s*$/i, '').replace(/^CGPA\s*:\s*/i, '').trim();
+}
+
 function normalizeStage(item, index) {
-  const range = getYearRange(item.year);
-  const score = getScore(item);
+  const id = String(item.id || '').toLowerCase();
+  const stage = item.stage || item.title || `Education stage ${index + 1}`;
+  const kind = id.includes('primary') || index === 0
+    ? 'primary'
+    : id.includes('secondary') || index === 1
+      ? 'secondary'
+      : id.includes('intermediate') || index === 2
+        ? 'intermediate'
+        : id.includes('btech') || /bachelor/i.test(stage) || index === 3
+          ? 'btech'
+          : 'other';
   const stats = toList(item.backStats || item.back_stats);
-  const primary = /primary/i.test(`${item.id} ${item.shortLabel || item.short_label || ''}`);
-  const fact = primary
-    ? { label: 'SCOPE', value: 'KG → 5th grade' }
-    : stats.find((stat) => /gpa|cgpa|marks|grade|score|result/i.test(stat.label || ''))
-      || stats[0]
-      || { label: score ? 'RESULT' : 'DETAIL', value: item.score || item.shortLabel || '—' };
-  const labels = toList(item.highlights);
-  const shortLabel = item.shortLabel || item.short_label || `Stage ${index + 1}`;
+  const period = String(item.period || item.year || '');
+  const startYear = period.match(/\b(?:19|20)\d{2}\b/)?.[0] || String(item.shortYear || '');
+  const shortYear = String(item.shortYear || startYear || item.shortLabel || item.short_label || '');
+  const tags = [...toList(item.tags || item.highlights)];
+  const scoreSource = String(item.result || item.score || '');
+  const explicitHighlight = String(item.highlight || item.highlight_text || '').trim();
+  const stateBoard = findStat(stats, /board/i) === 'State' ? 'State Board' : findStat(stats, /board/i);
+  let result = item.result ? String(item.result) : cleanScore(item.score, kind);
+  let highlight = explicitHighlight.length < 72 && !/[.!?]$/.test(explicitHighlight)
+    ? explicitHighlight
+    : '';
+
+  if (kind === 'primary') {
+    result = result || findStat(stats, /grades|marks/i) || 'A+';
+    highlight = highlight || [
+      findStat(stats, /grade/i) && `Grade ${findStat(stats, /grade/i)}`,
+      findStat(stats, /board/i),
+    ].filter(Boolean).join(' · ') || 'Grade 5th · CBSE';
+  } else if (kind === 'secondary') {
+    result = result || findStat(stats, /gpa|score/i) || '';
+    highlight = highlight || ['GPA', stateBoard, findStat(stats, /class/i) && `Class ${findStat(stats, /class/i)}`]
+      .filter(Boolean).join(' · ');
+  } else if (kind === 'intermediate') {
+    result = result || findStat(stats, /marks|score/i) || '';
+    const marks = scoreSource.match(/\d+(?:\.\d+)?\s*\/\s*\d+/)?.[0].replace(/\s*\/\s*/, ' / ');
+    highlight = highlight || [
+      marks || findStat(stats, /marks|score/i),
+      findStat(stats, /stream/i),
+      stateBoard,
+    ].filter(Boolean).join(' · ');
+  } else if (kind === 'btech') {
+    result = result || findStat(stats, /cgpa|gpa|score/i) || '';
+    highlight = highlight || 'CGPA · Computer Science & Engineering';
+    [/projects/i, /hackathons?/i].forEach((pattern) => {
+      const stat = stats.find((entry) => pattern.test(String(entry.label || '')));
+      if (stat) {
+        const tag = `${stat.value} ${stat.label}`;
+        if (!tags.some((existing) => String(existing).toLowerCase() === tag.toLowerCase())) {
+          tags.push(tag);
+        }
+      }
+    });
+  }
+
+  const checkpoints = toList(item.checkpoints);
+  const defaultCheckpoints = kind === 'intermediate'
+    ? DEFAULT_EDUCATION[2].checkpoints
+    : [];
+  const graphicType = item.graphicType || ({
+    primary: 'foundation',
+    secondary: 'gpa',
+    intermediate: 'mpc',
+    btech: 'neural',
+  }[kind] || 'foundation');
+  const description = kind === 'btech'
+    ? DEFAULT_EDUCATION[3].description
+    : item.description || '';
 
   return {
-    ...range,
+    ...item,
     id: String(item.id ?? index),
-    shortLabel: /intermediate/i.test(shortLabel) ? 'INTER' : shortLabel,
-    title: item.title || 'Education milestone',
+    shortYear,
+    period: period || DEFAULT_EDUCATION[index]?.period || shortYear,
+    stage,
     institution: item.institution || '',
-    location: item.location || '—',
-    year: item.year || `${range.from} – ${range.to}`,
-    description: item.description || '',
-    scoreText: item.score || '',
-    score,
-    gaugeValue: score ? score.value : range.duration,
-    gaugeDisplay: score ? score.displayValue : String(range.duration),
-    gaugeSuffix: score ? score.suffix : 'YEARS',
-    gaugePercent: score ? score.percent : null,
-    factLabel: fact.label || 'DETAIL',
-    factValue: fact.value || '—',
-    tags: labels.slice(0, 4),
+    location: item.location || '',
+    result,
+    highlight,
+    status: item.status || (kind === 'btech' ? DEFAULT_EDUCATION[3].status : ''),
+    description,
+    checkpoints: checkpoints.length ? checkpoints : defaultCheckpoints,
+    tags: tags.length ? tags : (DEFAULT_EDUCATION[index]?.tags || []),
+    graphicType,
   };
 }
 
-function ScoreGauge({ stage, reducedMotion }) {
-  const [count, setCount] = useState(0);
-  const target = stage.gaugeValue;
-
-  useEffect(() => {
-    if (reducedMotion) {
-      setCount(target);
-      return undefined;
-    }
-
-    let frame;
-    const start = performance.now();
-    const duration = 850;
-    const tick = (now) => {
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - ((1 - progress) ** 3);
-      setCount(target * eased);
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-
-    setCount(0);
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [stage.id, target, reducedMotion]);
-
-  const percent = stage.gaugePercent;
-  const activeTicks = percent == null ? 0 : Math.round((percent / 100) * GAUGE_TICKS.length);
-  const offset = percent == null
-    ? RING_CIRCUMFERENCE
-    : RING_CIRCUMFERENCE * (1 - percent / 100);
-  const display = stage.score
-    ? count.toFixed(stage.gaugeDisplay.includes('.') ? 1 : 0)
-    : Math.round(count).toString();
-
-  return (
-    <div
-      className={`ej-gauge${percent == null ? ' is-unscored' : ''}`}
-      role="img"
-      aria-label={`${stage.gaugeDisplay} ${stage.gaugeSuffix}`}
+function StageGraphic({ type, isDark, still, pauseAmbient = false }) {
+  const main = 'var(--ej-accent-strong)';
+  const muted = 'var(--ej-line-strong)';
+  const label = 'var(--ej-muted)';
+  const hole = 'var(--ej-surface)';
+  const text = (x, y, value, props = {}) => (
+    <text
+      x={x}
+      y={y}
+      fill={label}
+      fontSize="11"
+      fontFamily="ui-monospace, monospace"
+      {...props}
     >
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <g>
-          {GAUGE_TICKS.map((tick, index) => (
-            <line
-              key={index}
-              className={`ej-gauge-tick${index < activeTicks ? ' is-active' : ''}`}
-              style={{ transitionDelay: index < activeTicks && !reducedMotion ? `${index * 5}ms` : '0ms' }}
-              {...tick}
+      {value}
+    </text>
+  );
+  const draw = {
+    initial: still ? false : { pathLength: 0 },
+    whileInView: { pathLength: 1 },
+    viewport: { once: true },
+    transition: { duration: still ? 0 : 1.1, ease: EASE },
+  };
+  const land = (delay) => ({
+    initial: still ? false : { scale: 0, opacity: 0 },
+    whileInView: { scale: 1, opacity: 1 },
+    viewport: { once: true },
+    transition: still ? { duration: 0 } : { ...SPRING, delay },
+  });
+  let art = null;
+
+  if (type === 'foundation') {
+    art = (
+      <>
+        {['KG', '1', '2', '3', '4', '5'].map((grade, index) => (
+          <g key={grade}>
+            <motion.rect
+              x={14 + index * 50}
+              width="38"
+              rx="5"
+              fill={index === 5 ? main : 'transparent'}
+              stroke={index === 5 ? main : muted}
+              initial={still ? false : { height: 0, y: 70 }}
+              whileInView={{ height: 14 + index * 9, y: 56 - index * 9 }}
+              viewport={{ once: true }}
+              transition={{ duration: still ? 0 : 0.5, delay: index * 0.07 }}
             />
-          ))}
-        </g>
-        <g className="ej-gauge-ring">
-          <circle className="ej-gauge-track" cx="60" cy="60" r={RING_RADIUS} />
-          <circle
-            className="ej-gauge-progress"
-            cx="60"
-            cy="60"
-            r={RING_RADIUS}
-            strokeDasharray={RING_CIRCUMFERENCE}
-            strokeDashoffset={offset}
-          />
-        </g>
+            {text(33 + index * 50, 86, grade, { textAnchor: 'middle' })}
+          </g>
+        ))}
+      </>
+    );
+  } else if (type === 'gpa') {
+    art = (
+      <>
+        {[22, 48, 74].map((y) => (
+          <line key={y} x1="14" x2="302" y1={y} y2={y} stroke={muted} strokeDasharray="2 4" />
+        ))}
+        <motion.path
+          d="M14 74C80 72 130 56 188 38S265 22 298 22"
+          stroke={main}
+          strokeWidth="2"
+          strokeLinecap="round"
+          {...draw}
+        />
+        <motion.circle cx="298" cy="22" r="4.5" fill={main} {...land(1)} />
+        {text(14, 92, '2015')}
+        {text(302, 92, '2019 · 10.0', { textAnchor: 'end', fill: main })}
+      </>
+    );
+  } else if (type === 'mpc') {
+    art = (
+      <>
+        <line x1="14" x2="302" y1="74" y2="74" stroke={muted} />
+        <motion.path
+          d="M22 74Q150 -6 296 36"
+          stroke={main}
+          strokeWidth="2"
+          strokeLinecap="round"
+          {...draw}
+        />
+        <motion.circle cx="134" cy="28" r="4.5" fill={hole} stroke={main} strokeWidth="2" {...land(0.45)} />
+        <motion.circle cx="296" cy="36" r="4.5" fill={main} {...land(1)} />
+        {text(134, 92, '1st Year IPE', { textAnchor: 'middle' })}
+        {text(302, 92, '2nd Year', { textAnchor: 'end', fill: main })}
+      </>
+    );
+  } else if (type === 'neural') {
+    const layers = [[18, 44, 70], [14, 34, 54, 74], [26, 62], [44]];
+    const xs = [30, 112, 198, 286];
+    art = (
+      <>
+        {layers.slice(0, -1).map((layer, layerIndex) => (
+          <g key={`edges-${layerIndex}`}>
+            {layer.flatMap((y) => layers[layerIndex + 1].map((nextY) => (
+              <line
+                key={`${y}-${nextY}`}
+                x1={xs[layerIndex]}
+                y1={y}
+                x2={xs[layerIndex + 1]}
+                y2={nextY}
+                stroke={muted}
+                strokeWidth="0.8"
+              />
+            )))}
+          </g>
+        ))}
+        {layers.map((layer, layerIndex) => (
+          <g key={`nodes-${layerIndex}`}>
+            {layer.map((y) => (
+              <motion.circle
+                key={`${layerIndex}-${y}`}
+                cx={xs[layerIndex]}
+                cy={y}
+                r={layerIndex === 3 ? 7 : 4}
+                fill={layerIndex === 3 ? main : hole}
+                stroke={main}
+                strokeWidth="1.4"
+                animate={still || pauseAmbient ? undefined : { opacity: [0.4, 1, 0.4] }}
+                transition={{ duration: 2.2, delay: layerIndex * 0.3, repeat: Infinity }}
+              />
+            ))}
+          </g>
+        ))}
+        {!still && !pauseAmbient && (
+          [[18, 34, 26, 44], [44, 54, 62, 44], [70, 14, 26, 44]].map((path, index) => (
+            <motion.circle
+              key={`signal-${index}`}
+              r="2.5"
+              fill={main}
+              initial={{ cx: xs[0], cy: path[0], opacity: 0 }}
+              animate={{ cx: xs, cy: path, opacity: [0, 1, 1, 0] }}
+              transition={{ duration: 1.8, delay: index * 0.6, repeat: Infinity, ease: 'linear' }}
+            />
+          ))
+        )}
+        {text(30, 92, 'Data', { textAnchor: 'middle' })}
+        {text(155, 92, 'ML · Deep Learning', { textAnchor: 'middle' })}
+        {text(286, 92, 'AI', { textAnchor: 'middle' })}
+      </>
+    );
+  }
+
+  if (!art) return null;
+  return (
+    <div className={cn('ej-graphic', isDark ? 'is-dark' : 'is-light')}>
+      <svg viewBox="0 0 316 98" fill="none" aria-hidden="true">
+        {art}
       </svg>
-      <div className="ej-gauge-copy" aria-hidden="true">
-        <span className="ej-gauge-value">{display}</span>
-        <span className="ej-gauge-suffix">{stage.gaugeSuffix}</span>
-      </div>
     </div>
   );
 }
 
-function CompletionCount({ value, decimals = 0, reducedMotion }) {
-  const [count, setCount] = useState(0);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      setCount(value);
-      return undefined;
-    }
-
-    let frame;
-    const start = performance.now();
-    const duration = 720;
-    const tick = (now) => {
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - ((1 - progress) ** 3);
-      setCount(value * eased);
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-
-    setCount(0);
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [decimals, reducedMotion, value]);
-
-  return <>{count.toFixed(decimals)}</>;
-}
-
-export default function MobileEducationJourney({ items = [], embedMode = false }) {
-  const stages = useMemo(
-    () => items.map((item, index) => normalizeStage(item, index)),
-    [items]
+function MilestoneNode({ threshold, progress, isDark, still, nodeRef }) {
+  const on = useTransform(
+    progress,
+    [Math.max(-0.02, threshold - 0.04), threshold + 0.005],
+    [0, 1]
   );
-  const reducedMotion = useReducedMotion();
-  const [activeIndex, setActiveIndex] = useState(Math.max(0, stages.length - 1));
-  const [playing, setPlaying] = useState(false);
-  const [direction, setDirection] = useState(1);
-  const [isDragging, setIsDragging] = useState(false);
-  const [completionOpen, setCompletionOpen] = useState(false);
-  const [confettiKey, setConfettiKey] = useState(0);
-  const [previewYear, setPreviewYear] = useState(null);
-  const [bubblePosition, setBubblePosition] = useState({ left: 0, pointer: 0 });
-  const railRef = useRef(null);
-  const scrubRef = useRef(null);
-  const bubbleRef = useRef(null);
-  const confettiRef = useRef(null);
-  const completionRef = useRef(null);
-  const pointerRef = useRef(null);
-  const suppressClickRef = useRef(false);
-  const tabRefs = useRef([]);
-  const swipeRef = useRef(null);
-  const activeIndexRef = useRef(Math.max(0, stages.length - 1));
-  const completionOpenRef = useRef(false);
-  const completionReturnFocusRef = useRef(null);
-  const completionTimerRef = useRef(null);
-  const modalId = React.useId();
-
-  useEffect(() => {
-    const next = clamp(activeIndexRef.current, 0, Math.max(0, stages.length - 1));
-    activeIndexRef.current = next;
-    setActiveIndex(next);
-  }, [stages.length]);
-
-  const activeStage = stages[clamp(activeIndex, 0, Math.max(0, stages.length - 1))];
-  const totalDuration = stages.reduce((total, stage) => total + stage.duration, 0) || 1;
-  const yearRange = stages.length
-    ? `${stages[0].from} — ${stages[stages.length - 1].to}`
-    : '';
-
-  const openCompletion = useCallback(() => {
-    completionTimerRef.current = null;
-    if (completionOpenRef.current) return;
-    completionReturnFocusRef.current = document.activeElement;
-    completionOpenRef.current = true;
-    setCompletionOpen(true);
-  }, []);
-
-  const closeCompletion = useCallback(() => {
-    completionOpenRef.current = false;
-    setCompletionOpen(false);
-    if (completionTimerRef.current) {
-      window.clearTimeout(completionTimerRef.current);
-      completionTimerRef.current = null;
-    }
-  }, []);
-
-  const celebrateCompletion = useCallback(() => {
-    setConfettiKey((key) => key + 1);
-    haptic.success();
-    if (completionTimerRef.current) window.clearTimeout(completionTimerRef.current);
-    completionTimerRef.current = window.setTimeout(
-      () => {
-        completionTimerRef.current = null;
-        openCompletion();
-      },
-      reducedMotion ? 150 : 1300
-    );
-  }, [openCompletion, reducedMotion]);
-
-  const selectStage = useCallback((
-    index,
-    { user = true, pauseTour = true, celebrate = true } = {}
-  ) => {
-    const next = clamp(index, 0, Math.max(0, stages.length - 1));
-    const previous = activeIndexRef.current;
-    if (next !== previous) {
-      activeIndexRef.current = next;
-      setDirection(next > previous ? 1 : -1);
-      setActiveIndex(next);
-      if (next === stages.length - 1 && previous !== next && celebrate) {
-        celebrateCompletion();
-      } else if (next !== stages.length - 1 && completionTimerRef.current) {
-        window.clearTimeout(completionTimerRef.current);
-        completionTimerRef.current = null;
-      }
-    }
-    if (pauseTour && user) setPlaying(false);
-    if (user) haptic.light();
-  }, [celebrateCompletion, stages.length]);
-
-  const updateBubbleAtX = useCallback((rawX) => {
-    const scrub = scrubRef.current;
-    if (!scrub) return;
-    const width = scrub.clientWidth;
-    const bubbleWidth = bubbleRef.current?.offsetWidth || 82;
-    const x = clamp(rawX, 0, width);
-    const center = clamp(x, bubbleWidth / 2, Math.max(bubbleWidth / 2, width - bubbleWidth / 2));
-    setBubblePosition({ left: center, pointer: x - center });
-  }, []);
-
-  const positionBubbleForStage = useCallback((index) => {
-    if (!stages.length || !scrubRef.current) return;
-    const before = stages
-      .slice(0, index)
-      .reduce((total, stage) => total + stage.duration, 0);
-    const stage = stages[index];
-    if (!stage) return;
-    updateBubbleAtX(((before + stage.duration / 2) / totalDuration) * scrubRef.current.clientWidth);
-  }, [stages, totalDuration, updateBubbleAtX]);
-
-  useEffect(() => {
-    if (isDragging) return undefined;
-    const updatePosition = () => positionBubbleForStage(activeIndex);
-    updatePosition();
-    window.addEventListener('resize', updatePosition);
-    return () => window.removeEventListener('resize', updatePosition);
-  }, [activeIndex, isDragging, positionBubbleForStage]);
-
-  useEffect(() => {
-    if (!playing || stages.length < 2) return undefined;
-    if (activeIndex === stages.length - 1) {
-      setPlaying(false);
-      return undefined;
-    }
-    const timer = window.setTimeout(() => {
-      selectStage(activeIndex + 1, { user: false, pauseTour: false });
-    }, TOUR_MS);
-    return () => window.clearTimeout(timer);
-  }, [playing, activeIndex, selectStage, stages.length]);
-
-  useEffect(() => {
-    if (!completionOpen) return undefined;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const focusTimer = window.setTimeout(() => {
-      completionRef.current?.querySelector('.ej-completion-continue')?.focus({ preventScroll: true });
-    }, 40);
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeCompletion();
-        return;
-      }
-      if (event.key !== 'Tab' || !completionRef.current) return;
-
-      const buttons = completionRef.current.querySelectorAll('button:not([disabled])');
-      if (!buttons.length) return;
-      const first = buttons[0];
-      const last = buttons[buttons.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.removeEventListener('keydown', handleKeyDown, true);
-      document.body.style.overflow = previousOverflow;
-      const returnFocus = completionReturnFocusRef.current;
-      if (returnFocus?.isConnected) {
-        window.setTimeout(() => returnFocus.focus?.({ preventScroll: true }), 0);
-      }
-    };
-  }, [closeCompletion, completionOpen]);
-
-  useEffect(() => () => {
-    if (completionTimerRef.current) window.clearTimeout(completionTimerRef.current);
-  }, []);
-
-  useEffect(() => {
-    if (!confettiKey || reducedMotion) return undefined;
-    const canvas = confettiRef.current;
-    const context = canvas?.getContext('2d');
-    if (!canvas || !context) return undefined;
-
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    let frame = 0;
-    let last = performance.now();
-    let elapsed = 0;
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
-    const particles = [];
-    const palette = ['#2563eb', '#059669', '#60a5fa', '#34d399', '#f59e0b', '#8b5cf6'];
-
-    const resizeCanvas = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = width * ratio;
-      canvas.height = height * ratio;
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    };
-    const addBurst = (x, y, count, angle, spread, minSpeed, maxSpeed) => {
-      for (let index = 0; index < count; index += 1) {
-        const direction = angle + (Math.random() - 0.5) * spread;
-        const speed = minSpeed + Math.random() * (maxSpeed - minSpeed);
-        particles.push({
-          x,
-          y,
-          vx: Math.cos(direction) * speed,
-          vy: Math.sin(direction) * speed,
-          width: 5 + Math.random() * 6,
-          height: 4 + Math.random() * 4,
-          rotation: Math.random() * Math.PI * 2,
-          spin: (Math.random() - 0.5) * 0.32,
-          age: 0,
-          lifetime: 100 + Math.random() * 70,
-          color: palette[Math.floor(Math.random() * palette.length)],
-          round: Math.random() < 0.2,
-        });
-      }
-    };
-
-    resizeCanvas();
-    const finalTab = tabRefs.current[stages.length - 1];
-    const tabRect = finalTab?.getBoundingClientRect();
-    const originX = tabRect ? tabRect.left + tabRect.width / 2 : width / 2;
-    const originY = tabRect ? tabRect.top + tabRect.height / 2 : height / 3;
-    addBurst(originX, originY, 95, -Math.PI / 2, Math.PI * 0.9, 5, 14);
-    addBurst(0, height, 45, -Math.PI / 3, 0.65, 9, 17);
-    addBurst(width, height, 45, -((Math.PI * 2) / 3), 0.65, 9, 17);
-
-    const draw = (now) => {
-      const delta = Math.min(2.5, (now - last) / 16.67);
-      last = now;
-      elapsed += delta;
-      context.clearRect(0, 0, width, height);
-
-      for (let index = particles.length - 1; index >= 0; index -= 1) {
-        const particle = particles[index];
-        particle.vx *= 0.985 ** delta;
-        particle.vy = particle.vy * (0.985 ** delta) + 0.28 * delta;
-        particle.x += particle.vx * delta;
-        particle.y += particle.vy * delta;
-        particle.rotation += particle.spin * delta;
-        particle.age += delta;
-        if (particle.age >= particle.lifetime || particle.y > height + 40) {
-          particles.splice(index, 1);
-          continue;
-        }
-
-        context.save();
-        context.globalAlpha = Math.min(1, (particle.lifetime - particle.age) / 28);
-        context.translate(particle.x, particle.y);
-        context.rotate(particle.rotation);
-        context.fillStyle = particle.color;
-        if (particle.round) {
-          context.beginPath();
-          context.arc(0, 0, particle.height / 2, 0, Math.PI * 2);
-          context.fill();
-        } else {
-          context.fillRect(-particle.width / 2, -particle.height / 2, particle.width, particle.height);
-        }
-        context.restore();
-      }
-
-      if (particles.length && elapsed < 220) {
-        frame = window.requestAnimationFrame(draw);
-      } else {
-        context.clearRect(0, 0, width, height);
-      }
-    };
-
-    window.addEventListener('resize', resizeCanvas);
-    frame = window.requestAnimationFrame(draw);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener('resize', resizeCanvas);
-      context.clearRect(0, 0, width, height);
-    };
-  }, [confettiKey, reducedMotion, stages.length]);
-
-  const getIndexAtX = (clientX) => {
-    const segments = railRef.current?.querySelectorAll('.ej-segment');
-    if (!segments?.length) return activeIndex;
-    for (let index = 0; index < segments.length; index += 1) {
-      if (clientX <= segments[index].getBoundingClientRect().right) return index;
-    }
-    return segments.length - 1;
-  };
-
-  const handlePointerDown = (event) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    pointerRef.current = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      dragging: false,
-    };
-  };
-
-  const handlePointerMove = (event) => {
-    const pointer = pointerRef.current;
-    const scrub = scrubRef.current;
-    if (!pointer || !scrub || pointer.id !== event.pointerId) return;
-
-    const dx = event.clientX - pointer.x;
-    const dy = event.clientY - pointer.y;
-    if (!pointer.dragging && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
-      pointer.dragging = true;
-      setIsDragging(true);
-      setPlaying(false);
-      scrub.setPointerCapture?.(event.pointerId);
-    }
-    if (!pointer.dragging) return;
-
-    event.preventDefault();
-    const rect = railRef.current.getBoundingClientRect();
-    const x = clamp(event.clientX - rect.left, 0, rect.width);
-    const ratio = rect.width ? x / rect.width : 0;
-    const start = stages[0]?.from || new Date().getFullYear();
-    const end = stages[stages.length - 1]?.to || start;
-    const year = Math.round(start + ratio * (end - start));
-    setPreviewYear(year);
-    updateBubbleAtX(event.clientX - scrub.getBoundingClientRect().left);
-    const nextIndex = getIndexAtX(event.clientX);
-    if (nextIndex !== activeIndex) selectStage(nextIndex);
-  };
-
-  const finishPointer = (event) => {
-    const pointer = pointerRef.current;
-    if (!pointer || pointer.id !== event.pointerId) return;
-    if (pointer.dragging) {
-      suppressClickRef.current = true;
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 0);
-      setIsDragging(false);
-      setPreviewYear(null);
-    }
-    pointerRef.current = null;
-  };
-
-  const handleTabKeyDown = (event, index) => {
-    const nextIndex = event.key === 'ArrowRight'
-      ? Math.min(stages.length - 1, index + 1)
-      : event.key === 'ArrowLeft'
-        ? Math.max(0, index - 1)
-        : null;
-    if (nextIndex == null) return;
-    event.preventDefault();
-    selectStage(nextIndex);
-    tabRefs.current[nextIndex]?.focus();
-  };
-
-  const togglePlay = () => {
-    if (playing) {
-      setPlaying(false);
-      return;
-    }
-    if (stages.length < 2) return;
-    if (activeIndexRef.current === stages.length - 1) {
-      selectStage(0, { user: false, pauseTour: false, celebrate: false });
-    }
-    setPlaying(true);
-  };
-
-  const replayJourney = () => {
-    closeCompletion();
-    setPlaying(false);
-    selectStage(0, { user: false, pauseTour: false, celebrate: false });
-    setPlaying(true);
-  };
-
-  const handleDetailPointerDown = (event) => {
-    if (event.target.closest('button')) return;
-    swipeRef.current = { x: event.clientX, y: event.clientY };
-  };
-
-  const handleDetailPointerUp = (event) => {
-    const start = swipeRef.current;
-    swipeRef.current = null;
-    if (!start) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    if (Math.abs(dx) < 56 || Math.abs(dy) > 40) return;
-    selectStage(activeIndex + (dx < 0 ? 1 : -1));
-  };
-
-  if (!activeStage) return null;
-
-  const cgpaStage = stages.find((stage) => /cgpa/i.test(stage.scoreText));
-  const cgpaValue = cgpaStage?.score?.displayValue || '—';
-  const finalStage = stages[stages.length - 1];
-  const completionYears = stages.length
-    ? Math.max(0, finalStage.to - stages[0].from)
-    : 0;
-  const completionCgpa = cgpaStage?.score?.value;
-  const completionCgpaDecimals = cgpaStage?.score?.displayValue.includes('.') ? 1 : 0;
+  const ringScale = useTransform(on, [0, 1], [1, 2.4]);
+  const ringOpacity = useTransform(on, [0, 0.5, 1], [0, 0.55, 0]);
+  const lineOpacity = useTransform(on, [0, 1], [0.2, 1]);
 
   return (
-    <>
-      <section className="ej-wrap" aria-label="Education journey">
-        {!embedMode && (
-          <header className="ej-header">
-            <span className="ej-section-number" aria-hidden="true">04</span>
-            <div>
-              <h2>Education</h2>
-              <p>My academic journey, from foundation to university</p>
-            </div>
-            <span className="ej-range-chip">{yearRange}</span>
-          </header>
-        )}
-        {embedMode && (
-          <div className="ej-range-row">
-            <span className="ej-range-chip">{yearRange}</span>
-          </div>
-        )}
+    <div ref={nodeRef} className={cn('ej-node', isDark ? 'is-dark' : 'is-light')} aria-hidden="true">
+      <motion.span
+        className="ej-node-connector"
+        style={still ? undefined : { opacity: lineOpacity }}
+      />
+      {!still && (
+        <motion.span
+          className="ej-node-pulse"
+          style={{ scale: ringScale, opacity: ringOpacity }}
+        />
+      )}
+      <span className="ej-node-ring">
+        <motion.span
+          className="ej-node-core"
+          style={still ? undefined : { scale: on, opacity: on }}
+        />
+      </span>
+    </div>
+  );
+}
 
-        <div
-          ref={scrubRef}
-          className={`ej-scrub${isDragging ? ' is-dragging' : ''}${playing ? ' is-playing' : ''}`}
-          style={{ '--ej-tour-duration': `${TOUR_MS}ms` }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={finishPointer}
-          onPointerCancel={finishPointer}
+function ProgressRing({ progress }) {
+  const still = useReducedMotion();
+  const fill = useTransform(progress, [0, 1], [0, 1]);
+  const [done, setDone] = useState(false);
+  useMotionValueEvent(progress, 'change', (value) => setDone(value >= 0.99));
+  const Icon = done ? Check : GraduationCap;
+
+  return (
+    <div aria-hidden="true" className="ej-progress-ring relative h-10 w-10 shrink-0">
+      <svg
+        viewBox="0 0 40 40"
+        className="ej-progress-ring-svg h-full w-full -rotate-90"
+        fill="none"
+        stroke="currentColor"
+      >
+        <circle cx="20" cy="20" r="17" strokeWidth="2.5" opacity="0.15" />
+        <motion.circle
+          cx="20"
+          cy="20"
+          r="17"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          style={{ pathLength: fill }}
+        />
+      </svg>
+      {done && !still && (
+        <motion.span
+          className="ej-progress-ring-pulse absolute inset-0 rounded-full border border-current"
+          initial={{ scale: 1, opacity: 0.7 }}
+          animate={{ scale: 1.35, opacity: 0 }}
+          transition={{ duration: 0.7, ease: 'easeOut' }}
+        />
+      )}
+      <motion.span
+        key={done ? 'done' : 'cap'}
+        className="ej-progress-ring-icon absolute inset-0 flex items-center justify-center"
+        initial={still ? false : { scale: 0.3, rotate: -45, opacity: 0 }}
+        animate={{ scale: 1, rotate: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 18 }}
+      >
+        <Icon className="ej-progress-ring-glyph h-[17px] w-[17px]" />
+      </motion.span>
+    </div>
+  );
+}
+
+export default function MobileEducationJourney({
+  items,
+  isDark = true,
+  stickyTop = 0,
+  className = '',
+  embedMode = false,
+  scrollContainerRef,
+}) {
+  const data = useMemo(
+    () => (items?.length ? items : DEFAULT_EDUCATION).map(normalizeStage),
+    [items]
+  );
+  const sectionRef = useRef(null);
+  const trackRef = useRef(null);
+  const railRef = useRef(null);
+  const nodeRefs = useRef([]);
+  const itemRefs = useRef([]);
+  const still = useAppReducedMotion();
+  const sectionVisible = useSectionInView();
+  const tier = useDeviceTier();
+  const pauseAmbient = still || !sectionVisible || tier === 'low';
+  const pillId = useId();
+  const [spine, setSpine] = useState({ top: 18, height: 1 });
+  const [thresholds, setThresholds] = useState([]);
+  const [active, setActive] = useState(0);
+
+  const measure = useCallback(() => {
+    const track = trackRef.current;
+    const nodes = nodeRefs.current.slice(0, data.length).filter(Boolean);
+    if (!track || !nodes.length) return;
+
+    const base = track.getBoundingClientRect().top;
+    const centers = nodes.map((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.top + rect.height / 2 - base;
+    });
+    const lastStage = itemRefs.current[data.length - 1];
+    const end = lastStage
+      ? lastStage.getBoundingClientRect().bottom - base
+      : centers[centers.length - 1];
+    const height = Math.max(1, end - centers[0]);
+    setSpine({ top: centers[0], height });
+    setThresholds(centers.map((center) => (center - centers[0]) / height));
+  }, [data.length]);
+
+  useEffect(() => {
+    measure();
+    const track = trackRef.current;
+    if (!track) return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  const { scrollYProgress } = useScroll({
+    container: scrollContainerRef,
+    target: railRef,
+    offset: ['start 41%', 'end 100%'],
+  });
+  const smooth = useSpring(scrollYProgress, {
+    stiffness: 150,
+    damping: 28,
+    restDelta: 0.0005,
+  });
+  const progress = still ? scrollYProgress : smooth;
+  const cometY = useTransform(progress, [0, 1], [0, spine.height]);
+
+  useMotionValueEvent(progress, 'change', (value) => {
+    let next = 0;
+    thresholds.forEach((threshold, index) => {
+      if (value >= threshold - 0.04) next = index;
+    });
+    setActive((previous) => (previous === next ? previous : next));
+  });
+
+  const behavior = still ? 'auto' : 'smooth';
+  const sub = isDark ? 'ej-sub-dark' : 'ej-sub-light';
+  const hair = isDark ? 'ej-hair-dark' : 'ej-hair-light';
+
+  return (
+    <section
+      ref={sectionRef}
+      className={cn('ej-wrap', isDark ? 'is-dark' : 'is-light', className)}
+      aria-label="Education journey"
+    >
+      {!embedMode && (
+        <motion.header
+          variants={stagger}
+          initial={still ? 'show' : 'hide'}
+          animate="show"
+          className="ej-header"
         >
-          <div
-            ref={bubbleRef}
-            className="ej-year-bubble"
-            style={{
-              left: `${bubblePosition.left}px`,
-              '--ej-pointer-offset': `${bubblePosition.pointer}px`,
-            }}
-            aria-hidden="true"
-          >
-            <span>{previewYear ?? `${activeStage.from} – ${activeStage.to}`}</span>
-          </div>
+          <h2><RollingText text="Education Journey" /></h2>
+          <motion.p variants={rise} className={sub}>
+            {data[0]?.period.split(/[–-]/)[0]?.trim()} to {data[data.length - 1]?.period.split(/[–-]/).slice(-1)[0]?.trim()},
+            {' '}from Thummalapenta to a B.Tech in CSE at VIT University.
+          </motion.p>
+        </motion.header>
+      )}
 
-          <div ref={railRef} className="ej-rail" role="tablist" aria-label="Education stages">
-            {stages.map((stage, index) => {
-              const selected = index === activeIndex;
-              const past = index < activeIndex;
+      <motion.nav
+        layoutRoot
+        aria-label="Education stages"
+        style={{ top: typeof stickyTop === 'number' ? `${stickyTop}px` : stickyTop }}
+        className={cn('ej-nav', isDark ? 'is-dark' : 'is-light')}
+      >
+        <div
+          className="ej-nav-inner"
+          style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr)) 44px` }}
+        >
+          {data.map((item, index) => (
+            <motion.button
+              key={item.id}
+              type="button"
+              aria-current={active === index ? 'step' : undefined}
+              aria-label={`Jump to ${item.stage}, ${item.shortYear}`}
+              initial={still ? 'show' : 'hide'}
+              animate="show"
+              whileTap={still ? undefined : { scale: 0.9 }}
+              onClick={() => {
+                haptic.light();
+                itemRefs.current[index]?.scrollIntoView({ behavior, block: 'start' });
+              }}
+              className={cn('ej-year-button', active === index && 'is-active')}
+            >
+              <span className="ej-year-label">
+                {active === index && <span className="ej-year-pill" />}
+                <span className={cn('ej-year-text', active === index && 'is-active')}>
+                  {item.shortYear}
+                </span>
+              </span>
+            </motion.button>
+          ))}
+          <ProgressRing progress={progress} />
+        </div>
+        <div className={cn('ej-progress-track', hair)}>
+          <motion.div
+            style={{ scaleX: progress }}
+            className={cn('ej-progress-fill', isDark ? 'is-dark' : 'is-light')}
+          />
+        </div>
+      </motion.nav>
+
+      <div className="ej-content">
+        <div ref={trackRef} className="ej-track">
+          <span
+            ref={railRef}
+            aria-hidden="true"
+            style={{ top: spine.top, height: spine.height }}
+            className={cn('ej-rail', isDark ? 'is-dark' : 'is-light')}
+          />
+          <motion.span
+            aria-hidden="true"
+            style={{ top: spine.top, height: spine.height, scaleY: progress }}
+            className={cn('ej-rail-glow', isDark ? 'is-dark' : 'is-light')}
+          />
+          <motion.span
+            aria-hidden="true"
+            style={{ top: spine.top, height: spine.height, scaleY: progress }}
+            className={cn('ej-rail-active', isDark ? 'is-dark' : 'is-light')}
+          />
+          {!still && (
+            <motion.span
+              aria-hidden="true"
+              style={{ top: spine.top, y: cometY }}
+              className={cn('ej-comet', isDark ? 'is-dark' : 'is-light')}
+            >
+              <span />
+            </motion.span>
+          )}
+
+          <ol className="ej-stage-list">
+            {data.map((item, index) => {
               return (
-                <div
-                  key={stage.id}
-                  className="ej-segment"
-                  style={{ flex: `${stage.duration} 1 0%` }}
+                <li
+                  key={item.id}
+                  ref={(element) => { itemRefs.current[index] = element; }}
+                  style={{ scrollMarginTop: `${Number(stickyTop) + 112}px` }}
+                  className="ej-stage"
                 >
-                  <button
-                    ref={(node) => { tabRefs.current[index] = node; }}
-                    type="button"
-                    className={`ej-tab${past ? ' is-past' : ''}`}
-                    role="tab"
-                    aria-selected={selected}
-                    aria-controls="ej-active-stage"
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => {
-                      if (suppressClickRef.current) return;
-                      selectStage(index);
-                    }}
-                    onKeyDown={(event) => handleTabKeyDown(event, index)}
-                    aria-label={`${stage.title}, ${stage.from} to ${stage.to}`}
+                  <MilestoneNode
+                    threshold={thresholds[index] ?? index / Math.max(1, data.length - 1)}
+                    progress={progress}
+                    isDark={isDark}
+                    still={still}
+                    nodeRef={(element) => { nodeRefs.current[index] = element; }}
+                  />
+                  <motion.article
+                    variants={stagger}
+                    initial={still ? 'show' : 'hide'}
+                    whileInView="show"
+                    viewport={{ once: true, amount: 0.15 }}
+                    className="ej-article"
                   >
-                    <span className="ej-tab-index">
-                      {String(index + 1).padStart(2, '0')}
-                      {past && <Check size={9} aria-hidden="true" />}
-                    </span>
-                    <span className="ej-tab-label">{stage.shortLabel}</span>
-                  </button>
-                  <div className="ej-years" aria-hidden="true">
-                    <span>{stage.from}</span>
-                    {index === stages.length - 1 && <span>{stage.to}</span>}
-                  </div>
-                </div>
+                    <motion.p variants={rise} className="ej-period">
+                      <RollingText text={item.period} />
+                    </motion.p>
+                    <motion.p variants={rise} className={cn('ej-stage-label', sub)}>{item.stage}</motion.p>
+                    <motion.h3 variants={rise} className="ej-institution">{item.institution}</motion.h3>
+                    <motion.p variants={rise} className={cn('ej-location', sub)}>
+                      <motion.span
+                        variants={{
+                          hide: { y: -10, opacity: 0 },
+                          show: {
+                            y: 0,
+                            opacity: 1,
+                            transition: { ...SPRING, damping: 12, delay: 0.2 },
+                          },
+                        }}
+                      >
+                        <MapPin size={14} aria-hidden="true" />
+                      </motion.span>
+                      {item.location}
+                    </motion.p>
+
+                    <motion.div variants={rise} className="ej-result-block">
+                      <p className="ej-result"><CountUp value={item.result} still={still} /></p>
+                      {item.highlight && <p className={cn('ej-highlight', sub)}>{item.highlight}</p>}
+                      {item.status && (
+                        <p className={cn('ej-status', hair)}>
+                          <CheckCircle2 size={14} aria-hidden="true" />
+                          {item.status}
+                        </p>
+                      )}
+                    </motion.div>
+
+                    <motion.div variants={rise}>
+                      <StageGraphic
+                        type={item.graphicType}
+                        isDark={isDark}
+                        still={still}
+                        pauseAmbient={pauseAmbient}
+                      />
+                    </motion.div>
+
+                    <motion.p variants={rise} className={cn('ej-description', sub)}>{item.description}</motion.p>
+
+                    {item.checkpoints?.length > 0 && (
+                      <motion.ol variants={stagger} className={cn('ej-checkpoints', hair)}>
+                        {item.checkpoints.map((checkpoint, checkpointIndex) => (
+                          <motion.li variants={rise} key={checkpoint.label} className="ej-checkpoint">
+                            <motion.span variants={pop} className={cn('ej-checkpoint-number', hair)}>
+                              {checkpointIndex + 1}
+                            </motion.span>
+                            <div>
+                              <p className="ej-checkpoint-label">{checkpoint.label}</p>
+                              <p className={cn('ej-checkpoint-detail', sub)}>{checkpoint.detail}</p>
+                            </div>
+                          </motion.li>
+                        ))}
+                      </motion.ol>
+                    )}
+
+                    {item.tags?.length > 0 && (
+                      <motion.ul variants={stagger} className="ej-tags">
+                        {item.tags.map((tag) => (
+                          <motion.li variants={pop} key={tag} className={cn(hair, sub)}>{tag}</motion.li>
+                        ))}
+                      </motion.ul>
+                    )}
+                  </motion.article>
+                </li>
               );
             })}
-          </div>
+          </ol>
         </div>
 
-        <section
-          className="ej-detail"
-          id="ej-active-stage"
-          aria-live="polite"
-          onPointerDown={handleDetailPointerDown}
-          onPointerUp={handleDetailPointerUp}
-          onPointerCancel={() => { swipeRef.current = null; }}
-        >
-          <div className="ej-detail-bar">
-            <span>STAGE <b>{String(activeIndex + 1).padStart(2, '0')}</b> / {String(stages.length).padStart(2, '0')}</span>
-            <div className="ej-controls">
-              <button
-                type="button"
-                id="ej-play"
-                aria-label={playing ? 'Pause the education journey' : 'Play the education journey'}
-                aria-pressed={playing}
-                onClick={togglePlay}
-              >
-                {playing ? <Pause size={13} /> : <Play size={13} />}
-              </button>
-              <button
-                type="button"
-                aria-label="Previous education stage"
-                disabled={activeIndex === 0}
-                onClick={() => selectStage(activeIndex - 1)}
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <button
-                type="button"
-                aria-label="Next education stage"
-                disabled={activeIndex === stages.length - 1}
-                onClick={() => selectStage(activeIndex + 1)}
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-          </div>
-
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={activeStage.id}
-              className="ej-stage-copy"
-              initial={reducedMotion ? false : { opacity: 0, x: direction * 16, y: 7 }}
-              animate={{ opacity: 1, x: 0, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: direction * -12, y: -4 }}
-              transition={reducedMotion ? { duration: 0.01 } : { duration: 0.36, ease: [0.2, 0.9, 0.3, 1] }}
+        <div className="ej-back-top">
+          <motion.button
+            type="button"
+            whileTap={still ? undefined : { scale: 0.94 }}
+            onClick={() => sectionRef.current?.scrollIntoView({ behavior })}
+            className={cn(hair, sub)}
+          >
+            <motion.span
+              animate={still || pauseAmbient ? undefined : { y: [0, -3, 0] }}
+              transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
             >
-              <h3 className="ej-title">{activeStage.title}</h3>
-              <p className="ej-institution">{activeStage.institution}</p>
-
-              <div className="ej-hero">
-                <ScoreGauge stage={activeStage} reducedMotion={reducedMotion} />
-                <dl className="ej-facts">
-                  <div>
-                    <dt>DURATION</dt>
-                    <dd>{activeStage.from} — {activeStage.to} · {activeStage.duration} yrs</dd>
-                  </div>
-                  <div>
-                    <dt>LOCATION</dt>
-                    <dd>{activeStage.location}</dd>
-                  </div>
-                  <div>
-                    <dt>{activeStage.factLabel}</dt>
-                    <dd>{activeStage.factValue}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <p className="ej-description">{activeStage.description}</p>
-              {activeStage.tags.length > 0 && (
-                <div className="ej-tags">
-                  {activeStage.tags.map((tag) => <span key={tag}>{tag}</span>)}
-                </div>
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </section>
-
-        <section className="ej-honors" aria-label="Academic honors and specialization">
-          <div className="ej-honors-title">
-            <span className="ej-honors-icon"><Trophy size={13} aria-hidden="true" /></span>
-            <span>ACADEMIC HONORS &amp; SPECIALIZATION</span>
-          </div>
-          <div className="ej-honors-grid">
-            <div>
-              <b>{cgpaValue} CGPA</b>
-              <span>Top 5% · Convocation Honors</span>
-            </div>
-            <span className="ej-honors-rule" aria-hidden="true" />
-            <div>
-              <b>Data Science</b>
-              <span>AI, ML &amp; Deep Learning Focus</span>
-            </div>
-          </div>
-        </section>
-        <p className="ej-hint">
-          DRAG THE BAR · SWIPE THE PANEL <span>· USE ← →</span>
-        </p>
-      </section>
-
-      {typeof document !== 'undefined' && createPortal(
-        <>
-          <canvas ref={confettiRef} className="ej-confetti-canvas" aria-hidden="true" />
-          <AnimatePresence>
-            {completionOpen && (
-              <motion.div
-                className="ej-completion-overlay"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: reducedMotion ? 0.01 : 0.24 }}
-              >
-                <motion.button
-                  type="button"
-                  className="ej-completion-scrim"
-                  aria-label="Close education completion dialog"
-                  onClick={closeCompletion}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                />
-                <motion.div
-                  ref={completionRef}
-                  className="ej-completion-card"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby={`${modalId}-title`}
-                  aria-describedby={`${modalId}-description`}
-                  tabIndex={-1}
-                  initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.94 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.96 }}
-                  transition={{ duration: reducedMotion ? 0.01 : 0.38, ease: [0.2, 0.9, 0.3, 1] }}
-                >
-                  <span className="ej-completion-badge">
-                    STAGE {String(stages.length).padStart(2, '0')} / {String(stages.length).padStart(2, '0')} · COMPLETE
-                  </span>
-                  <div className="ej-completion-icon" aria-hidden="true">
-                    <CheckCircle2 size={37} strokeWidth={1.6} />
-                  </div>
-                  <h2 id={`${modalId}-title`}>Education completed</h2>
-                  <p id={`${modalId}-description`}>
-                    {finalStage.title} · {finalStage.institution}
-                  </p>
-                  <div className="ej-completion-stats" aria-label="Education summary">
-                    <div>
-                      <b><CompletionCount value={completionYears} reducedMotion={reducedMotion} /></b>
-                      <span>YEARS</span>
-                    </div>
-                    <div>
-                      <b><CompletionCount value={stages.length} reducedMotion={reducedMotion} /></b>
-                      <span>STAGES</span>
-                    </div>
-                    <div>
-                      <b>
-                        {completionCgpa == null
-                          ? '—'
-                          : <CompletionCount value={completionCgpa} decimals={completionCgpaDecimals} reducedMotion={reducedMotion} />}
-                      </b>
-                      <span>CGPA</span>
-                    </div>
-                  </div>
-                  <div className="ej-completion-actions">
-                    <button
-                      type="button"
-                      className="ej-completion-continue"
-                      onClick={closeCompletion}
-                    >
-                      Continue
-                    </button>
-                    <button
-                      type="button"
-                      className="ej-completion-replay"
-                      onClick={replayJourney}
-                    >
-                      Replay journey
-                    </button>
-                  </div>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </>,
-        document.body
-      )}
-    </>
+              <ArrowUp size={16} aria-hidden="true" />
+            </motion.span>
+            Back to top
+          </motion.button>
+        </div>
+      </div>
+    </section>
   );
 }

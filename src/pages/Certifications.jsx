@@ -1,5 +1,6 @@
 import React, { useId, useState, useEffect, useRef, useCallback } from 'react';
-import { ScrollReveal, RollingText } from '../components';
+import ScrollReveal from '../components/ui/ScrollReveal';
+import { RollingText } from '../components/ui/RollingText';
 import { 
   ChevronRight, ChevronDown,
   ShieldCheck, Copy, Check, ArrowRight
@@ -10,6 +11,7 @@ import MultiStateVerificationBadge from '../components/ui/MultiStateVerification
 import CertificationPanel from '../components/CertificationPanel';
 import { certifications as CERTIFICATIONS_DATA } from '../data/certifications';
 import { PRESS_TAP, VARIANTS, VIEWPORT_ONCE, useReducedMotion } from '../styles/motion';
+import { useSectionInView } from '../context/SectionVisibilityContext';
 
 const COLORS = {
   accent: {
@@ -428,15 +430,17 @@ export default function Certifications({ embedMode = false }) {
     },
   ];
 
+  const sectionInView = useSectionInView();
+
   useEffect(() => {
-    if (!isMobile || !mobileAuto) return undefined;
+    if (!isMobile || !mobileAuto || !sectionInView) return undefined;
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       setMobileSelected((current) => (current + 1) % mobileCerts.length);
     }, 4200);
     return () => window.clearInterval(timer);
-  }, [isMobile, mobileAuto, mobileCerts.length]);
+  }, [isMobile, mobileAuto, sectionInView, mobileCerts.length]);
 
   const selectMobileCert = (index) => {
     setMobileAuto(false);

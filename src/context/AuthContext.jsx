@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import {
   setRememberSessionPreference,
@@ -17,24 +17,32 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    let active = true;
+    // Get initial session non-blockingly for public routes
+    supabase.auth.getSession().then(({ data: { session: nextSession } }) => {
+      if (!active) return;
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
       setLoading(false);
+    }).catch(() => {
+      if (active) setLoading(false);
     });
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
       setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  const login = async (email, password, remember = false) => {
+  const login = useCallback(async (email, password, remember = false) => {
     setRememberSessionPreference(remember);
     const res = await supabase.auth.signInWithPassword({ email, password });
     if (res.data?.session) {
@@ -43,26 +51,26 @@ export function AuthProvider({ children }) {
       setSessionLocked(false);
     }
     return res;
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     clearSessionNonce();
     setSessionLocked(false);
     broadcastSecurityEvent('LOGOUT_SESSION');
     return supabase.auth.signOut();
-  };
+  }, []);
 
-  const value = {
+  const value = useMemo(() => ({
     session,
     user,
     loading,
     login,
     logout
-  };
+  }), [session, user, loading, login, logout]);
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {children}
     </AuthContext.Provider>
   );
 }

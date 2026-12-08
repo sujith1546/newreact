@@ -4,9 +4,11 @@ import {
   MapPin, Trophy, Laptop, BookOpen, School, X, Loader2, GraduationCap,
   Award, Calendar, RotateCcw, Sparkles, Check
 } from 'lucide-react';
-import { ScrollReveal, RollingText } from '../components';
+import ScrollReveal from '../components/ui/ScrollReveal';
+import { RollingText } from '../components/ui/RollingText';
 import useRealtimeData from '../hooks/useRealtimeData';
 import MobileEducationJourney from '../components/mobile/MobileEducationJourney';
+import { useTheme } from '../context/ThemeContext';
 
 const iconMap = {
   'School': School,
@@ -333,7 +335,8 @@ function EducationCard({ item, index, activeIndex, flippedIndex, onCardClick, on
   );
 }
 
-export default function Education({ embedMode = false }) {
+export default function Education({ embedMode = false, scrollContainerRef }) {
+  const { theme } = useTheme();
   const { data: rawEducation, loading } = useRealtimeData('education', { orderColumn: 'display_order', ascending: true });
   const [timelineData, setTimelineData] = useState(DEFAULT_EDUCATION);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -1791,69 +1794,77 @@ export default function Education({ embedMode = false }) {
           </div>
         ) : (
           <>
-            <div className="edu-rail">
-              <div className="edu-rail-line-container">
-                <div
-                  className="edu-rail-line-active"
-                  style={{ width: `${(activeIndex / Math.max(1, timelineData.length - 1)) * 100}%` }}
-                ></div>
-              </div>
-              <div className="edu-rail-dots" style={{ gridTemplateColumns: `repeat(${timelineData.length}, 1fr)` }}>
-                {timelineData.map((item, index) => (
-                  <div key={item.id} className="edu-rail-dot-wrap">
-                    {/* Floating Preview Tooltip */}
-                    <div className="edu-rail-dot-tooltip">
-                      <div style={{ fontWeight: '700', marginBottom: '2px' }}>{item.title}</div>
-                      <div style={{ opacity: 0.8, fontSize: '10px' }}>{item.institution}</div>
-                    </div>
-
-                    {/* Clickable node button */}
-                    <button
-                      className={`edu-rail-dot ${index === activeIndex ? 'active' : ''}`}
-                      onClick={() => handleCardClick(index)}
-                      aria-label={`Show ${item.title}`}
-                    >
-                      {index + 1}
-                    </button>
-
-                    {/* Year Label */}
-                    <span
-                      className={`edu-rail-dot-label ${index === activeIndex ? 'active' : ''}`}
-                      onClick={() => handleCardClick(index)}
-                    >
-                      {item?.year ? (item.year.includes(' – ') ? item.year.split(' – ')[1] : item.year) : ''}
-                    </span>
+            {!isMobile && (
+              <>
+                <div className="edu-rail">
+                  <div className="edu-rail-line-container">
+                    <div
+                      className="edu-rail-line-active"
+                      style={{ width: `${(activeIndex / Math.max(1, timelineData.length - 1)) * 100}%` }}
+                    ></div>
                   </div>
-                ))}
-              </div>
-            </div>
+                  <div className="edu-rail-dots" style={{ gridTemplateColumns: `repeat(${timelineData.length}, 1fr)` }}>
+                    {timelineData.map((item, index) => (
+                      <div key={item.id} className="edu-rail-dot-wrap">
+                        {/* Floating Preview Tooltip */}
+                        <div className="edu-rail-dot-tooltip">
+                          <div style={{ fontWeight: '700', marginBottom: '2px' }}>{item.title}</div>
+                          <div style={{ opacity: 0.8, fontSize: '10px' }}>{item.institution}</div>
+                        </div>
 
-            {/* Grid */}
-            <motion.div
-              className="edu-grid"
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-            >
-              {timelineData.map((item, index) => (
-                <EducationCard
-                  key={item.id}
-                  item={item}
-                  index={index}
-                  activeIndex={activeIndex}
-                  flippedIndex={flippedIndex}
-                  onCardClick={handleCardClick}
-                  onFlip={handleFlip}
-                  onClose={() => setFlippedIndex(null)}
-                />
-              ))}
-            </motion.div>
+                        {/* Clickable node button */}
+                        <button
+                          className={`edu-rail-dot ${index === activeIndex ? 'active' : ''}`}
+                          onClick={() => handleCardClick(index)}
+                          aria-label={`Show ${item.title}`}
+                        >
+                          {index + 1}
+                        </button>
 
-            {isMobile && (
-              <MobileEducationJourney items={timelineData} embedMode={embedMode} />
+                        {/* Year Label */}
+                        <span
+                          className={`edu-rail-dot-label ${index === activeIndex ? 'active' : ''}`}
+                          onClick={() => handleCardClick(index)}
+                        >
+                          {item?.year ? (item.year.includes(' – ') ? item.year.split(' – ')[1] : item.year) : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Grid */}
+                <motion.div
+                  className="edu-grid"
+                  variants={containerVariants}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  {timelineData.map((item, index) => (
+                    <EducationCard
+                      key={item.id}
+                      item={item}
+                      index={index}
+                      activeIndex={activeIndex}
+                      flippedIndex={flippedIndex}
+                      onCardClick={handleCardClick}
+                      onFlip={handleFlip}
+                      onClose={() => setFlippedIndex(null)}
+                    />
+                  ))}
+                </motion.div>
+              </>
             )}
 
-
+            {isMobile && (
+              <MobileEducationJourney
+                items={rawEducation?.length ? timelineData : undefined}
+                isDark={theme === 'dark'}
+                stickyTop={0}
+                embedMode={embedMode}
+                scrollContainerRef={scrollContainerRef}
+              />
+            )}
           </>
         )}
       </div>

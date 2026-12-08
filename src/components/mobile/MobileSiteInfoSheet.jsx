@@ -53,7 +53,7 @@ export default function MobileSiteInfoSheet({
   const dragControls = useDragControls();
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  const { dragY, backdropOpacity } = useBottomSheetBehavior({
+  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
     open: isOpen,
     onClose,
     sheetRef,
@@ -126,9 +126,7 @@ export default function MobileSiteInfoSheet({
               dragListener={false}
               dragConstraints={{ top: 0, bottom: 0 }}
               dragElastic={{ top: 0, bottom: 0.45 }}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 90 || info.velocity.y > 460) onClose();
-              }}
+              onDragEnd={handleDragEnd}
             >
               <div
                 className="msi-handle-bar"

@@ -197,6 +197,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
+      includeManifestIcons: false,
       devOptions: {
         enabled: false
       },
@@ -204,8 +205,9 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         navigateFallback: '/index.html',
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5MB limit
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,jpg}'],
+        maximumFileSizeToCacheInBytes: 2 * 1024 * 1024, // Keep mobile precache crisp & lean
+        globPatterns: ['**/*.{js,css,html,ico,svg,avif,webp}'],
+        globIgnores: ['**/Admin*', '**/pdf-*', '**/charts-*'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*(supabase|api).*/i,
@@ -222,7 +224,7 @@ export default defineConfig({
             }
           },
           {
-            urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp)$/i,
+            urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|avif)$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'image-cache',
@@ -266,20 +268,48 @@ export default defineConfig({
   ],
 
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('framer-motion')) return 'motion';
-            if (id.includes('lucide-react') || id.includes('react-icons') || id.includes('@tabler/icons')) return 'icons';
-            if (id.includes('react/') || id.includes('react-dom/') || id.includes('react-router')) return 'vendor';
-            if (id.includes('@supabase')) return 'supabase';
-            if (id.includes('recharts')) return 'charts';
-            if (id.includes('react-pdf')) return 'pdf';
-            if (id.includes('cobe')) return 'globe';
-          }
-        }
-      }
-    }
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor',
+              priority: 40,
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|@remix-run)[\\/]/,
+            },
+            {
+              name: 'motion',
+              priority: 30,
+              test: /[\\/]node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/,
+            },
+            {
+              name: 'icons',
+              priority: 25,
+              test: /[\\/]node_modules[\\/](lucide-react|react-icons|@tabler[\\/]icons)[\\/]/,
+            },
+            {
+              name: 'supabase',
+              priority: 20,
+              test: /[\\/]node_modules[\\/]@supabase[\\/]/,
+            },
+            {
+              name: 'charts',
+              priority: 10,
+              test: /[\\/]node_modules[\\/](recharts|d3-|victory-vendor)[\\/]/,
+            },
+            {
+              name: 'pdf',
+              priority: 10,
+              test: /[\\/]node_modules[\\/](react-pdf|pdfjs-dist)[\\/]/,
+            },
+            {
+              name: 'globe',
+              priority: 10,
+              test: /[\\/]node_modules[\\/]cobe[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   }
 });

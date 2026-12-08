@@ -52,13 +52,16 @@ export default function DottedMap({
   }, []);
 
   const dotsPath = useMemo(() => {
-    const r = Number(dotRadius.toFixed(3));
+    const compactMobile =
+      tier === 'low' || (typeof window !== 'undefined' && window.innerWidth <= 500);
+    const step = compactMobile ? 4 : 2;
+    const r = Number((compactMobile ? dotRadius * 1.28 : dotRadius).toFixed(3));
     const d2 = Number((r * 2).toFixed(3));
     const sx = width / WORLD_BASE_WIDTH;
     const sy = height / WORLD_BASE_HEIGHT;
     const parts = [];
 
-    for (let i = 0; i < WORLD_DOT_COORDS.length; i += 2) {
+    for (let i = 0; i < WORLD_DOT_COORDS.length; i += step) {
       let baseX = WORLD_DOT_COORDS[i];
       if (!stagger) {
         // Align odd staggered rows back to clean column integers when stagger=false
@@ -71,7 +74,7 @@ export default function DottedMap({
     }
 
     return parts.join('');
-  }, [width, height, dotRadius, stagger]);
+  }, [width, height, dotRadius, stagger, tier]);
 
   const projectedMarkers = useMemo(() => {
     return markers.map((marker) => {

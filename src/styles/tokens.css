@@ -227,7 +227,12 @@
 :root[data-tier="low"] .mobile-top-header,
 :root[data-tier="low"] .ms-scrim,
 :root[data-tier="low"] .dsheet-backdrop,
-:root[data-tier="low"] .mcf-sticky-heading {
+:root[data-tier="low"] .mcf-sticky-pill,
+:root[data-tier="low"] .more-overlay-backdrop,
+:root[data-tier="low"] .more-overlay-sheet,
+:root[data-tier="low"] .mobile-status-panel,
+:root[data-tier="low"] .mar-pill,
+:root[data-tier="low"] .msp-pill {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

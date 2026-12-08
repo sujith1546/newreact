@@ -4,7 +4,6 @@
 
 // 1. Layout & Shell Components
 export { default as Sidebar } from './layout/Sidebar';
-export { default as MobileBottomNav } from './layout/MobileBottomNav';
 export { default as AnnouncementBanner } from './layout/AnnouncementBanner';
 export { default as ParticleCanvas } from './layout/ParticleCanvas';
 export { default as SplashScreen } from './layout/SplashScreen';

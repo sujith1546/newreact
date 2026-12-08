@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'framer-motion';
 import { ArrowRight, Layers, Pause, Play, X } from 'lucide-react';
+import useDeviceTier from '../../hooks/useDeviceTier';
+import { useSectionInView } from '../../context/SectionVisibilityContext';
 import {
   SiDocker,
   SiFastapi,
@@ -162,9 +164,9 @@ function StackChip({ item, isSelected, onToggle, isClone = false }) {
 export default function CoreArchitectureStack({ onSelectSection }) {
   const rootRef = useRef(null);
   const reduced = useReducedMotion();
-  // Pure transform: translate3d marquee stays 60fps even on 4-core devices and auto-pauses offscreen;
-  // only honor OS prefers-reduced-motion for collapsing to a static grid.
-  const forceStatic = reduced;
+  const tier = useDeviceTier();
+  const sectionInView = useSectionInView();
+  const forceStatic = reduced || tier === 'low';
 
   const [isOffscreen, setIsOffscreen] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
@@ -200,7 +202,7 @@ export default function CoreArchitectureStack({ onSelectSection }) {
     ? ALL_ITEMS.find((entry) => entry.id === selectedId) || null
     : null;
 
-  const isPausedState = userPaused || isOffscreen || Boolean(selectedItem) || focusPaused;
+  const isPausedState = userPaused || isOffscreen || !sectionInView || Boolean(selectedItem) || focusPaused;
 
   return (
     <section

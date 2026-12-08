@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'framer-motion';
 import {
@@ -57,6 +57,19 @@ export default function MobileNavDrawer({
   const drawerRef = useRef(null);
   const { isModuleEnabled, notifyModuleDisabled } = useModuleStatus();
   const { getSectionOrder } = usePersona();
+  const [liveSection, setLiveSection] = useState(activeSection);
+
+  useEffect(() => {
+    setLiveSection(activeSection);
+  }, [activeSection]);
+
+  useEffect(() => {
+    const onSectionChange = (e) => {
+      if (e?.detail) setLiveSection(e.detail);
+    };
+    window.addEventListener('mcf-active-section', onSectionChange);
+    return () => window.removeEventListener('mcf-active-section', onSectionChange);
+  }, []);
 
   useBottomSheetBehavior({
     open: isOpen,
@@ -125,7 +138,19 @@ export default function MobileNavDrawer({
             >
             <header className="mnd-head">
               <div className="mnd-brand-row">
-                <img src="/profile_photo.png" alt="Sujith Thota" className="mnd-avatar" />
+                <picture style={{ display: 'block', lineHeight: 0, flexShrink: 0 }}>
+                  <source srcSet="/profile_photo.avif" type="image/avif" />
+                  <source srcSet="/profile_photo.webp" type="image/webp" />
+                  <img
+                    src="/profile_photo.png"
+                    alt="Sujith Thota"
+                    className="mnd-avatar"
+                    width={40}
+                    height={40}
+                    loading="eager"
+                    decoding="sync"
+                  />
+                </picture>
                 <div className="mnd-brand-copy">
                   <span className="mnd-brand-name">Sujith Thota</span>
                   <span className="mnd-brand-status">
@@ -187,7 +212,7 @@ export default function MobileNavDrawer({
                 <span className="mnd-group-label">Directory</span>
                 <nav className="mnd-dir-list" aria-label="Portfolio sections">
                   {directoryItems.map((item) => {
-                    const isActive = activeSection === item.id;
+                    const isActive = liveSection === item.id;
                     const locked = item.moduleKey && !isModuleEnabled(item.moduleKey);
 
                     return (

@@ -8,6 +8,7 @@ import {
   useVelocity,
 } from 'framer-motion';
 import { useReducedMotion } from '../../styles/motion';
+import useDeviceTier from '../../hooks/useDeviceTier';
 import './ScrollVelocity.css';
 
 export function wrap(min, max, v) {
@@ -91,6 +92,7 @@ function ScrollVelocityRowImpl({
   ...props
 }) {
   const reducedMotion = useReducedMotion();
+  const tier = useDeviceTier();
   const containerRef = useRef(null);
   const blockRef = useRef(null);
   const [numCopies, setNumCopies] = useState(3);
@@ -167,6 +169,7 @@ function ScrollVelocityRowImpl({
   useAnimationFrame((_, delta) => {
     if (
       reducedMotion ||
+      tier === 'low' ||
       pausedRef.current ||
       !isInViewRef.current ||
       !isPageVisibleRef.current

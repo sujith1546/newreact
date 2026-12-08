@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSupabasePresence } from '../hooks/useSupabasePresence';
 
 const IslandContext = createContext();
@@ -155,21 +155,34 @@ export function IslandProvider({ children }) {
     setIsHudOpen(false);
   }, []);
 
+  const value = useMemo(() => ({
+    islandState,
+    triggerIsland,
+    triggerStepProgress,
+    closeIsland,
+    isHudOpen,
+    toggleHud,
+    closeHud,
+    visitorCount,
+    isEqualizerActive,
+    setIsEqualizerActive,
+    aiStatus,
+    setAiStatus
+  }), [
+    islandState,
+    triggerIsland,
+    triggerStepProgress,
+    closeIsland,
+    isHudOpen,
+    toggleHud,
+    closeHud,
+    visitorCount,
+    isEqualizerActive,
+    aiStatus,
+  ]);
+
   return (
-    <IslandContext.Provider value={{
-      islandState,
-      triggerIsland,
-      triggerStepProgress,
-      closeIsland,
-      isHudOpen,
-      toggleHud,
-      closeHud,
-      visitorCount,
-      isEqualizerActive,
-      setIsEqualizerActive,
-      aiStatus,
-      setAiStatus
-    }}>
+    <IslandContext.Provider value={value}>
       {children}
     </IslandContext.Provider>
   );

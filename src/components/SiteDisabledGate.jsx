@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { supabase, safeRemoveChannel } from '../lib/supabaseClient';
 import { Lock, ArrowRight, Activity, ShieldCheck } from 'lucide-react';
+import { prefetchTable, subscribeTableRealtime } from '../hooks/useRealtimeData';
 import { Link } from 'react-router-dom';
 import MaintenancePage from './MaintenancePage';
 import '../styles/maintenance.css';
@@ -49,13 +49,16 @@ export function useSiteStatus() {
       maintMsg:       localStorage.getItem('pcms_maint_msg')       || '',
     });
 
-    // Full DB load — authoritative. Writes to localStorage then calls syncLocal.
-    async function loadDB() {
+    // Shared DB load — reuses unified site_settings cache & in-flight promise
+    async function loadDB(revalidate = false) {
+      if (typeof document !== 'undefined' && document.hidden) return;
       try {
-        const { data } = await supabase
-          .from('site_settings')
-          .select('site_disabled, site_disabled_reason, site_disabled_at, maintenance_enabled, maintenance_enabled_at, maintenance_eta, maintenance_message')
-          .limit(1).single();
+        const res = await prefetchTable('site_settings', {
+          single: true,
+          filter: { column: 'id', value: 1 },
+          revalidate,
+        });
+        const data = res?.data;
         if (!data) return;
         localStorage.setItem('pcms_site_disabled',        String(!!data.site_disabled));
         localStorage.setItem('pcms_site_disabled_reason', data.site_disabled_reason  || '');
@@ -68,51 +71,49 @@ export function useSiteStatus() {
       } catch (_) { /* leave cached localStorage value */ }
     }
 
-    loadDB();
+    loadDB(false);
+
+    const onVisibility = () => {
+      if (!document.hidden) loadDB(true);
+    };
 
     // Same-browser events
     window.addEventListener('storage',            syncLocal);
     window.addEventListener('pcms_lock_changed',  syncLocal);
-    document.addEventListener('visibilitychange', loadDB);
+    document.addEventListener('visibilitychange', onVisibility);
 
-    // Supabase Realtime — cross-browser / Vercel production.
-    // Unique channel name per visitor so everyone gets the event independently.
-    const channelName = `site_status_${Math.random().toString(36).slice(2, 10)}`;
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'site_settings' }, (payload) => {
-        const row = payload?.new;
-        if (!row) return;
-        localStorage.setItem('pcms_site_disabled',        String(!!row.site_disabled));
-        localStorage.setItem('pcms_site_disabled_reason', row.site_disabled_reason   || '');
-        localStorage.setItem('pcms_site_disabled_at',     row.site_disabled_at       || '');
-        localStorage.setItem('pcms_maint_enabled',        String(!!row.maintenance_enabled));
-        localStorage.setItem('pcms_maint_at',             row.maintenance_enabled_at  || '');
-        localStorage.setItem('pcms_maint_eta',            String(row.maintenance_eta ?? 20));
-        localStorage.setItem('pcms_maint_msg',            row.maintenance_message     || '');
-        // Direct setStatus — works cross-browser without relying on localStorage read latency
-        setStatus({
-          loading:        false,
-          siteDisabled:   !!row.site_disabled,
-          disabledReason: row.site_disabled_reason || 'Access to this website has been disabled by the administrator.',
-          disabledAt:     row.site_disabled_at     || null,
-          maintenance:    !!row.maintenance_enabled,
-          maintAt:        row.maintenance_enabled_at || null,
-          maintEta:       row.maintenance_eta ?? 20,
-          maintMsg:       row.maintenance_message || '',
-        });
-      })
-      .subscribe();
+    // Shared Realtime subscriber — no duplicate channel allocation
+    const unsubscribeRealtime = subscribeTableRealtime('site_settings', (payload) => {
+      const row = payload?.new;
+      if (!row) return;
+      localStorage.setItem('pcms_site_disabled',        String(!!row.site_disabled));
+      localStorage.setItem('pcms_site_disabled_reason', row.site_disabled_reason   || '');
+      localStorage.setItem('pcms_site_disabled_at',     row.site_disabled_at       || '');
+      localStorage.setItem('pcms_maint_enabled',        String(!!row.maintenance_enabled));
+      localStorage.setItem('pcms_maint_at',             row.maintenance_enabled_at  || '');
+      localStorage.setItem('pcms_maint_eta',            String(row.maintenance_eta ?? 20));
+      localStorage.setItem('pcms_maint_msg',            row.maintenance_message     || '');
+      setStatus({
+        loading:        false,
+        siteDisabled:   !!row.site_disabled,
+        disabledReason: row.site_disabled_reason || 'Access to this website has been disabled by the administrator.',
+        disabledAt:     row.site_disabled_at     || null,
+        maintenance:    !!row.maintenance_enabled,
+        maintAt:        row.maintenance_enabled_at || null,
+        maintEta:       row.maintenance_eta ?? 20,
+        maintMsg:       row.maintenance_message || '',
+      });
+    });
 
-    // Polling fallback — safety net if Supabase Realtime is not enabled on site_settings table.
-    const poll = setInterval(loadDB, 10_000);
+    // Infrequent 60s safety fallback only when tab is active
+    const poll = setInterval(() => loadDB(true), 60_000);
 
     return () => {
       window.removeEventListener('storage',            syncLocal);
       window.removeEventListener('pcms_lock_changed',  syncLocal);
-      document.removeEventListener('visibilitychange', loadDB);
+      document.removeEventListener('visibilitychange', onVisibility);
       clearInterval(poll);
-      safeRemoveChannel(channel);
+      unsubscribeRealtime();
     };
   }, []);
 

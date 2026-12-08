@@ -18,10 +18,73 @@ import { subscribeToRealtimeSync } from '../lib/broadcastSyncEngine';
  */
 export const globalDataCache = {};
 export const fetchPromises = {};
+export const fetchTimestamps = {};
 
-// Intelligent Automated Image Preloader
+const CACHE_FRESH_MS = 15_000;
+const TABLE_CHANNEL_REGISTRY = new Map();
+let tableChannelSeq = 0;
+
+/**
+ * Shared reference-counted Realtime subscriber per Supabase table so N consumers
+ * reuse a single WebSocket channel instead of opening duplicate subscriptions.
+ */
+export function subscribeTableRealtime(table, callback) {
+  if (!table || typeof callback !== 'function') return () => {};
+
+  let entry = TABLE_CHANNEL_REGISTRY.get(table);
+  if (!entry) {
+    entry = {
+      channel: null,
+      subscribers: new Set(),
+      timerId: null,
+    };
+    TABLE_CHANNEL_REGISTRY.set(table, entry);
+  }
+
+  entry.subscribers.add(callback);
+
+  if (!entry.channel && !entry.timerId) {
+    entry.timerId = setTimeout(() => {
+      entry.timerId = null;
+      if (entry.subscribers.size === 0) return;
+      entry.channel = supabase
+        .channel(`shared_${table}_${++tableChannelSeq}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
+          entry.subscribers.forEach((fn) => {
+            try {
+              fn(payload);
+            } catch (_) {}
+          });
+        })
+        .subscribe((status) => {
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            // Silently fallback to cached/REST data
+          }
+        });
+    }, 50);
+  }
+
+  return () => {
+    entry.subscribers.delete(callback);
+    if (entry.subscribers.size === 0) {
+      if (entry.timerId) {
+        clearTimeout(entry.timerId);
+        entry.timerId = null;
+      }
+      if (entry.channel) {
+        safeRemoveChannel(entry.channel);
+        entry.channel = null;
+      }
+      TABLE_CHANNEL_REGISTRY.delete(table);
+    }
+  };
+}
+
+// Intelligent Automated Image Preloader (skipped on mobile viewports & data-saver)
 function preloadImagesFromData(data) {
-  if (!data) return;
+  if (!data || typeof window === 'undefined') return;
+  const saveData = Boolean(navigator?.connection?.saveData);
+  if (window.innerWidth <= 900 || saveData) return;
   const extractUrls = (obj) => {
     if (typeof obj === 'string') {
       // Catch standard images and Supabase storage URLs
@@ -69,6 +132,7 @@ export async function prefetchTable(table, options = {}) {
     orderColumn = 'id',
     ascending = true,
     filter = null,
+    revalidate = true,
   } = options;
 
   const cacheKey = `${table}_${JSON.stringify({ select, single, orderColumn, ascending, filter })}`;
@@ -81,6 +145,11 @@ export async function prefetchTable(table, options = {}) {
   }
 
   if (globalDataCache[cacheKey] !== undefined) {
+    const isFresh = Date.now() - (fetchTimestamps[cacheKey] || 0) < CACHE_FRESH_MS;
+    if (!revalidate || isFresh) {
+      return { data: globalDataCache[cacheKey], error: null };
+    }
+
     // Silent background revalidation
     if (!fetchPromises[cacheKey]) {
       const t0 = performance.now();
@@ -100,6 +169,7 @@ export async function prefetchTable(table, options = {}) {
         }
         if (!error && data) {
           globalDataCache[cacheKey] = data;
+          fetchTimestamps[cacheKey] = Date.now();
           setStorageCache(cacheKey, data);
           preloadImagesFromData(data);
         }
@@ -110,7 +180,7 @@ export async function prefetchTable(table, options = {}) {
         return { data: globalDataCache[cacheKey] || (single ? null : []), error: null };
       });
     }
-    return globalDataCache[cacheKey];
+    return { data: globalDataCache[cacheKey], error: null };
   }
   
   if (fetchPromises[cacheKey]) return fetchPromises[cacheKey];
@@ -132,6 +202,7 @@ export async function prefetchTable(table, options = {}) {
     }
     if (!error && data) {
       globalDataCache[cacheKey] = data;
+      fetchTimestamps[cacheKey] = Date.now();
       setStorageCache(cacheKey, data);
       preloadImagesFromData(data);
     }
@@ -173,7 +244,20 @@ export default function useRealtimeData(table, options = {}) {
   useEffect(() => {
     let isMounted = true;
 
-    async function fetchData() {
+    async function fetchData(force = false) {
+      const hasFreshCache =
+        !force &&
+        globalDataCache[cacheKey] !== undefined &&
+        Date.now() - (fetchTimestamps[cacheKey] || 0) < CACHE_FRESH_MS;
+
+      if (hasFreshCache) {
+        if (isMounted) {
+          setData(globalDataCache[cacheKey]);
+          setLoading(false);
+        }
+        return;
+      }
+
       // Don't trigger loading state if we already have cached data (Stale-While-Revalidate)
       if (globalDataCache[cacheKey] === undefined) {
         setLoading(true);
@@ -198,6 +282,8 @@ export default function useRealtimeData(table, options = {}) {
         fetchPromises[cacheKey] = query.then(({ data, error }) => {
           if (!error) {
             globalDataCache[cacheKey] = data;
+            fetchTimestamps[cacheKey] = Date.now();
+            setStorageCache(cacheKey, data);
             preloadImagesFromData(data); // Automatically cache images
           } else if (error.code === '42501' || error.status === 403 || error.message?.includes('permission denied')) {
             // Silently suppress RLS permission denied errors
@@ -226,6 +312,7 @@ export default function useRealtimeData(table, options = {}) {
             result = fbData;
             fetchError = null;
             globalDataCache[cacheKey] = fbData;
+            fetchTimestamps[cacheKey] = Date.now();
           }
         } catch (e) {}
       }
@@ -248,18 +335,9 @@ export default function useRealtimeData(table, options = {}) {
 
     fetchData();
 
-    if (disableRealtime) return;
-
-    let channel = null;
-
-    // Small delay to avoid React StrictMode rapid mount/unmount WebSocket abort
-    const subTimeout = setTimeout(() => {
-      if (!isMounted) return;
-
-      const channelName = `public:${table}-${Math.random().toString(36).substring(7)}`;
-      channel = supabase
-        .channel(channelName)
-        .on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
+    const unsubscribeTableRealtime = disableRealtime
+      ? () => {}
+      : subscribeTableRealtime(table, (payload) => {
           if (!isMounted) return;
 
           const { eventType, new: newRow, old: oldRow } = payload;
@@ -291,6 +369,7 @@ export default function useRealtimeData(table, options = {}) {
 
             // Keep globalDataCache in sync so newly-mounted components read fresh data.
             globalDataCache[cacheKey] = nextData;
+            fetchTimestamps[cacheKey] = Date.now();
             // Also update the localStorage SWR cache so page refreshes are fast.
             setStorageCache(cacheKey, nextData);
 
@@ -305,20 +384,15 @@ export default function useRealtimeData(table, options = {}) {
               } catch (_) {}
             }
           }, 0);
-        })
-        .subscribe((status) => {
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            // Silently fallback to cached/REST data
-          }
         });
-    }, 50);
 
     const handleForceRefresh = () => {
       if (isMounted) {
         delete globalDataCache[cacheKey];
+        delete fetchTimestamps[cacheKey];
         delete fetchPromises[cacheKey];
         setTimeout(() => {
-          if (isMounted) fetchData();
+          if (isMounted) fetchData(true);
         }, 0);
       }
     };
@@ -326,9 +400,10 @@ export default function useRealtimeData(table, options = {}) {
     const unsubscribeBroadcast = subscribeToRealtimeSync((msg) => {
       if (isMounted && (msg.table === table || !msg.table)) {
         delete globalDataCache[cacheKey];
+        delete fetchTimestamps[cacheKey];
         delete fetchPromises[cacheKey];
         setTimeout(() => {
-          if (isMounted) fetchData();
+          if (isMounted) fetchData(true);
         }, 0);
       }
     });
@@ -390,8 +465,7 @@ export default function useRealtimeData(table, options = {}) {
 
     return () => {
       isMounted = false;
-      clearTimeout(subTimeout);
-      safeRemoveChannel(channel);
+      unsubscribeTableRealtime();
       window.removeEventListener('pcms_force_refresh', handleForceRefresh);
       window.removeEventListener('pcms_data_updated', handleDataUpdated);
       if (typeof unsubscribeBroadcast === 'function') unsubscribeBroadcast();

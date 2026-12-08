@@ -1,28 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { LazyMotion, domAnimation, MotionConfig } from 'framer-motion';
 import { useTheme } from '../context/ThemeContext';
 import useDeviceTier from '../hooks/useDeviceTier';
+import useStickyOpen from '../hooks/useStickyOpen';
 import AppProviders from './AppProviders';
 import AppRoutes from './routes';
-import {
-  DynamicIsland,
-  DevToolsDetector,
-  SEOHelmet,
-  AnnouncementBanner,
-  SplashScreen,
-} from '../components';
+import DynamicIsland from '../components/layout/DynamicIsland';
+import DevToolsDetector from '../components/dev/DevToolsDetector';
+import SEOHelmet from '../components/layout/SEOHelmet';
+import AnnouncementBanner from '../components/layout/AnnouncementBanner';
 import { trackPageView } from '../lib/analyticsTracker';
 import { prefetchTable } from '../hooks/useRealtimeData';
-import PWAInstallPrompt from '../components/widgets/PWAInstallPrompt';
 import SiteDisabledGate from '../components/SiteDisabledGate';
-import AdminLoginModal from '../components/admin/AdminLoginModal';
 import { useDevSecurityShield } from '../hooks/useDevSecurityShield';
 import useSeoMeta from '../hooks/useSeoMeta';
 import ErrorBoundary from '../shared/feedback/ErrorBoundary';
 
+const SplashScreen = lazy(() => import('../components/layout/SplashScreen'));
+const PWAInstallPrompt = lazy(() => import('../components/widgets/PWAInstallPrompt'));
+const AdminLoginModal = lazy(() => import('../components/admin/AdminLoginModal'));
+
 function GlobalAdminModal() {
   const [isOpen, setIsOpen] = useState(false);
+  const shouldMount = useStickyOpen(isOpen);
 
   useEffect(() => {
     const handleOpen = () => setIsOpen(true);
@@ -40,7 +41,13 @@ function GlobalAdminModal() {
     };
   }, []);
 
-  return <AdminLoginModal isOpen={isOpen} onClose={() => setIsOpen(false)} />;
+  if (!shouldMount) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <AdminLoginModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
+    </Suspense>
+  );
 }
 
 function RoutedAppShell() {
@@ -79,8 +86,10 @@ function AppContent() {
     window.location.search.includes('preview=mobile') || 
     window.location.search.includes('sim=1')
   );
-  const [appReady, setAppReady] = useState(isSim);
-  const [showContent, setShowContent] = useState(isSim);
+  const isMobileInitial = typeof window !== 'undefined' && window.innerWidth <= 900;
+  const skipSplash = isSim || isMobileInitial;
+  const [appReady, setAppReady] = useState(skipSplash);
+  const [showContent, setShowContent] = useState(skipSplash);
   useDevSecurityShield();
   useSeoMeta();
 
@@ -95,8 +104,9 @@ function AppContent() {
       }
     };
 
-    if (isSim) {
+    if (skipSplash) {
       forceUnlock();
+      prefetchTable('site_settings', { single: true, filter: { column: 'id', value: 1 } }).catch(() => {});
       return () => { mounted = false; };
     }
 
@@ -111,13 +121,14 @@ function AppContent() {
         const effectiveType = conn?.effectiveType || '4g';
         const saveData = conn?.saveData || false;
         const isFastNetwork = effectiveType === '4g' && !saveData;
+        const isMobileViewport = window.innerWidth <= 900;
 
         // Core required data
         const corePromises = [
           prefetchTable('site_settings', { single: true, filter: { column: 'id', value: 1 } })
         ];
 
-        if (isFastNetwork) {
+        if (isFastNetwork && !isMobileViewport) {
           corePromises.push(
             prefetchTable('projects', { orderColumn: 'created_at', ascending: true }),
             prefetchTable('experience', { orderColumn: 'display_order', ascending: true }),
@@ -147,18 +158,19 @@ function AppContent() {
         clearTimeout(safetyTimer);
         forceUnlock();
 
-        // Silent Background Prefetching
-        setTimeout(async () => {
-          try {
-            await Promise.all([
-              prefetchTable('projects', { orderColumn: 'created_at', ascending: true }),
-              prefetchTable('experience', { orderColumn: 'display_order', ascending: true }),
-              prefetchTable('skills', { orderColumn: 'order_index', ascending: true }),
-              prefetchTable('education', { orderColumn: 'display_order', ascending: true }),
-              prefetchTable('certifications', { orderColumn: 'display_order', ascending: true })
-            ]);
-          } catch (err) {}
-        }, 800);
+        if (window.innerWidth > 900) {
+          setTimeout(async () => {
+            try {
+              await Promise.all([
+                prefetchTable('projects', { orderColumn: 'created_at', ascending: true }),
+                prefetchTable('experience', { orderColumn: 'display_order', ascending: true }),
+                prefetchTable('skills', { orderColumn: 'order_index', ascending: true }),
+                prefetchTable('education', { orderColumn: 'display_order', ascending: true }),
+                prefetchTable('certifications', { orderColumn: 'display_order', ascending: true })
+              ]);
+            } catch (err) {}
+          }, 800);
+        }
       }
     }
     
@@ -168,12 +180,16 @@ function AppContent() {
       mounted = false;
       clearTimeout(safetyTimer);
     };
-  }, [isSim]);
+  }, [skipSplash]);
 
   return (
     <LazyMotion features={domAnimation}>
-      <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
-        <SplashScreen isReady={appReady} />
+      <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
+        {!skipSplash && (
+          <Suspense fallback={null}>
+            <SplashScreen isReady={appReady} />
+          </Suspense>
+        )}
 
         {showContent && (
           <BrowserRouter>
@@ -181,7 +197,11 @@ function AppContent() {
               <AnnouncementBanner />
               <DynamicIsland />
               <DevToolsDetector />
-              <PWAInstallPrompt />
+              {!isMobileInitial && (
+                <Suspense fallback={null}>
+                  <PWAInstallPrompt />
+                </Suspense>
+              )}
               <ErrorBoundary>
                 <RoutedAppShell />
               </ErrorBoundary>

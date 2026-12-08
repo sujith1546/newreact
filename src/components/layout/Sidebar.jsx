@@ -5,22 +5,29 @@ import { QrCode, Download, MapPin, Loader2, CheckCircle, FileText, Eye, X, Cpu, 
 import { motion, AnimatePresence } from 'framer-motion';
 const ResumeQuickLook = lazy(() => import('../widgets/ResumeQuickLook'));
 import { useLocalTime } from '../../hooks/useLocalTime';
-import QRModal from '../widgets/QRModal';
+import useStickyOpen from '../../hooks/useStickyOpen';
 import { useTheme } from '../../context/ThemeContext';
 import { usePersona } from '../../context/PersonaContext';
 import useRealtimeData from '../../hooks/useRealtimeData';
 import useModuleStatus from '../../hooks/useModuleStatus';
 import { useIsland } from '../../context/IslandContext';
 import { FaGithub } from 'react-icons/fa';
-import SystemDiagnostics from '../dev/SystemDiagnostics';
-import EmailModal from '../widgets/EmailModal';
-import GitHubCommitsModal from '../widgets/GitHubCommitsModal';
-import UpdatesModal from '../widgets/UpdatesModal';
-import MobilePreviewModal from '../widgets/MobilePreviewModal';
-import CraftedWithLoveModal from '../widgets/CraftedWithLoveModal';
-import ScheduleUpcomingModal from '../widgets/ScheduleUpcomingModal';
 import { useSupabasePresence } from '../../hooks/useSupabasePresence';
 import { useAuth } from '../../context/AuthContext';
+
+const QRModal = lazy(() => import('../widgets/QRModal'));
+const SystemDiagnostics = lazy(() => import('../dev/SystemDiagnostics'));
+const EmailModal = lazy(() => import('../widgets/EmailModal'));
+const GitHubCommitsModal = lazy(() => import('../widgets/GitHubCommitsModal'));
+const UpdatesModal = lazy(() => import('../widgets/UpdatesModal'));
+const MobilePreviewModal = lazy(() => import('../widgets/MobilePreviewModal'));
+const CraftedWithLoveModal = lazy(() => import('../widgets/CraftedWithLoveModal'));
+const ScheduleUpcomingModal = lazy(() => import('../widgets/ScheduleUpcomingModal'));
+
+function SidebarClock() {
+  const localTime = useLocalTime();
+  return <span>Vellore, India · {localTime}</span>;
+}
 
 function GmailIcon({ size = 20 }) {
   return (
@@ -91,7 +98,6 @@ export default function Sidebar({ activeSection, onNavClick }) {
   const baseItems = NAV_ITEMS_DEF;
   const NAV_ITEMS = getSectionOrder(baseItems);
 
-  const localTime = useLocalTime();
   const { theme, toggleTheme } = useTheme();
   const [qrOpen, setQrOpen] = useState(false);
   const [toastStatus, setToastStatus] = useState(null); // null, 'packaging', 'ready'
@@ -104,6 +110,15 @@ export default function Sidebar({ activeSection, onNavClick }) {
   const [isMobilePreviewOpen, setIsMobilePreviewOpen] = useState(false);
   const [isCraftedModalOpen, setIsCraftedModalOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+
+  const stickyQr = useStickyOpen(qrOpen);
+  const stickyDiag = useStickyOpen(isDiagnosticsOpen);
+  const stickyEmail = useStickyOpen(isEmailOpen);
+  const stickyGithub = useStickyOpen(isGithubModalOpen);
+  const stickyUpdates = useStickyOpen(isUpdatesModalOpen);
+  const stickyMobilePreview = useStickyOpen(isMobilePreviewOpen);
+  const stickyCrafted = useStickyOpen(isCraftedModalOpen);
+  const stickySchedule = useStickyOpen(isScheduleModalOpen);
   const location = useLocation();
   const navigate = useNavigate();
   const isMainPage = location.pathname === '/';
@@ -234,12 +249,16 @@ export default function Sidebar({ activeSection, onNavClick }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-avatar-container">
-        <img src="/profile_photo.png" alt="Sujith Thota" />
+        <picture>
+          <source srcSet="/profile_photo.avif" type="image/avif" />
+          <source srcSet="/profile_photo.webp" type="image/webp" />
+          <img src="/profile_photo.png" alt="Sujith Thota" width={120} height={120} decoding="async" />
+        </picture>
       </div>
       <h2>Sujith Thota</h2>
       <p className="sidebar-title" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "5px", flexWrap: "wrap" }}>
         <MapPin size={13} />
-        <span>Vellore, India · {localTime}</span>
+        <SidebarClock />
       </p>
 
       <ul>
@@ -653,7 +672,7 @@ export default function Sidebar({ activeSection, onNavClick }) {
           type="button"
           className={`social-icon-box ${isScheduleModalOpen ? 'active' : ''}`}
           onClick={() => setIsScheduleModalOpen(true)}
-          title={`Book 1:1 Call with Sujith (${localTime})`}
+          title="Book 1:1 Call with Sujith"
           aria-label="Book 1:1 Call"
           style={{
             cursor: 'pointer',
@@ -733,13 +752,27 @@ export default function Sidebar({ activeSection, onNavClick }) {
         </button>
       </div>
 
-      <SystemDiagnostics open={isDiagnosticsOpen} onClose={() => setIsDiagnosticsOpen(false)} />
-      <EmailModal isOpen={isEmailOpen} onClose={() => setIsEmailOpen(false)} />
-      <GitHubCommitsModal isOpen={isGithubModalOpen} onClose={() => setIsGithubModalOpen(false)} />
-      <UpdatesModal isOpen={isUpdatesModalOpen} onClose={() => setIsUpdatesModalOpen(false)} />
-      <MobilePreviewModal isOpen={isMobilePreviewOpen} onClose={() => setIsMobilePreviewOpen(false)} />
-      <CraftedWithLoveModal isOpen={isCraftedModalOpen} onClose={() => setIsCraftedModalOpen(false)} />
-      <ScheduleUpcomingModal isOpen={isScheduleModalOpen} onClose={() => setIsScheduleModalOpen(false)} />
+      <Suspense fallback={null}>
+        {stickyDiag && <SystemDiagnostics open={isDiagnosticsOpen} onClose={() => setIsDiagnosticsOpen(false)} />}
+        {stickyEmail && <EmailModal isOpen={isEmailOpen} onClose={() => setIsEmailOpen(false)} />}
+        {stickyGithub && <GitHubCommitsModal isOpen={isGithubModalOpen} onClose={() => setIsGithubModalOpen(false)} />}
+        {stickyUpdates && <UpdatesModal isOpen={isUpdatesModalOpen} onClose={() => setIsUpdatesModalOpen(false)} />}
+        {stickyMobilePreview && <MobilePreviewModal isOpen={isMobilePreviewOpen} onClose={() => setIsMobilePreviewOpen(false)} />}
+        {stickyCrafted && <CraftedWithLoveModal isOpen={isCraftedModalOpen} onClose={() => setIsCraftedModalOpen(false)} />}
+        {stickySchedule && <ScheduleUpcomingModal isOpen={isScheduleModalOpen} onClose={() => setIsScheduleModalOpen(false)} />}
+        {stickyQr && (
+          <QRModal 
+            isOpen={qrOpen} 
+            onClose={() => setQrOpen(false)} 
+            shareUrl={typeof window !== 'undefined' ? window.location.href : ''}
+            title="Share your portfolio"
+            contactName="Sujith Thota"
+            contactRole="Data Science Enthusiast · VIT"
+            contactEmail="sujithreddy1546@gmail.com"
+            contactPhone="+918501889996"
+          />
+        )}
+      </Suspense>
 
       {/* Build Tag Footer */}
       <div className="sidebar-build-tag">
@@ -751,17 +784,6 @@ export default function Sidebar({ activeSection, onNavClick }) {
       <p className="sidebar-copyright">
         &copy; {new Date().getFullYear()} All Rights Reserved Sujith
       </p>
-
-      <QRModal 
-        isOpen={qrOpen} 
-        onClose={() => setQrOpen(false)} 
-        shareUrl={typeof window !== 'undefined' ? window.location.href : ''}
-        title="Share your portfolio"
-        contactName="Sujith Thota"
-        contactRole="Data Science Enthusiast · VIT"
-        contactEmail="sujithreddy1546@gmail.com"
-        contactPhone="+918501889996"
-      />
     </aside>
   );
 }

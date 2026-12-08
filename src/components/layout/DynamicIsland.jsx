@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useLocation } from 'react-router-dom';
 import { useIsland } from '../../context/IslandContext';
 import { useTheme } from '../../context/ThemeContext';
 import useRealtimeData from '../../hooks/useRealtimeData';
+import useDeviceTier from '../../hooks/useDeviceTier';
+import { useReducedMotion } from '../../styles/motion';
 import { Sparkles, Command, FileText, Sun, Moon, ShieldCheck, Zap, X, Users, Volume2, Search, Mail, Clock, Check, ExternalLink } from 'lucide-react';
 
 const SPRING_TRANSITION = {
@@ -13,83 +16,92 @@ const SPRING_TRANSITION = {
 };
 
 const FADE_BLUR_VARIANTS = {
-  initial: { opacity: 0, scale: 0.88, filter: 'blur(6px)', y: -2 },
-  animate: { opacity: 1, scale: 1, filter: 'blur(0px)', y: 0 },
-  exit: { opacity: 0, scale: 0.88, filter: 'blur(6px)', y: 2 },
+  initial: { opacity: 0, scale: 0.92, y: -2 },
+  animate: { opacity: 1, scale: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.92, y: 2 },
 };
 
 const BARS_CONFIG = [
-  { x: 0.5, min: 3, max: 10, duration: 1600, delay: 0, color: '#e8e8ec' },
-  { x: 6, min: 3, max: 12, duration: 1400, delay: 180, color: '#5DCAA5' },
-  { x: 11.5, min: 3, max: 9, duration: 1800, delay: 360, color: '#e8e8ec' },
-  { x: 17, min: 3, max: 11, duration: 1500, delay: 540, color: '#e8e8ec' },
+  { duration: 1.6, delay: 0, color: '#e8e8ec' },
+  { duration: 1.4, delay: 0.18, color: '#5DCAA5' },
+  { duration: 1.8, delay: 0.36, color: '#e8e8ec' },
+  { duration: 1.5, delay: 0.54, color: '#e8e8ec' },
 ];
 
-const WaveformSVG = ({ isSettled = false, activeColor = null }) => {
-  const [heights, setHeights] = useState(BARS_CONFIG.map((b) => b.min));
-  const animFrameRef = useRef(null);
-
-  useEffect(() => {
-    if (isSettled) {
-      setHeights(BARS_CONFIG.map((b) => b.min));
-      return;
-    }
-
-    let startTime = null;
-
-    const animate = (timestamp) => {
-      if (!startTime) startTime = timestamp;
-      const elapsed = timestamp - startTime;
-
-      const newHeights = BARS_CONFIG.map((bar) => {
-        const local = ((elapsed + bar.delay) % (bar.duration * 2)) / bar.duration;
-        const phase = local <= 1 ? local : 2 - local;
-        const eased = 0.5 - 0.5 * Math.cos(phase * Math.PI);
-        return bar.min + eased * (bar.max - bar.min);
-      });
-
-      setHeights(newHeights);
-      animFrameRef.current = requestAnimationFrame(animate);
-    };
-
-    animFrameRef.current = requestAnimationFrame(animate);
-
-    return () => {
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    };
-  }, [isSettled]);
-
-  return (
-    <svg width="20" height="16" viewBox="0 0 20 16" fill="none" style={{ display: 'block', flexShrink: 0 }}>
-      {BARS_CONFIG.map((bar, i) => {
-        const h = heights[i] || bar.min;
-        const y = 8 - h / 2;
-        return (
-          <rect
-            key={i}
-            x={bar.x}
-            y={y}
-            width="2"
-            height={h}
-            rx="1"
-            fill={activeColor || bar.color}
-          />
-        );
-      })}
-    </svg>
-  );
-};
+/**
+ * Pure CSS compositor Waveform bars (zero requestAnimationFrame / zero React re-renders per frame).
+ */
+const WaveformSVG = ({ isSettled = false, activeColor = null, paused = false }) => (
+  <span
+    aria-hidden="true"
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      width: '19px',
+      height: '12px',
+      flexShrink: 0,
+    }}
+  >
+    <style>{`
+      @keyframes di-wave-scale {
+        0%, 100% { transform: scaleY(0.32); }
+        50% { transform: scaleY(1); }
+      }
+      .di-wave-bar {
+        width: 2px;
+        height: 11px;
+        border-radius: 1px;
+        transform-origin: center;
+        will-change: transform;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .di-wave-bar { animation: none !important; transform: scaleY(0.65); }
+      }
+    `}</style>
+    {BARS_CONFIG.map((bar, i) => (
+      <span
+        key={i}
+        className="di-wave-bar"
+        style={{
+          backgroundColor: activeColor || bar.color,
+          transform: isSettled || paused ? 'scaleY(0.45)' : undefined,
+          animation:
+            isSettled || paused
+              ? 'none'
+              : `di-wave-scale ${bar.duration}s ease-in-out ${bar.delay}s infinite`,
+        }}
+      />
+    ))}
+  </span>
+);
 
 export default function DynamicIsland() {
-  const [isHiddenPage, setIsHiddenPage] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const path = window.location.pathname;
-    return path.startsWith('/admin');
-  });
+  const location = useLocation();
+  const tier = useDeviceTier();
+  const reducedMotion = useReducedMotion();
+  const isHiddenPage = location.pathname.startsWith('/admin');
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900);
   const [istTime, setIstTime] = useState('');
 
   useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= 900);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const {
+    islandState,
+    triggerIsland,
+    isHudOpen,
+    toggleHud,
+    closeHud,
+    visitorCount,
+    aiStatus
+  } = useIsland();
+
+  useEffect(() => {
+    if (!isHudOpen) return undefined;
     const updateTime = () => {
       const now = new Date();
       const formatter = new Intl.DateTimeFormat('en-US', {
@@ -104,39 +116,7 @@ export default function DynamicIsland() {
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 900);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  useEffect(() => {
-    const checkPath = () => {
-      if (typeof window !== 'undefined') {
-        const path = window.location.pathname;
-        setIsHiddenPage(path.startsWith('/admin'));
-      }
-    };
-    checkPath();
-    window.addEventListener('popstate', checkPath);
-    const interval = setInterval(checkPath, 250);
-    return () => {
-      window.removeEventListener('popstate', checkPath);
-      clearInterval(interval);
-    };
-  }, []);
-
-  const {
-    islandState,
-    triggerIsland,
-    isHudOpen,
-    toggleHud,
-    closeHud,
-    visitorCount,
-    aiStatus
-  } = useIsland();
+  }, [isHudOpen]);
 
   const { toggleTheme } = useTheme();
 
@@ -295,7 +275,7 @@ export default function DynamicIsland() {
         top: isMobile ? '8px' : '12px',
         left: '50%',
         transform: 'translateX(-50%)',
-        zIndex: 999999,
+        zIndex: isMobile ? 10000 : 999999,
         pointerEvents: 'auto',
         display: 'flex',
         flexDirection: 'column',
@@ -344,8 +324,7 @@ export default function DynamicIsland() {
           maxWidth: isHudOpen ? '360px' : isNotificationActive ? (isMobile ? 'calc(92vw)' : '340px') : isAiActive ? '220px' : (isCountdownActive && timeLeft) ? '280px' : effectiveHover ? '190px' : '36px',
           minWidth: isHudOpen ? (isMobile ? '280px' : '340px') : isNotificationActive ? '260px' : isAiActive ? '200px' : (isCountdownActive && timeLeft) ? '220px' : effectiveHover ? '180px' : '32px',
           boxSizing: 'border-box',
-          position: 'relative',
-          willChange: 'width, height, border-radius'
+          position: 'relative'
         }}
       >
         <AnimatePresence mode="popLayout" initial={false}>
@@ -636,7 +615,7 @@ export default function DynamicIsland() {
               transition={SPRING_TRANSITION}
               style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
-              <WaveformSVG isSettled={false} />
+              <WaveformSVG isSettled={false} paused={reducedMotion || tier === 'low'} />
             </motion.div>
           )}
         </AnimatePresence>

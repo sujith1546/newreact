@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Briefcase, Users, CreditCard, MessageSquare, ArrowLeft, Send, Check, Loader2, HelpCircle
 } from 'lucide-react';
-import { ScrollReveal, RollingText } from '../components';
+import ScrollReveal from '../components/ui/ScrollReveal';
+import { RollingText } from '../components/ui/RollingText';
 import EmailDomainSuggest from '../components/ui/EmailDomainSuggest';
 import CharacterCounter from '../components/ui/CharacterCounter';
 import { computePow, generateChallenge } from '../utils/sha256pow';

@@ -111,8 +111,9 @@ export default function AdminLoginModal({ isOpen, onClose }) {
     return () => clearInterval(id);
   }, [otpTimer]);
 
-  // Lockout check
+  // Lockout check (only runs while login modal is open)
   useEffect(() => {
+    if (!isOpen) return undefined;
     const check = () => {
       try {
         const exp = localStorage.getItem("admin_login_lockout");
@@ -126,7 +127,7 @@ export default function AdminLoginModal({ isOpen, onClose }) {
     check();
     const id = setInterval(check, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [isOpen]);
 
   const shake = () => { setIsShaking(true); setTimeout(() => setIsShaking(false), 500); };
 

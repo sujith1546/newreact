@@ -1,34 +1,14 @@
-import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabaseClient';
-import { ScrollReveal, MobileDashboard } from '../components';
-import { Code, Briefcase, Mail, FileText, Sparkles, ArrowRight, Zap, Calendar } from 'lucide-react';
+import { lazy, Suspense, useState, useEffect } from 'react';
+import { Code, Briefcase, Mail, ArrowRight, Zap } from 'lucide-react';
 import useGlitchText from '../hooks/useGlitchText';
 import useRealtimeData from '../hooks/useRealtimeData';
-import HeroSection from '../components/HeroSection';
+import MobileDashboard from '../components/widgets/MobileDashboard';
 
-export default function Home({ onNavClick }) {
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 900);
-  const { data: settings } = useRealtimeData('site_settings', { single: true, filter: { column: 'id', value: 1 } });
+const HeroSection = lazy(() => import('../components/HeroSection'));
+
+function DesktopHomeContent({ onNavClick, settings }) {
   const nameText = useGlitchText(settings?.owner_name || "Sujith Thota", 100);
 
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 900);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  };
-
-  const triggerResume = () => {
-    window.dispatchEvent(new CustomEvent('open-resume'));
-  };
-
-  // Typing typewriter component ONLY for desktop
   function DesktopTypewriter() {
     const [text, setText] = useState('');
     const [roleIndex, setRoleIndex] = useState(0);
@@ -63,14 +43,6 @@ export default function Home({ onNavClick }) {
         <span style={{ color: 'var(--text-primary)' }}>
           {text}<span className="typing-cursor"></span>
         </span>
-      </div>
-    );
-  }
-
-  if (isMobile) {
-    return (
-      <div className="home-mobile-wrapper" style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
-        <MobileDashboard onNavClick={onNavClick} />
       </div>
     );
   }
@@ -571,7 +543,9 @@ export default function Home({ onNavClick }) {
 
       {/* Desktop grid view */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', width: '100%' }}>
-        <HeroSection name={nameText} photoUrl="/IMG_0322.jpg" onNavClick={onNavClick} settings={settings} />
+        <Suspense fallback={<div style={{ minHeight: 280 }} />}>
+          <HeroSection name={nameText} photoUrl="/IMG_0322.jpg" onNavClick={onNavClick} settings={settings} />
+        </Suspense>
 
         <div className="home-quick-actions" style={{ marginTop: 0, width: '100%', maxWidth: '640px' }}>
           <button className="qa-card" onClick={() => onNavClick?.('skills')}>
@@ -607,7 +581,7 @@ export default function Home({ onNavClick }) {
         </div>
 
         {/* Currently Working On Widget — only shown on desktop when set */}
-        {!isMobile && settings?.current_project && (
+        {settings?.current_project && (
           <div style={{
             padding: '16px 20px', borderRadius: 18,
             background: 'linear-gradient(135deg, color-mix(in srgb, #f59e0b 8%, var(--bg-secondary)), var(--bg-secondary))',
@@ -631,4 +605,30 @@ export default function Home({ onNavClick }) {
       </div>
     </div>
   );
+}
+
+export default function Home({ onNavClick }) {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 900 : false
+  );
+  const { data: settings } = useRealtimeData('site_settings', {
+    single: true,
+    filter: { column: 'id', value: 1 },
+  });
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= 900);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  if (isMobile) {
+    return (
+      <div className="home-mobile-wrapper" style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
+        <MobileDashboard onNavClick={onNavClick} />
+      </div>
+    );
+  }
+
+  return <DesktopHomeContent onNavClick={onNavClick} settings={settings} />;
 }

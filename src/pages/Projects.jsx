@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { ScrollReveal, RollingText } from '../components';
+import ScrollReveal from '../components/ui/ScrollReveal';
+import { RollingText } from '../components/ui/RollingText';
 import { ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
 import { m, AnimatePresence } from 'framer-motion';
 import useRealtimeData from '../hooks/useRealtimeData';
@@ -95,30 +96,51 @@ function MobileProjectFeed({ projects, onOpen }) {
   const reducedSpring = reduced
     ? { duration: 0.01 }
     : { type: 'spring', stiffness: 280, damping: 30 };
+  const cardMetricsRef = useRef([]);
+
+  const measureCardMetrics = useCallback(() => {
+    cardMetricsRef.current = cardRefs.current.map((card) =>
+      card ? { center: card.offsetLeft + card.offsetWidth / 2, width: card.offsetWidth } : null
+    );
+  }, []);
+
   const updateActiveCard = useCallback(() => {
     const rail = railRef.current;
     if (!rail) return;
 
+    if (cardMetricsRef.current.length !== cardRefs.current.length) {
+      measureCardMetrics();
+    }
+
+    // Batched read phase first cleanly
     const railCenter = rail.scrollLeft + rail.clientWidth / 2;
+    const metrics = cardMetricsRef.current;
     let nearestIndex = 0;
     let nearestDistance = Infinity;
+    const computed = [];
 
-    cardRefs.current.forEach((card, index) => {
-      if (!card) return;
-      const cardCenter = card.offsetLeft + card.offsetWidth / 2;
-      const distance = Math.abs(railCenter - cardCenter);
-      const amount = Math.min(1, distance / (card.offsetWidth + 12));
-      card.style.transform = `scale(${1 - 0.08 * amount})`;
-      card.style.opacity = String(1 - 0.5 * amount);
-
+    for (let index = 0; index < cardRefs.current.length; index++) {
+      const card = cardRefs.current[index];
+      const m = metrics[index];
+      if (!card || !m) continue;
+      const distance = Math.abs(railCenter - m.center);
+      const amount = Math.min(1, distance / (m.width + 12));
+      computed.push({ card, scale: 1 - 0.08 * amount, opacity: 1 - 0.5 * amount });
       if (distance < nearestDistance) {
         nearestDistance = distance;
         nearestIndex = index;
       }
-    });
+    }
 
-    setActiveIndex(nearestIndex);
-  }, []);
+    // Batched write phase second — zero synchronous reflow per card
+    for (let i = 0; i < computed.length; i++) {
+      const { card, scale, opacity } = computed[i];
+      card.style.transform = `translate3d(0, 0, 0) scale(${scale})`;
+      card.style.opacity = String(opacity);
+    }
+
+    setActiveIndex((prev) => (prev === nearestIndex ? prev : nearestIndex));
+  }, [measureCardMetrics]);
 
   const handleRailScroll = () => {
     if (tickingRef.current) return;
@@ -144,10 +166,15 @@ function MobileProjectFeed({ projects, onOpen }) {
   const moveNext = () => moveTo(selectedIndex + 1);
 
   useEffect(() => {
+    const onResize = () => {
+      measureCardMetrics();
+      updateActiveCard();
+    };
+    measureCardMetrics();
     updateActiveCard();
-    window.addEventListener('resize', updateActiveCard);
-    return () => window.removeEventListener('resize', updateActiveCard);
-  }, [updateActiveCard, projects.length]);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, [measureCardMetrics, updateActiveCard, projects.length]);
 
   if (!activeProject) return null;
 

@@ -1187,6 +1187,16 @@ export default function ChatBot() {
           border: 1px solid rgba(255,255,255,0.1);
           box-shadow: 0 8px 32px rgba(0,0,0,0.3);
         }
+        @media (max-width: 900px) {
+          .chat-bubble.bot {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            background: rgba(255, 255, 255, 0.94);
+          }
+          [data-theme="dark"] .chat-bubble.bot {
+            background: rgba(28, 30, 36, 0.94);
+          }
+        }
         .chat-bubble.user {
           background: var(--text-primary);
           color: var(--bg-primary);

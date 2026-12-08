@@ -140,7 +140,9 @@ function OrbitCard({
             src={imgSrc}
             alt={item.title}
             className="mor-card-img"
-            loading="eager"
+            width={Math.round(cardBaseW)}
+            height={Math.round(cardBaseH)}
+            loading="lazy"
             decoding="async"
             draggable={false}
             onError={() => {
@@ -208,14 +210,18 @@ export function OrbitReel({
   const itemCount = items.length;
   const safeIndex = itemCount > 0 ? clamp(activeIndex, 0, itemCount - 1) : 0;
   const [activeSlot, setActiveSlot] = useState(safeIndex);
+  const activeSlotRef = useRef(safeIndex);
 
-  // Build evenly rounded full-pass slots around the ring (`count` default 18)
+  // Use 12 cards max on narrow phones (< 430px) vs 18 to lower transform & DOM work by 33%
+  const targetCount = stageWidth < 430 ? Math.min(count, 12) : count;
+
+  // Build evenly rounded full-pass slots around the ring
   const slots = useMemo(() => {
     if (itemCount === 0) return [];
     if (itemCount === 1) {
       return [{ slotIndex: 0, itemIndex: 0, item: items[0], angleDeg: 0 }];
     }
-    const passes = Math.max(1, Math.round(count / itemCount));
+    const passes = Math.max(1, Math.round(targetCount / itemCount));
     const totalSlots = Math.min(72, passes * itemCount);
     const step = 360 / totalSlots;
     return Array.from({ length: totalSlots }, (_, slotIndex) => {
@@ -227,7 +233,7 @@ export function OrbitReel({
         angleDeg: slotIndex * step,
       };
     });
-  }, [items, itemCount, count]);
+  }, [items, itemCount, targetCount]);
 
   const slotCount = slots.length;
   const stepDeg = slotCount > 1 ? 360 / slotCount : 360;
@@ -308,6 +314,8 @@ export function OrbitReel({
   const syncNearestIndexFromAngle = (deg) => {
     if (slotCount <= 1 || itemCount <= 1) return;
     const nearestSlot = mod(Math.round(deg / stepDeg), slotCount);
+    if (nearestSlot === activeSlotRef.current) return;
+    activeSlotRef.current = nearestSlot;
     const nextIdx = nearestSlot % itemCount;
     setActiveSlot(nearestSlot);
     if (nextIdx !== safeIndexRef.current) {

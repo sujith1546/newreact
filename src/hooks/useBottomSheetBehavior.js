@@ -35,6 +35,12 @@ export default function useBottomSheetBehavior({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const mainScroller = document.querySelector('.main-content');
+    const prevMainOverflowY = mainScroller ? mainScroller.style.overflowY : '';
+    if (mainScroller && window.innerWidth <= 900) {
+      mainScroller.style.overflowY = 'hidden';
+    }
+
     const focusTimer = setTimeout(() => {
       const container = sheetRef?.current;
       if (!container) return;
@@ -99,6 +105,9 @@ export default function useBottomSheetBehavior({
       clearTimeout(focusTimer);
       document.removeEventListener('keydown', handleKeyDown, true);
       document.body.style.overflow = prevOverflow;
+      if (mainScroller) {
+        mainScroller.style.overflowY = prevMainOverflowY;
+      }
 
       if (handlePopState) {
         window.removeEventListener('popstate', handlePopState);

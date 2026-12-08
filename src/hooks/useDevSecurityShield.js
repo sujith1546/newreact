@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { supabase } from '../lib/supabaseClient';
 import { Shield, Lock, FileText, EyeOff, Terminal, Code2 } from 'lucide-react';
 import haptic from '../lib/haptics';
+import { prefetchTable, subscribeTableRealtime } from './useRealtimeData';
 
 /**
  * useDevSecurityShield
@@ -33,15 +33,16 @@ export function useDevSecurityShield() {
   });
 
   useEffect(() => {
-    // 1. Sync all security settings from Supabase site_settings
+    // 1. Sync security settings using unified site_settings cache
     async function fetchSecuritySettings() {
       try {
-        const { data, error } = await supabase
-          .from('site_settings')
-          .select('*')
-          .limit(1)
-          .single();
-        if (data && !error) {
+        const res = await prefetchTable('site_settings', {
+          single: true,
+          filter: { column: 'id', value: 1 },
+          revalidate: false,
+        });
+        const data = res?.data;
+        if (data) {
           const next = {
             disableInspect: typeof data.disable_inspect !== 'undefined' ? !!data.disable_inspect : (localStorage.getItem('pcms_disable_inspect') === 'true'),
             disableCopy: typeof data.disable_copy !== 'undefined' ? !!data.disable_copy : (localStorage.getItem('pcms_disable_copy') === 'true'),
@@ -60,28 +61,27 @@ export function useDevSecurityShield() {
     }
     fetchSecuritySettings();
 
-    // 2. Realtime listener for site_settings changes
-    const channel = supabase
-      .channel('security_suite_realtime')
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'site_settings' }, (payload) => {
-        if (payload?.new) {
-          const d = payload.new;
+    // 2. Shared Realtime listener for site_settings changes
+    const unsubscribeRealtime = subscribeTableRealtime('site_settings', (payload) => {
+      if (payload?.new) {
+        const d = payload.new;
+        setSecurityState((prev) => {
           const next = {
-            disableInspect: typeof d.disable_inspect !== 'undefined' ? !!d.disable_inspect : securityState.disableInspect,
-            disableCopy: typeof d.disable_copy !== 'undefined' ? !!d.disable_copy : securityState.disableCopy,
-            disablePrint: typeof d.disable_print !== 'undefined' ? !!d.disable_print : securityState.disablePrint,
-            frameGuard: typeof d.frame_guard !== 'undefined' ? !!d.frame_guard : securityState.frameGuard,
-            securityWatermark: typeof d.security_watermark !== 'undefined' ? !!d.security_watermark : securityState.securityWatermark,
+            disableInspect: typeof d.disable_inspect !== 'undefined' ? !!d.disable_inspect : prev.disableInspect,
+            disableCopy: typeof d.disable_copy !== 'undefined' ? !!d.disable_copy : prev.disableCopy,
+            disablePrint: typeof d.disable_print !== 'undefined' ? !!d.disable_print : prev.disablePrint,
+            frameGuard: typeof d.frame_guard !== 'undefined' ? !!d.frame_guard : prev.frameGuard,
+            securityWatermark: typeof d.security_watermark !== 'undefined' ? !!d.security_watermark : prev.securityWatermark,
           };
           localStorage.setItem('pcms_disable_inspect', String(next.disableInspect));
           localStorage.setItem('pcms_disable_copy', String(next.disableCopy));
           localStorage.setItem('pcms_disable_print', String(next.disablePrint));
           localStorage.setItem('pcms_frame_guard', String(next.frameGuard));
           localStorage.setItem('pcms_security_watermark', String(next.securityWatermark));
-          setSecurityState(next);
-        }
-      })
-      .subscribe();
+          return next;
+        });
+      }
+    });
 
     // 3. Local storage & custom event listener
     const syncLocal = () => {
@@ -107,7 +107,7 @@ export function useDevSecurityShield() {
     return () => {
       window.removeEventListener('storage', syncLocal);
       window.removeEventListener('pcms_security_changed', syncLocal);
-      supabase.removeChannel(channel);
+      unsubscribeRealtime();
     };
   }, []);
 
@@ -136,7 +136,8 @@ export function useDevSecurityShield() {
         devToolsOpen = false;
       }
     };
-    const devToolsInterval = setInterval(detectDevTools, 1000);
+    const devToolsInterval =
+      window.innerWidth > 900 ? setInterval(detectDevTools, 1000) : null;
 
     const showSecurityIsland = (title, subtitle, icon) => {
       try {

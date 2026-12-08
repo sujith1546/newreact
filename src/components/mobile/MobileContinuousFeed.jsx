@@ -6,11 +6,71 @@ import ErrorBoundary from '../ui/ErrorBoundary';
 import DisabledModuleGate from '../common/DisabledModuleGate';
 import MobileSectionHeader from './MobileSectionHeader';
 import ThankYouStrip from './ThankYouStrip';
+import { SectionVisibilityProvider } from '../../context/SectionVisibilityContext';
 import { PRESS_TAP, useReducedMotion } from '../../styles/motion';
 import haptic from '../../lib/haptics';
+import { prefetchTable } from '../../hooks/useRealtimeData';
 import './MobileContinuousFeed.css';
 
 const MobileReachMapCard = lazy(() => import('./MobileReachMapCard'));
+
+function LazyReachMapBand({ scrollRef }) {
+  const bandRef = useRef(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const [isInView, setIsInView] = useState(false);
+
+  useEffect(() => {
+    const node = bandRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setShouldLoad(true);
+      setIsInView(true);
+      return undefined;
+    }
+    const root = scrollRef?.current || document.querySelector('.main-content');
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        setIsInView(Boolean(entry.isIntersecting));
+        if (entry.isIntersecting) setShouldLoad(true);
+      },
+      { root: root || null, rootMargin: '420px 0px', threshold: 0.01 }
+    );
+    io.observe(node);
+    return () => io.disconnect();
+  }, [scrollRef]);
+
+  return (
+    <div
+      ref={bandRef}
+      style={!shouldLoad ? { minHeight: 460 } : undefined}
+      className={isInView ? undefined : 'mcf-band-offscreen'}
+    >
+      {shouldLoad ? (
+        <SectionVisibilityProvider isInView={isInView}>
+          <ErrorBoundary>
+            <Suspense fallback={<div style={{ minHeight: 460 }} />}>
+              <MobileReachMapCard />
+            </Suspense>
+          </ErrorBoundary>
+        </SectionVisibilityProvider>
+      ) : null}
+    </div>
+  );
+}
+
+const SECTION_DATA_PREFETCH = {
+  skills: { table: 'skills', options: { orderColumn: 'order_index', ascending: true } },
+  projects: { table: 'projects', options: { orderColumn: 'created_at', ascending: true } },
+  education: { table: 'education', options: { orderColumn: 'display_order', ascending: true } },
+  experience: { table: 'experience', options: { orderColumn: 'display_order', ascending: true } },
+  certifications: { table: 'certifications', options: { orderColumn: 'display_order', ascending: true } },
+  moments: { table: 'moments', options: { orderColumn: 'display_order', ascending: true } },
+};
+
+function prefetchSectionData(sectionId) {
+  const request = SECTION_DATA_PREFETCH[sectionId];
+  if (request) void prefetchTable(request.table, { ...request.options, revalidate: false });
+}
 
 const SECTION_INTRINSIC_HEIGHTS = {
   home: 560,
@@ -53,11 +113,77 @@ function DeferredMountPlaceholder({ height }) {
 }
 
 /**
+ * Per-section memoized content body so visibility transitions never re-render sibling sections.
+ */
+const MemoSectionBody = React.memo(function MemoSectionBody({
+  SectionComponent,
+  sectionId,
+  enabled,
+  isMounted,
+  intrinsicHeight,
+  moduleKey,
+  moduleTitle,
+  onNavClick,
+  scrollRef,
+}) {
+  if (!isMounted) {
+    return <DeferredMountPlaceholder height={intrinsicHeight} />;
+  }
+  return (
+    <Suspense fallback={<SectionFallback height={intrinsicHeight} />}>
+      {enabled ? (
+        <SectionComponent
+          onNavClick={onNavClick}
+          embedMode
+          isMobileFeed
+          scrollContainerRef={sectionId === 'education' ? scrollRef : undefined}
+        />
+      ) : (
+        <DisabledModuleGate
+          compact
+          moduleId={moduleKey}
+          moduleTitle={moduleTitle}
+          onNavClick={onNavClick}
+        />
+      )}
+    </Suspense>
+  );
+});
+
+/**
+ * Per-section visibility boundary isolating IntersectionObserver state updates to a single section.
+ */
+const FeedSectionVisibilityBoundary = React.memo(function FeedSectionVisibilityBoundary({
+  sectionId,
+  initialInView,
+  visibilityListenersRef,
+  children,
+}) {
+  const [isInView, setIsInView] = useState(initialInView);
+
+  useEffect(() => {
+    const map = visibilityListenersRef.current;
+    map.set(sectionId, setIsInView);
+    return () => {
+      if (map.get(sectionId) === setIsInView) {
+        map.delete(sectionId);
+      }
+    };
+  }, [sectionId, visibilityListenersRef]);
+
+  return (
+    <SectionVisibilityProvider isInView={isInView}>
+      {children}
+    </SectionVisibilityProvider>
+  );
+});
+
+/**
  * Single vertical scroll feed rendering all enabled sections with lazy mount
- * (~600px viewport margin), IntersectionObserver scroll-spy, programmatic scroll
+ * (260px viewport margin), IntersectionObserver scroll-spy, programmatic scroll
  * suppression, and post-hydration deep-link anchor settling.
  */
-export default function MobileContinuousFeed({
+function MobileContinuousFeed({
   sections,
   sectionMeta,
   scrollRef,
@@ -74,16 +200,31 @@ export default function MobileContinuousFeed({
   onOpenLiveMetrics,
   onOpenAiRuntime,
   onOpenSecurityPosture,
+  onOpenPlatformStack,
 }) {
   const reducedMotion = useReducedMotion();
   const feedRef = useRef(null);
   const sectionNodesRef = useRef(new Map());
   const ratiosRef = useRef(new Map());
+  const prefetchedSectionsRef = useRef(new Set());
   const lastSpyRef = useRef(initialTarget || 'home');
   const suppressTimerRef = useRef(null);
   const anchorLockRef = useRef(
     initialTarget && initialTarget !== 'home' ? initialTarget : null
   );
+
+  // Only render ThankYouStrip on phones <= 767px (hidden on 768–900px via CSS)
+  const [isCompactPhone, setIsCompactPhone] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 767 : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.('(max-width: 767px)');
+    if (!mq) return undefined;
+    const update = () => setIsCompactPhone(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   // Always mount Home eagerly plus the initial deep-linked section
   const [mountedIds, setMountedIds] = useState(() => {
@@ -92,40 +233,24 @@ export default function MobileContinuousFeed({
     return initial;
   });
 
+  // Per-section visibility setter registry (isolates offscreen pause updates without parent re-render)
+  const visibilityListenersRef = useRef(new Map());
+
+  const prefetchSectionOnce = useCallback((id) => {
+    if (!id || prefetchedSectionsRef.current.has(id)) return;
+    prefetchedSectionsRef.current.add(id);
+    prefetchSectionData(id);
+  }, []);
+
   const markMounted = useCallback((id) => {
+    prefetchSectionOnce(id);
     setMountedIds((prev) => {
       if (prev.has(id)) return prev;
       const next = new Set(prev);
       next.add(id);
       return next;
     });
-  }, []);
-
-  const markMountedUpTo = useCallback(
-    (targetId) => {
-      const idx = sections.findIndex((s) => s.id === targetId);
-      setMountedIds((prev) => {
-        const next = new Set(prev);
-        let changed = false;
-        if (idx === -1) {
-          if (!next.has(targetId)) {
-            next.add(targetId);
-            changed = true;
-          }
-        } else {
-          for (let i = 0; i <= idx; i += 1) {
-            const sid = sections[i].id;
-            if (!next.has(sid)) {
-              next.add(sid);
-              changed = true;
-            }
-          }
-        }
-        return changed ? next : prev;
-      });
-    },
-    [sections]
-  );
+  }, [prefetchSectionOnce]);
 
   // Compute target scrollTop relative to .main-content container
   const scrollToSectionId = useCallback(
@@ -165,12 +290,7 @@ export default function MobileContinuousFeed({
       const container = scrollRef?.current;
       const feedEl = feedRef.current;
 
-      // Mount intervening sections on explicit dock/pop jumps so height doesn't shift mid-flight
-      if (mode === 'initial') {
-        markMounted(id);
-      } else {
-        markMountedUpTo(id);
-      }
+      markMounted(id);
 
       suppressSpyRef.current = true;
       lastSpyRef.current = id;
@@ -205,7 +325,7 @@ export default function MobileContinuousFeed({
       }
       suppressTimerRef.current = setTimeout(releaseSpy, useAuto ? 220 : 950);
     },
-    [markMounted, markMountedUpTo, reducedMotion, scrollRef, scrollToSectionId, suppressSpyRef]
+    [markMounted, reducedMotion, scrollRef, scrollToSectionId, suppressSpyRef]
   );
 
   // React to dock taps, navigate-section events, and popstate requests
@@ -262,25 +382,35 @@ export default function MobileContinuousFeed({
   // Cleanup timer on unmount
   useEffect(() => () => clearTimeout(suppressTimerRef.current), []);
 
-  // Lazy mount sections approaching viewport (~600px rootMargin)
+  useEffect(() => {
+    prefetchSectionOnce(initialTarget);
+  }, [initialTarget, prefetchSectionOnce]);
+
+  // Mount near-viewport sections cleanly + pause offscreen sections automatically
   useEffect(() => {
     const container = scrollRef?.current;
     if (!container || typeof IntersectionObserver === 'undefined') {
-      // Safe fallback if IntersectionObserver unavailable
       sections.forEach((s) => markMounted(s.id));
-      return;
+      return undefined;
     }
 
     const lazyObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const id = entry.target.getAttribute('data-section-id');
-            if (id) markMounted(id);
+          const id = entry.target.getAttribute('data-section-id');
+          if (!id) return;
+          const visible = Boolean(entry.isIntersecting);
+          entry.target.classList.toggle('mcf-is-offscreen', !visible);
+          const notify = visibilityListenersRef.current.get(id);
+          if (notify) {
+            notify((prev) => (prev === visible ? prev : visible));
+          }
+          if (visible) {
+            markMounted(id);
           }
         });
       },
-      { root: container, rootMargin: '600px 0px', threshold: 0 }
+      { root: container, rootMargin: '260px 0px', threshold: 0.01 }
     );
 
     sectionNodesRef.current.forEach((node) => {
@@ -431,42 +561,35 @@ export default function MobileContinuousFeed({
             )}
 
             <div className="mcf-section-body">
-              <ErrorBoundary>
-                {isMounted ? (
-                  <Suspense fallback={<SectionFallback height={intrinsicHeight} />}>
-                    {enabled ? (
-                      <SectionComponent
-                        onNavClick={onNavClick}
-                        embedMode
-                        isMobileFeed
-                      />
-                    ) : (
-                      <DisabledModuleGate
-                        compact
-                        moduleId={sec.moduleKey}
-                        moduleTitle={sec.moduleTitle}
-                        onNavClick={onNavClick}
-                      />
-                    )}
-                  </Suspense>
-                ) : (
-                  <DeferredMountPlaceholder height={intrinsicHeight} />
-                )}
-              </ErrorBoundary>
+              <FeedSectionVisibilityBoundary
+                sectionId={sec.id}
+                initialInView={sec.id === 'home' || sec.id === initialTarget}
+                visibilityListenersRef={visibilityListenersRef}
+              >
+                <ErrorBoundary>
+                  <MemoSectionBody
+                    SectionComponent={SectionComponent}
+                    sectionId={sec.id}
+                    enabled={enabled}
+                    isMounted={isMounted}
+                    intrinsicHeight={intrinsicHeight}
+                    moduleKey={sec.moduleKey}
+                    moduleTitle={sec.moduleTitle}
+                    onNavClick={onNavClick}
+                    scrollRef={scrollRef}
+                  />
+                </ErrorBoundary>
+              </FeedSectionVisibilityBoundary>
             </div>
           </section>
         );
       })}
 
-      {/* Mobile Global Reach DottedMap Band (below Contact, above Footer) */}
-      <ErrorBoundary>
-        <Suspense fallback={null}>
-          <MobileReachMapCard />
-        </Suspense>
-      </ErrorBoundary>
+      {/* Mobile Global Reach DottedMap Band (lazy hydrated near footer) */}
+      <LazyReachMapBand scrollRef={scrollRef} />
 
       {/* Mobile-only Inverted Scroll Velocity Thank-You Strip (< 768px) */}
-      <ThankYouStrip scrollContainerRef={scrollRef} />
+      {isCompactPhone && <ThankYouStrip scrollContainerRef={scrollRef} />}
 
       {/* Mobile Obsidian Editorial Footer (React Bits Footer 8-inspired architecture) */}
       <footer className="mcf-dir-footer" aria-label="Portfolio directory footer">
@@ -690,6 +813,20 @@ export default function MobileContinuousFeed({
                   <span>Security</span>
                   <span className="mcf-f8-badge">Live</span>
                 </button>
+                <button
+                  type="button"
+                  className="mcf-f8-link"
+                  onClick={() => {
+                    haptic.light();
+                    if (onOpenPlatformStack) {
+                      onOpenPlatformStack();
+                    } else {
+                      window.dispatchEvent(new CustomEvent('open-platform-stack'));
+                    }
+                  }}
+                >
+                  <span>Platform</span>
+                </button>
               </div>
             </div>
           </div>
@@ -738,3 +875,5 @@ export default function MobileContinuousFeed({
     </div>
   );
 }
+
+export default React.memo(MobileContinuousFeed);

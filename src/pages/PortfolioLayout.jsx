@@ -1,33 +1,31 @@
-import React, { useState, useRef, useEffect, Suspense, lazy, useCallback } from 'react';
-import { motion, m, AnimatePresence, useMotionValue } from 'framer-motion';
-import { FileText, Mail, Briefcase, Check, RefreshCw, Sparkles, CheckCircle2, Activity, Search, Menu, X as CloseIcon, ChevronDown } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
+import React, { useState, useRef, useEffect, Suspense, lazy, useCallback, useMemo } from 'react';
+import { m, AnimatePresence, useMotionValue } from 'framer-motion';
+import { FileText, Mail, Briefcase, Check, RefreshCw, Search, Menu, X as CloseIcon, ChevronDown } from 'lucide-react';
+import { supabase, safeRemoveChannel } from '../lib/supabaseClient';
 import { globalDataCache, fetchPromises } from '../hooks/useRealtimeData';
 import { subscribeToRealtimeSync } from '../lib/broadcastSyncEngine';
 import haptic from '../lib/haptics';
 import { FaGithub } from 'react-icons/fa';
-import {
-  Sidebar,
-  WelcomeModal,
-  DarkModeToggle,
-  SettingsSidebar,
-  TimezoneStatus,
-  ChatBot,
-  CommandPalette,
-  MobileStatusPanel,
-  ParticleCanvas,
-  SectionSpotlight
-} from '../components';
-import MobileNavDrawer from '../components/mobile/MobileNavDrawer';
-import MobileGitHubSheet from '../components/mobile/MobileGitHubSheet';
-import MobileSiteInfoSheet from '../components/mobile/MobileSiteInfoSheet';
-import MobileLiveMetricsSheet from '../components/mobile/MobileLiveMetricsSheet';
-import MobileAIRuntimeSheet from '../components/mobile/MobileAIRuntimeSheet';
-import AdvancedProfile from '../components/widgets/AdvancedProfile';
+import DarkModeToggle from '../components/ui/DarkModeToggle';
+import LazyEventWidget from '../components/common/LazyEventWidget';
+import useStickyOpen from '../hooks/useStickyOpen';
 import useMobilePortfolioUtilities from '../hooks/useMobilePortfolioUtilities';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
 
-const Home = lazy(() => import('./Home'));
+const Sidebar = lazy(() => import('../components/layout/Sidebar'));
+const WelcomeModal = lazy(() => import('../components/widgets/WelcomeModal'));
+const TimezoneStatus = lazy(() => import('../components/widgets/TimezoneStatus'));
+const ParticleCanvas = lazy(() => import('../components/layout/ParticleCanvas'));
+const SectionSpotlight = lazy(() => import('../components/widgets/SectionSpotlight'));
+const MobileNavDrawer = lazy(() => import('../components/mobile/MobileNavDrawer'));
+const MobileGitHubSheet = lazy(() => import('../components/mobile/MobileGitHubSheet'));
+const MobileSiteInfoSheet = lazy(() => import('../components/mobile/MobileSiteInfoSheet'));
+const MobileLiveMetricsSheet = lazy(() => import('../components/mobile/MobileLiveMetricsSheet'));
+const MobileAIRuntimeSheet = lazy(() => import('../components/mobile/MobileAIRuntimeSheet'));
+const AdvancedProfile = lazy(() => import('../components/widgets/AdvancedProfile'));
+const MobileStatusPanel = lazy(() => import('../components/widgets/MobileStatusPanel'));
+
+import Home from './Home';
 const About = lazy(() => import('./About'));
 const Skills = lazy(() => import('./Skills'));
 const Projects = lazy(() => import('./Projects'));
@@ -37,15 +35,19 @@ const Certifications = lazy(() => import('./Certifications'));
 const Moments = lazy(() => import('./Moments'));
 const Contact = lazy(() => import('./Contact'));
 const MobileSecurityPostureSheet = lazy(() => import('../components/mobile/MobileSecurityPostureSheet'));
+const MobilePlatformStackSheet = lazy(() => import('../components/mobile/MobilePlatformStackSheet'));
 import DisabledModuleGate from '../components/common/DisabledModuleGate';
 import useModuleStatus from '../hooks/useModuleStatus';
 import { useTheme } from '../context/ThemeContext';
 import { usePersona } from '../context/PersonaContext';
-import useRealtimeData from '../hooks/useRealtimeData';
 import { trackPageView } from '../lib/analyticsTracker';
 import MobileContinuousFeed from '../components/mobile/MobileContinuousFeed';
 import { SPRINGS, DURATIONS, useReducedMotion } from '../styles/motion';
 import { useLocation, useNavigate } from 'react-router-dom';
+
+const loadChatBot = () => import('../components/widgets/ChatBot');
+const loadCommandPalette = () => import('../components/widgets/CommandPalette');
+const loadSettingsSidebar = () => import('../components/ui/SettingsSidebar');
 
 const SECTIONS_DEF = [
   { id: 'home', Component: Home },
@@ -120,18 +122,86 @@ const mobilePageVariants = {
   exit: { opacity: 0 },
 };
 
+/**
+ * Isolated mobile header breadcrumb component so scroll-spy section updates
+ * never trigger re-renders across PortfolioLayout or MobileContinuousFeed.
+ */
+const MobileHeaderBreadcrumb = React.memo(function MobileHeaderBreadcrumb({
+  isMobile,
+  routeSection,
+  initialMobileSection,
+  allPages,
+  reducedMotion,
+  onOpenNav,
+}) {
+  const [mobileSection, setMobileSection] = useState(initialMobileSection);
+
+  useEffect(() => {
+    if (!isMobile) return undefined;
+    const onSectionChange = (e) => {
+      if (e?.detail) setMobileSection(e.detail);
+    };
+    window.addEventListener('mcf-active-section', onSectionChange);
+    return () => window.removeEventListener('mcf-active-section', onSectionChange);
+  }, [isMobile]);
+
+  const displayedSection = isMobile ? mobileSection : routeSection;
+
+  return (
+    <div className="mh-title-wrap">
+      <button
+        type="button"
+        className="mh-breadcrumb-btn"
+        onClick={onOpenNav}
+        aria-label="Open section navigation menu"
+      >
+        <AnimatePresence mode="wait">
+          {displayedSection === 'home' ? (
+            <m.div
+              key="name"
+              className="mh-name"
+              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 7 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -7 }}
+              transition={reducedMotion ? { duration: 0.01 } : { duration: DURATIONS.fast, ease: NAV_EASE }}
+            >
+              <span className="mh-name-main">Sujith Thota</span>
+              <span className="mh-name-sub">
+                Overview
+                <ChevronDown size={10} aria-hidden="true" />
+              </span>
+            </m.div>
+          ) : (
+            <m.div
+              key={displayedSection}
+              className="mh-section-label-pill"
+              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 7 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -7 }}
+              transition={reducedMotion ? { duration: 0.01 } : { duration: DURATIONS.fast, ease: NAV_EASE }}
+            >
+              <span className="mh-sec-idx tnum">
+                {String(Math.max(1, allPages.indexOf(displayedSection))).padStart(2, '0')}
+              </span>
+              <span className="mh-section-label">{SECTION_LABELS[displayedSection]}</span>
+              <ChevronDown size={12} className="mh-sec-chev" aria-hidden="true" />
+            </m.div>
+          )}
+        </AnimatePresence>
+      </button>
+    </div>
+  );
+});
+
 export default function PortfolioLayout() {
-  const { data: dbSettings } = useRealtimeData('site_settings', { single: true, filter: { column: 'id', value: 1 } });
   const { isModuleEnabled } = useModuleStatus();
   const { getSectionOrder } = usePersona();
   const location = useLocation();
   const navigate = useNavigate();
 
-  // All sections remain visible; disabled sections show the DisabledModuleGate
-  const baseSections = SECTIONS_DEF;
-
-  const SECTIONS = getSectionOrder(baseSections);
-  const ALL_PAGES = SECTIONS.map(s => s.id);
+  // Memoize section lists cleanly so scroll listeners/callbacks keep stable references
+  const SECTIONS = useMemo(() => getSectionOrder(SECTIONS_DEF), [getSectionOrder]);
+  const ALL_PAGES = useMemo(() => SECTIONS.map((s) => s.id), [SECTIONS]);
 
   const getSectionFromPath = (path) => {
     const cleanPath = path.replace(/^\//, '');
@@ -141,19 +211,17 @@ export default function PortfolioLayout() {
 
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 900);
   const reducedMotion = useReducedMotion();
-  const [mobileActiveSection, setMobileActiveSection] = useState(() =>
-    SECTIONS_DEF.some(s => s.id === routeSection) ? routeSection : 'home'
-  );
   const initialMobileTargetRef = useRef(
     window.innerWidth <= 900 && SECTIONS_DEF.some(s => s.id === routeSection)
       ? routeSection
       : 'home'
   );
+  const mobileActiveSectionRef = useRef(initialMobileTargetRef.current);
   const [scrollRequest, setScrollRequest] = useState(null);
   const suppressSpyRef = useRef(false);
   const mobileScrollScale = useMotionValue(0);
 
-  const activeSection = isMobile ? mobileActiveSection : routeSection;
+  const activeSection = isMobile ? mobileActiveSectionRef.current : routeSection;
 
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
@@ -162,7 +230,27 @@ export default function PortfolioLayout() {
   const [isLiveMetricsOpen, setIsLiveMetricsOpen] = useState(false);
   const [isAiRuntimeOpen, setIsAiRuntimeOpen] = useState(false);
   const [isSecurityPostureOpen, setIsSecurityPostureOpen] = useState(false);
+  const [isPlatformStackOpen, setIsPlatformStackOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+  const mountStatus = useStickyOpen(isStatusOpen);
+  const mountNavDrawer = useStickyOpen(isNavDrawerOpen);
+  const mountGithub = useStickyOpen(isGithubSheetOpen);
+  const mountSiteInfo = useStickyOpen(isSiteInfoOpen);
+  const mountLiveMetrics = useStickyOpen(isLiveMetricsOpen);
+  const mountAiRuntime = useStickyOpen(isAiRuntimeOpen);
+  const mountSecurityPosture = useStickyOpen(isSecurityPostureOpen);
+  const mountPlatformStack = useStickyOpen(isPlatformStackOpen);
+  const mountProfile = useStickyOpen(isProfileOpen);
+
+  const [shouldLoadWelcome] = useState(() => {
+    try {
+      return localStorage.getItem('welcome_dismissed_forever') !== 'true';
+    } catch {
+      return true;
+    }
+  });
+
   const mobileUtilities = useMobilePortfolioUtilities();
   const { playSound } = useTheme();
   const [slideDirection, setSlideDirection] = useState(0);
@@ -172,32 +260,45 @@ export default function PortfolioLayout() {
   const [spotlightKeyword, setSpotlightKeyword] = useState('');
   const scrollRef = useRef(null);
   const navTimerRef = useRef(null);
+  const analyticsTimerRef = useRef(null);
   const [scrollProgress, setScrollProgress] = useState(0);
 
-  // ── Public Realtime Sync & Pull-To-Refresh State ──
+  // ── Public Realtime Sync & Zero-Re-Render Pull-To-Refresh Refs ──
   const [liveNotification, setLiveNotification] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [pullDist, setPullDist] = useState(0);
+  const [showPullUi, setShowPullUi] = useState(false);
+  const pullDistRef = useRef(0);
+  const ptrPillRef = useRef(null);
+  const ptrCircleRef = useRef(null);
+  const ptrSvgRef = useRef(null);
+  const ptrLabelRef = useRef(null);
   const touchStartY = useRef(0);
   const isPullingRef = useRef(false);
 
   // 1. Inter-Tab & Supabase Realtime Listener for Visitors
   useEffect(() => {
-    const channel = supabase
-      .channel('public_portfolio_realtime')
-      .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
-        const table = payload.table || 'content';
-        const label = table.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
-        haptic.medium();
-        window.dispatchEvent(new CustomEvent('pcms_sync_event', {
-          detail: { label, message: `${label} synchronized via cloud` }
-        }));
-        // Soft purge caches
-        Object.keys(globalDataCache).forEach((k) => delete globalDataCache[k]);
-        Object.keys(fetchPromises).forEach((k) => delete fetchPromises[k]);
-        window.dispatchEvent(new CustomEvent('pcms_force_refresh'));
-      })
-      .subscribe();
+    let cancelled = false;
+    let channel = null;
+
+    const timerId = setTimeout(() => {
+      if (cancelled) return;
+      const channelName = `public_portfolio_realtime_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      channel = supabase
+        .channel(channelName)
+        .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
+          const table = payload.table || 'content';
+          const label = table.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
+          haptic.medium();
+          window.dispatchEvent(new CustomEvent('pcms_sync_event', {
+            detail: { label, message: `${label} synchronized via cloud` }
+          }));
+          // Soft purge caches
+          Object.keys(globalDataCache).forEach((k) => delete globalDataCache[k]);
+          Object.keys(fetchPromises).forEach((k) => delete fetchPromises[k]);
+          window.dispatchEvent(new CustomEvent('pcms_force_refresh'));
+        })
+        .subscribe();
+    }, 50);
 
     const unsubscribeBroadcast = subscribeToRealtimeSync((syncMsg) => {
       const table = syncMsg.table || 'content';
@@ -212,7 +313,9 @@ export default function PortfolioLayout() {
     });
 
     return () => {
-      supabase.removeChannel(channel);
+      cancelled = true;
+      clearTimeout(timerId);
+      if (channel) safeRemoveChannel(channel);
       if (typeof unsubscribeBroadcast === 'function') unsubscribeBroadcast();
     };
   }, []);
@@ -238,7 +341,33 @@ export default function PortfolioLayout() {
     }, 600);
   }, []);
 
-  // 3. Liquid Touch Pull-To-Refresh Handlers
+  // 3. Zero-Re-Render Liquid Touch Pull-To-Refresh Handlers
+  const updatePullDom = (damped, refreshing) => {
+    const progress = refreshing ? 1 : Math.min(1, damped / 55);
+    const ready = damped >= 55 || refreshing;
+    const circumference = 2 * Math.PI * 6;
+    const dashOffset = circumference * (1 - progress);
+    const yShift = refreshing ? 4 : Math.min(28, damped * 0.42);
+    const stretchY = refreshing ? 1 : 0.88 + progress * 0.18;
+    const scaleX = refreshing ? 1 : 1.06 - progress * 0.08;
+    const rotateDeg = refreshing ? 0 : Math.round(progress * 220);
+
+    if (ptrPillRef.current) {
+      ptrPillRef.current.classList.toggle('is-ready', Boolean(ready));
+      ptrPillRef.current.style.opacity = String(Math.max(0.25, progress));
+      ptrPillRef.current.style.transform = `translate3d(0, ${yShift}px, 0) scale(${scaleX}, ${stretchY})`;
+    }
+    if (ptrSvgRef.current) {
+      ptrSvgRef.current.style.transform = refreshing ? '' : `rotate(${rotateDeg}deg)`;
+    }
+    if (ptrCircleRef.current) {
+      ptrCircleRef.current.style.strokeDashoffset = String(refreshing ? circumference * 0.35 : dashOffset);
+    }
+    if (ptrLabelRef.current) {
+      ptrLabelRef.current.textContent = refreshing ? 'Syncing…' : ready ? 'Release to sync' : 'Pull to refresh';
+    }
+  };
+
   const handlePullTouchStart = useCallback((e) => {
     if (!isMobile) return;
     if (scrollRef.current && scrollRef.current.scrollTop <= 2) {
@@ -253,18 +382,24 @@ export default function PortfolioLayout() {
     const dy = currentY - touchStartY.current;
     if (dy > 0 && scrollRef.current && scrollRef.current.scrollTop <= 2) {
       const damped = Math.min(80, dy * 0.45);
-      setPullDist(damped);
+      pullDistRef.current = damped;
+      if (damped > 2) {
+        setShowPullUi((prev) => (prev ? prev : true));
+        updatePullDom(damped, false);
+      }
     }
   }, [isMobile]);
 
   const handlePullTouchEnd = useCallback(() => {
     if (!isMobile || !isPullingRef.current) return;
-    if (pullDist >= 55) {
+    const dist = pullDistRef.current;
+    pullDistRef.current = 0;
+    isPullingRef.current = false;
+    setShowPullUi(false);
+    if (dist >= 55) {
       handleSoftRefresh();
     }
-    setPullDist(0);
-    isPullingRef.current = false;
-  }, [isMobile, pullDist, handleSoftRefresh]);
+  }, [isMobile, handleSoftRefresh]);
 
   // Cursor glow effect (desktop only with rAF throttling)
   useEffect(() => {
@@ -302,11 +437,11 @@ export default function PortfolioLayout() {
     handleScroll();
     el.addEventListener('scroll', handleScroll, { passive: true });
     return () => el.removeEventListener('scroll', handleScroll);
-  }, [isMobile, activeSection, mobileScrollScale]);
+  }, [isMobile, routeSection, mobileScrollScale]);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 900);
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', onResize, { passive: true });
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
@@ -321,8 +456,29 @@ export default function PortfolioLayout() {
   }, [location.pathname, navigate, isMobile]);
 
   useEffect(() => {
-    trackPageView(`/${activeSection}`);
-  }, [activeSection]);
+    if (!isMobile) {
+      trackPageView(`/${routeSection}`);
+    }
+  }, [isMobile, routeSection]);
+
+  useEffect(() => {
+    if (!isMobile) return undefined;
+    const scheduleTrack = (sectionId) => {
+      clearTimeout(analyticsTimerRef.current);
+      analyticsTimerRef.current = setTimeout(() => {
+        trackPageView(`/${sectionId}`);
+      }, 1500);
+    };
+    scheduleTrack(mobileActiveSectionRef.current);
+    const onSec = (e) => {
+      if (e?.detail) scheduleTrack(e.detail);
+    };
+    window.addEventListener('mcf-active-section', onSec);
+    return () => {
+      clearTimeout(analyticsTimerRef.current);
+      window.removeEventListener('mcf-active-section', onSec);
+    };
+  }, [isMobile]);
 
   // Browser back/forward inside mobile continuous feed
   useEffect(() => {
@@ -333,7 +489,8 @@ export default function PortfolioLayout() {
       }
       const next = getSectionFromPath(window.location.pathname);
       if (SECTIONS.some(s => s.id === next)) {
-        setMobileActiveSection(next);
+        mobileActiveSectionRef.current = next;
+        window.dispatchEvent(new CustomEvent('mcf-active-section', { detail: next }));
         setScrollRequest({ id: next, mode: 'pop', seq: Date.now() });
       }
     };
@@ -342,7 +499,9 @@ export default function PortfolioLayout() {
   }, [isMobile, SECTIONS]);
 
   const handleSpyChange = useCallback((sectionId) => {
-    setMobileActiveSection(sectionId);
+    if (mobileActiveSectionRef.current === sectionId) return;
+    mobileActiveSectionRef.current = sectionId;
+    window.dispatchEvent(new CustomEvent('mcf-active-section', { detail: sectionId }));
     const targetPath = `/${sectionId}`;
     if (window.location.pathname !== targetPath) {
       window.history.replaceState({ section: sectionId }, '', targetPath);
@@ -352,7 +511,8 @@ export default function PortfolioLayout() {
   const handleNavClick = useCallback((id) => {
     if (isMobile) {
       if (!ALL_PAGES.includes(id)) return;
-      setMobileActiveSection(id);
+      mobileActiveSectionRef.current = id;
+      window.dispatchEvent(new CustomEvent('mcf-active-section', { detail: id }));
       const targetPath = `/${id}`;
       if (window.location.pathname !== targetPath) {
         window.history.pushState({ section: id }, '', targetPath);
@@ -361,9 +521,9 @@ export default function PortfolioLayout() {
       return;
     }
 
-    if (id === activeSection) return;
+    if (id === routeSection) return;
 
-    const curIdx = ALL_PAGES.indexOf(activeSection);
+    const curIdx = ALL_PAGES.indexOf(routeSection);
     const nextIdx = ALL_PAGES.indexOf(id);
     const dir = (curIdx !== -1 && nextIdx !== -1)
       ? (nextIdx > curIdx ? 1 : -1)
@@ -379,7 +539,7 @@ export default function PortfolioLayout() {
 
     clearTimeout(navTimerRef.current);
     navTimerRef.current = setTimeout(() => setIsNavActive(false), 500);
-  }, [isMobile, activeSection, ALL_PAGES, navigate]);
+  }, [isMobile, routeSection, ALL_PAGES, navigate]);
 
   const handleNavClickRef = useRef(handleNavClick);
   handleNavClickRef.current = handleNavClick;
@@ -406,6 +566,7 @@ export default function PortfolioLayout() {
     const onOpenLiveMetrics = () => setIsLiveMetricsOpen(true);
     const onOpenAiRuntime = () => setIsAiRuntimeOpen(true);
     const onOpenSecurityPosture = () => setIsSecurityPostureOpen(true);
+    const onOpenPlatformStack = () => setIsPlatformStackOpen(true);
     const onOpenProfile = () => setIsProfileOpen(true);
 
     window.addEventListener('navigate-section', onNavigate);
@@ -415,6 +576,7 @@ export default function PortfolioLayout() {
     window.addEventListener('open-live-metrics', onOpenLiveMetrics);
     window.addEventListener('open-ai-runtime', onOpenAiRuntime);
     window.addEventListener('open-security-posture', onOpenSecurityPosture);
+    window.addEventListener('open-platform-stack', onOpenPlatformStack);
     window.addEventListener('open-mobile-profile', onOpenProfile);
     return () => {
       window.removeEventListener('navigate-section', onNavigate);
@@ -424,6 +586,7 @@ export default function PortfolioLayout() {
       window.removeEventListener('open-live-metrics', onOpenLiveMetrics);
       window.removeEventListener('open-ai-runtime', onOpenAiRuntime);
       window.removeEventListener('open-security-posture', onOpenSecurityPosture);
+      window.removeEventListener('open-platform-stack', onOpenPlatformStack);
       window.removeEventListener('open-mobile-profile', onOpenProfile);
     };
   }, []);
@@ -516,11 +679,11 @@ export default function PortfolioLayout() {
       <header className="mobile-top-header">
         <div className="mh-left">
           <div className="mh-beacon-wrap">
-            <motion.button
+            <m.button
               className="mh-avatar-btn"
               onClick={() => setIsStatusOpen(true)}
               aria-label="Availability status"
-              whileTap={{ scale: 0.93 }}
+              whileTap={reducedMotion ? undefined : { scale: 0.93 }}
               style={{
                 position: 'relative',
                 background: 'none',
@@ -581,8 +744,9 @@ export default function PortfolioLayout() {
                 </span>
               </div>
 
-              {/* Status beacon dot */}
+              {/* Status beacon dot with GPU composited ring */}
               <span
+                className="mh-status-dot"
                 style={{
                   position: 'absolute',
                   bottom: 0,
@@ -592,60 +756,27 @@ export default function PortfolioLayout() {
                   borderRadius: '50%',
                   background: '#22c55e',
                   border: '2px solid var(--bg-primary, #ffffff)',
-                  animation: 'mh-dot-pulse 2.2s infinite',
                   zIndex: 4,
                 }}
-              />
-            </motion.button>
+              >
+                <span className="mh-dot-pulse-ring" aria-hidden="true" />
+              </span>
+            </m.button>
           </div>
-          <div className="mh-title-wrap">
-            <button
-              type="button"
-              className="mh-breadcrumb-btn"
-              onClick={() => setIsNavDrawerOpen(true)}
-              aria-label="Open section navigation menu"
-            >
-              <AnimatePresence mode="wait">
-                {activeSection === 'home' ? (
-                  <m.div
-                    key="name"
-                    className="mh-name"
-                    initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 7 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -7 }}
-                    transition={reducedMotion ? { duration: 0.01 } : { duration: DURATIONS.fast, ease: NAV_EASE }}
-                  >
-                    <span className="mh-name-main">Sujith Thota</span>
-                    <span className="mh-name-sub">
-                      Overview
-                      <ChevronDown size={10} aria-hidden="true" />
-                    </span>
-                  </m.div>
-                ) : (
-                  <m.div
-                    key={activeSection}
-                    className="mh-section-label-pill"
-                    initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 7 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -7 }}
-                    transition={reducedMotion ? { duration: 0.01 } : { duration: DURATIONS.fast, ease: NAV_EASE }}
-                  >
-                    <span className="mh-sec-idx tnum">
-                      {String(Math.max(1, ALL_PAGES.indexOf(activeSection))).padStart(2, '0')}
-                    </span>
-                    <span className="mh-section-label">{SECTION_LABELS[activeSection]}</span>
-                    <ChevronDown size={12} className="mh-sec-chev" aria-hidden="true" />
-                  </m.div>
-                )}
-              </AnimatePresence>
-            </button>
-          </div>
+          <MobileHeaderBreadcrumb
+            isMobile={isMobile}
+            routeSection={routeSection}
+            initialMobileSection={initialMobileTargetRef.current}
+            allPages={ALL_PAGES}
+            reducedMotion={reducedMotion}
+            onOpenNav={() => setIsNavDrawerOpen(true)}
+          />
         </div>
 
         <div className="mh-right">
           {!isMobile && (
             <AnimatePresence mode="wait">
-              <motion.button
+              <m.button
                 key={activeSection + (emailCopied ? '-copied' : '')}
                 className={`mh-cta mh-cta--${cta.style}`}
                 onClick={cta.action}
@@ -657,7 +788,7 @@ export default function PortfolioLayout() {
               >
                 <cta.icon size={13} />
                 <span>{cta.label}</span>
-              </motion.button>
+              </m.button>
             </AnimatePresence>
           )}
           {isMobile && (
@@ -692,20 +823,40 @@ export default function PortfolioLayout() {
         </div>
       </header>
 
-      {/* Status beacon pulse animation */}
+      {/* GPU-composited status beacon pulse ring */}
       <style>{`
         .mh-avatar-btn::after {
           display: none !important;
         }
-        @keyframes mh-dot-pulse {
-          0%   { box-shadow: 0 0 0 0 rgba(34,197,94,0.6); }
-          70%  { box-shadow: 0 0 0 5px rgba(34,197,94,0); }
-          100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+        .mh-dot-pulse-ring {
+          position: absolute;
+          inset: -2px;
+          border-radius: 50%;
+          border: 1.5px solid rgba(34, 197, 94, 0.72);
+          pointer-events: none;
+          will-change: transform, opacity;
+          animation: mh-dot-ring 2.2s ease-out infinite;
+        }
+        @keyframes mh-dot-ring {
+          0%   { transform: scale(0.95); opacity: 0.78; }
+          70%  { transform: scale(2.05); opacity: 0; }
+          100% { transform: scale(2.05); opacity: 0; }
+        }
+        :root[data-tier="low"] .mh-dot-pulse-ring {
+          animation: none !important;
+          display: none;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .mh-dot-pulse-ring { animation: none !important; display: none; }
         }
       `}</style>
 
-      <ParticleCanvas />
-      <Sidebar activeSection={activeSection} onNavClick={handleNavClick} />
+      {!isMobile && (
+        <Suspense fallback={null}>
+          <ParticleCanvas />
+          <Sidebar activeSection={routeSection} onNavClick={handleNavClick} />
+        </Suspense>
+      )}
 
       <main
         className="main-content"
@@ -718,58 +869,49 @@ export default function PortfolioLayout() {
           handlePullTouchEnd();
         }}
       >
-        {/* Stretch-and-Rotate GPU Pull-To-Refresh Indicator */}
-        {isMobile && (pullDist > 2 || isRefreshing) && (() => {
-          const progress = isRefreshing ? 1 : Math.min(1, pullDist / 55);
-          const ready = pullDist >= 55 || isRefreshing;
-          const circumference = 2 * Math.PI * 6;
-          const dashOffset = circumference * (1 - progress);
-          const yShift = isRefreshing ? 4 : Math.min(28, pullDist * 0.42);
-          const stretchY = isRefreshing ? 1 : 0.88 + progress * 0.18;
-          const scaleX = isRefreshing ? 1 : 1.06 - progress * 0.08;
-          const rotateDeg = isRefreshing ? 0 : Math.round(progress * 220);
-
-          return (
-            <div className="mcf-ptr-float" aria-live="polite" aria-label={isRefreshing ? 'Refreshing content' : 'Pull to refresh'}>
-              <div
-                className={`mcf-ptr-pill${ready ? ' is-ready' : ''}`}
-                style={{
-                  opacity: Math.max(0.25, progress),
-                  transform: `translate3d(0, ${yShift}px, 0) scale(${scaleX}, ${stretchY})`,
-                }}
+        {/* Zero-Re-Render Stretch-and-Rotate GPU Pull-To-Refresh Indicator */}
+        {isMobile && (showPullUi || isRefreshing) && (
+          <div className="mcf-ptr-float" aria-live="polite" aria-label={isRefreshing ? 'Refreshing content' : 'Pull to refresh'}>
+            <div
+              ref={ptrPillRef}
+              className={`mcf-ptr-pill${isRefreshing ? ' is-ready' : ''}`}
+              style={{
+                opacity: isRefreshing ? 1 : 0.25,
+                transform: isRefreshing ? 'translate3d(0, 4px, 0) scale(1, 1)' : 'translate3d(0, 0px, 0) scale(1.06, 0.88)',
+              }}
+            >
+              <svg
+                ref={ptrSvgRef}
+                className={`mcf-ptr-svg${isRefreshing ? ' mcf-ptr-spinner' : ''}`}
+                viewBox="0 0 18 18"
+                aria-hidden="true"
               >
-                <svg
-                  className={`mcf-ptr-svg${isRefreshing ? ' mcf-ptr-spinner' : ''}`}
-                  viewBox="0 0 18 18"
-                  style={isRefreshing ? undefined : { transform: `rotate(${rotateDeg}deg)` }}
-                  aria-hidden="true"
-                >
-                  <circle
-                    cx="9"
-                    cy="9"
-                    r="6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeOpacity="0.2"
-                    strokeWidth="2"
-                  />
-                  <circle
-                    cx="9"
-                    cy="9"
-                    r="6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeDasharray={circumference}
-                    strokeDashoffset={isRefreshing ? circumference * 0.35 : dashOffset}
-                  />
-                </svg>
-                <span>{isRefreshing ? 'Syncing…' : ready ? 'Release to sync' : 'Pull to refresh'}</span>
-              </div>
+                <circle
+                  cx="9"
+                  cy="9"
+                  r="6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeOpacity="0.2"
+                  strokeWidth="2"
+                />
+                <circle
+                  ref={ptrCircleRef}
+                  cx="9"
+                  cy="9"
+                  r="6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeDasharray={2 * Math.PI * 6}
+                  strokeDashoffset={isRefreshing ? 2 * Math.PI * 6 * 0.35 : 2 * Math.PI * 6}
+                />
+              </svg>
+              <span ref={ptrLabelRef}>{isRefreshing ? 'Syncing…' : 'Pull to refresh'}</span>
             </div>
-          );
-        })()}
+          </div>
+        )}
 
         <div className="scroll-container">
           {isMobile ? (
@@ -790,10 +932,11 @@ export default function PortfolioLayout() {
               onOpenLiveMetrics={() => setIsLiveMetricsOpen(true)}
               onOpenAiRuntime={() => setIsAiRuntimeOpen(true)}
               onOpenSecurityPosture={() => setIsSecurityPostureOpen(true)}
+              onOpenPlatformStack={() => setIsPlatformStackOpen(true)}
             />
           ) : (
             <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
-              <motion.div
+              <m.div
                 key={activeSection}
                 id={activeSection}
                 custom={slideDirection}
@@ -832,19 +975,27 @@ export default function PortfolioLayout() {
                     )}
                   </Suspense>
                 </ErrorBoundary>
-              </motion.div>
+              </m.div>
             </AnimatePresence>
           )}
         </div>
       </main>
 
-      <WelcomeModal onNavClick={handleNavClick} />
+      {shouldLoadWelcome && (
+        <Suspense fallback={null}>
+          <WelcomeModal onNavClick={handleNavClick} />
+        </Suspense>
+      )}
 
-      <SectionSpotlight
-        section={spotlightSection}
-        keyword={spotlightKeyword}
-        onDismiss={() => { setSpotlightSection(null); setSpotlightKeyword(''); }}
-      />
+      {spotlightSection && (
+        <Suspense fallback={null}>
+          <SectionSpotlight
+            section={spotlightSection}
+            keyword={spotlightKeyword}
+            onDismiss={() => { setSpotlightSection(null); setSpotlightKeyword(''); }}
+          />
+        </Suspense>
+      )}
 
       {!isMobile && SECTION_HEADERS[activeSection] && (
         <div
@@ -859,7 +1010,7 @@ export default function PortfolioLayout() {
           }}
         >
           <AnimatePresence mode="wait">
-            <motion.div
+            <m.div
               key={activeSection}
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
@@ -873,50 +1024,84 @@ export default function PortfolioLayout() {
               <span style={{ fontSize: '11.5px', fontWeight: 500, color: 'var(--text-secondary)', lineHeight: 1.2 }}>
                 {SECTION_HEADERS[activeSection].subtitle}
               </span>
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </div>
       )}
 
-      {!isMobile && <TimezoneStatus />}
-      <ChatBot />
-      <CommandPalette />
-      <SettingsSidebar />
-      <MobileSiteInfoSheet
-        isOpen={isSiteInfoOpen}
-        onClose={() => setIsSiteInfoOpen(false)}
-      />
-      <MobileLiveMetricsSheet
-        isOpen={isLiveMetricsOpen}
-        onClose={() => setIsLiveMetricsOpen(false)}
-      />
-      <MobileAIRuntimeSheet
-        isOpen={isAiRuntimeOpen}
-        onClose={() => setIsAiRuntimeOpen(false)}
-      />
-      <Suspense fallback={null}>
-        <MobileSecurityPostureSheet
-          isOpen={isSecurityPostureOpen}
-          onClose={() => setIsSecurityPostureOpen(false)}
-        />
-      </Suspense>
+      {!isMobile && (
+        <Suspense fallback={null}>
+          <TimezoneStatus />
+        </Suspense>
+      )}
 
-      {isMobile && <MobileStatusPanel isOpen={isStatusOpen} onClose={() => setIsStatusOpen(false)} />}
-      {isMobile && (
-        <>
+      <LazyEventWidget
+        loader={loadChatBot}
+        eager={!isMobile}
+        listenEvents={['open-chatbot', 'toggle-chatbot-visibility', 'trigger-chatbot', 'clear-chat']}
+      />
+      <LazyEventWidget
+        loader={loadCommandPalette}
+        listenKeyK={true}
+        listenEvents={['toggle-command-palette']}
+      />
+      <LazyEventWidget
+        loader={loadSettingsSidebar}
+        listenEvents={['open-all-settings']}
+      />
+
+      <Suspense fallback={null}>
+        {mountSiteInfo && (
+          <MobileSiteInfoSheet
+            isOpen={isSiteInfoOpen}
+            onClose={() => setIsSiteInfoOpen(false)}
+          />
+        )}
+        {mountLiveMetrics && (
+          <MobileLiveMetricsSheet
+            isOpen={isLiveMetricsOpen}
+            onClose={() => setIsLiveMetricsOpen(false)}
+          />
+        )}
+        {mountAiRuntime && (
+          <MobileAIRuntimeSheet
+            isOpen={isAiRuntimeOpen}
+            onClose={() => setIsAiRuntimeOpen(false)}
+          />
+        )}
+        {mountSecurityPosture && (
+          <MobileSecurityPostureSheet
+            isOpen={isSecurityPostureOpen}
+            onClose={() => setIsSecurityPostureOpen(false)}
+          />
+        )}
+        {mountPlatformStack && (
+          <MobilePlatformStackSheet
+            isOpen={isPlatformStackOpen}
+            onClose={() => setIsPlatformStackOpen(false)}
+          />
+        )}
+        {isMobile && mountStatus && (
+          <MobileStatusPanel isOpen={isStatusOpen} onClose={() => setIsStatusOpen(false)} />
+        )}
+        {isMobile && mountNavDrawer && (
           <MobileNavDrawer
             isOpen={isNavDrawerOpen}
             onClose={() => setIsNavDrawerOpen(false)}
-            activeSection={activeSection}
+            activeSection={mobileActiveSectionRef.current}
             onNavigate={handleNavClick}
             utilities={mobileUtilities}
             onOpenGithub={() => setIsGithubSheetOpen(true)}
             onOpenProfile={() => setIsProfileOpen(true)}
           />
+        )}
+        {isMobile && mountGithub && (
           <MobileGitHubSheet
             isOpen={isGithubSheetOpen}
             onClose={() => setIsGithubSheetOpen(false)}
           />
+        )}
+        {isMobile && mountProfile && (
           <AdvancedProfile
             isOpen={isProfileOpen}
             onClose={() => setIsProfileOpen(false)}
@@ -931,8 +1116,8 @@ export default function PortfolioLayout() {
               handleNavClick(target);
             }}
           />
-        </>
-      )}
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -68,7 +68,7 @@ export default function HeroStats({
 }) {
   const reduced = useReducedMotion();
   const heroRef = useRef(null);
-  const [statsVisible, setStatsVisible] = useState(false);
+  const [statsVisible, setStatsVisible] = useState(true);
   const [heroInView, setHeroInView] = useState(true);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
@@ -141,12 +141,33 @@ export default function HeroStats({
           <div className="hero-stats-identity">
             <div className="hero-stats-avatar-wrap">
               {avatarUrl ? (
-                <img
-                  className="hero-stats-avatar"
-                  src={avatarUrl}
-                  alt={name}
-                  id="hero-stats-avatar-img"
-                />
+                avatarUrl === '/IMG_0322.jpg' || avatarUrl === '/IMG_0322.png' ? (
+                  <picture style={{ display: 'block', lineHeight: 0 }}>
+                    <source srcSet="/IMG_0322.avif" type="image/avif" />
+                    <source srcSet="/IMG_0322.webp" type="image/webp" />
+                    <img
+                      className="hero-stats-avatar"
+                      src={avatarUrl}
+                      alt={name}
+                      id="hero-stats-avatar-img"
+                      width={56}
+                      height={56}
+                      decoding="sync"
+                      fetchPriority="high"
+                    />
+                  </picture>
+                ) : (
+                  <img
+                    className="hero-stats-avatar"
+                    src={avatarUrl}
+                    alt={name}
+                    id="hero-stats-avatar-img"
+                    width={56}
+                    height={56}
+                    decoding="sync"
+                    fetchPriority="high"
+                  />
+                )
               ) : (
                 <div className="hero-stats-avatar hero-stats-avatar-placeholder" />
               )}
@@ -161,7 +182,7 @@ export default function HeroStats({
                       className="hero-word-inner"
                       custom={idx}
                       variants={VARIANTS.maskReveal}
-                      initial={reduced ? false : 'hidden'}
+                      initial={false}
                       animate="visible"
                     >
                       {word}

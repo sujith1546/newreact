@@ -12,36 +12,10 @@ export default function MobileDashboard({ onNavClick }) {
     return 'Good evening';
   };
 
-  const { data: settings, loading } = useRealtimeData('site_settings', {
+  const { data: settings } = useRealtimeData('site_settings', {
     single: true,
     filter: { column: 'id', value: 1 },
   });
-
-  if (loading && !settings) {
-    return (
-      <div className="hd-root" aria-busy="true" aria-label="Loading profile overview">
-        <div
-          style={{
-            minHeight: 520,
-            background: 'var(--mob-surface-1)',
-            borderBottom: '1px solid var(--mob-line)',
-            padding: 16,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 12,
-          }}
-        >
-          <div className="mcf-shimmer-line" style={{ width: '42%', height: 14 }} />
-          <div className="mcf-shimmer-line" style={{ width: '78%', height: 32 }} />
-          <div className="mcf-shimmer-line" style={{ width: '92%', height: 18 }} />
-          <div className="mcf-shimmer-line" style={{ width: '100%', height: 48 }} />
-          <div className="mcf-shimmer-line" style={{ width: '100%', height: 68 }} />
-          <div className="mcf-shimmer-line" style={{ width: '100%', height: 44 }} />
-          <div className="mcf-shimmer-line" style={{ width: '100%', height: 64, marginTop: 12 }} />
-        </div>
-      </div>
-    );
-  }
 
   return (
     <>

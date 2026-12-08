@@ -12,7 +12,11 @@ function UnauthenticatedRedirect() {
 }
 
 export default function ProtectedRoute() {
-  const { session } = useAuth();
+  const { session, loading } = useAuth();
+
+  if (loading) {
+    return <div style={{ minHeight: '100vh' }} aria-busy="true" />;
+  }
 
   if (!session) {
     return <UnauthenticatedRedirect />;

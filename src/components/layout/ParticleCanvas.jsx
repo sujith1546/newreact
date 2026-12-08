@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import useDeviceTier from '../../hooks/useDeviceTier';
 
@@ -6,19 +6,28 @@ export default function ParticleCanvas() {
   const canvasRef = useRef(null);
   const { theme } = useTheme();
   const tier = useDeviceTier();
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 900 : false
+  );
 
   useEffect(() => {
-    if (tier === 'low') return;
+    const onResize = () => setIsMobile(window.innerWidth <= 900);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (isMobile || tier === 'low') return undefined;
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return undefined;
     const ctx = canvas.getContext('2d');
     let particles = [];
-    let animationId;
+    let animationId = null;
     let isScrolling = false;
+    let isPageHidden = typeof document !== 'undefined' && document.hidden;
     let scrollTimeout;
 
-    const isMobile = window.innerWidth <= 900;
-    const count = isMobile ? 15 : 50;
+    const count = 50;
 
     function resize() {
       canvas.width = window.innerWidth;
@@ -27,7 +36,6 @@ export default function ParticleCanvas() {
     window.addEventListener('resize', resize, { passive: true });
     resize();
 
-    // Scroll-pause listener: reserve 100% GPU for mobile scrolling
     const handleScroll = () => {
       isScrolling = true;
       clearTimeout(scrollTimeout);
@@ -65,6 +73,10 @@ export default function ParticleCanvas() {
     for (let i = 0; i < count; i++) particles.push(new Particle());
 
     function animate() {
+      if (isPageHidden) {
+        animationId = null;
+        return;
+      }
       if (!isScrolling) {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -88,18 +100,31 @@ export default function ParticleCanvas() {
       }
       animationId = requestAnimationFrame(animate);
     }
-    animate();
+
+    const handleVisibility = () => {
+      isPageHidden = document.hidden;
+      if (!isPageHidden && !animationId) {
+        animationId = requestAnimationFrame(animate);
+      } else if (isPageHidden && animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    if (!isPageHidden) animate();
 
     return () => {
       window.removeEventListener('resize', resize);
       window.removeEventListener('scroll', handleScroll);
+      document.removeEventListener('visibilitychange', handleVisibility);
       if (mainEl) mainEl.removeEventListener('scroll', handleScroll);
       clearTimeout(scrollTimeout);
-      cancelAnimationFrame(animationId);
+      if (animationId) cancelAnimationFrame(animationId);
     };
-  }, [tier]);
+  }, [isMobile, tier]);
 
-  if (tier === 'low') return null;
+  if (isMobile || tier === 'low') return null;
 
   return (
     <canvas

@@ -1,9 +1,28 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { flushSync } from 'react-dom';
-import { supabase } from '../lib/supabaseClient';
 import { subscribeToRealtimeSync } from '../lib/broadcastSyncEngine';
+import { prefetchTable, subscribeTableRealtime } from '../hooks/useRealtimeData';
 
 const ThemeContext = createContext();
+
+const THEME_COLORS = {
+  blue:    '#3B82F6',
+  indigo:  '#6366F1',
+  emerald: '#10B981',
+  cyan:    '#06B6D4',
+  rose:    '#EC4899',
+  amber:   '#F59E0B',
+  purple:  '#8B5CF6',
+  violet:  '#8B5CF6',
+  orange:  '#F97316',
+  teal:    '#14B8A6',
+};
+
+const THEME_FONTS = {
+  modern: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+  developer: "'Fira Code', 'SFMono-Regular', Consolas, monospace",
+  classic: "'Playfair Display', 'Merriweather', Georgia, serif"
+};
 
 export const PRESETS = {
   'Presentation mode': { theme: 'light', fontFamily: 'modern', uiAudio: false, accentColor: 'blue' },
@@ -112,25 +131,8 @@ export function ThemeProvider({ children }) {
   });
 
   // Accent Colors dictionary matching all options
-  const colors = {
-    blue:    '#3B82F6',
-    indigo:  '#6366F1',
-    emerald: '#10B981',
-    cyan:    '#06B6D4',
-    rose:    '#EC4899',
-    amber:   '#F59E0B',
-    purple:  '#8B5CF6',
-    violet:  '#8B5CF6',
-    orange:  '#F97316',
-    teal:    '#14B8A6',
-  };
-
-  // Fonts dictionary
-  const fonts = {
-    modern: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-    developer: "'Fira Code', 'SFMono-Regular', Consolas, monospace",
-    classic: "'Playfair Display', 'Merriweather', Georgia, serif"
-  };
+  const colors = THEME_COLORS;
+  const fonts = THEME_FONTS;
 
   // Sound Engine
   const playSound = () => {
@@ -209,16 +211,17 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     let isMounted = true;
 
-    // 1. Initial DB fetch to sync active branding & default visitor theme
+    // 1. Initial DB fetch using shared cache/prefetch to sync active branding & default visitor theme
     async function syncInitialBranding() {
       try {
-        const { data, error } = await supabase
-          .from('site_settings')
-          .select('*')
-          .eq('id', 1)
-          .maybeSingle();
+        const res = await prefetchTable('site_settings', {
+          single: true,
+          filter: { column: 'id', value: 1 },
+          revalidate: false,
+        });
+        const data = res?.data;
 
-        if (isMounted && data && !error) {
+        if (isMounted && data) {
           if (data.dark_mode_default) {
             applyDefaultMode(data.dark_mode_default);
           }
@@ -249,25 +252,22 @@ export function ThemeProvider({ children }) {
       }
     });
 
-    // 3. Supabase Cloud Postgres Realtime subscription
-    const channel = supabase
-      .channel('public_theme_branding_sync')
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'site_settings' }, (payload) => {
-        if (payload.new) {
-          if (payload.new.dark_mode_default) {
-            applyDefaultMode(payload.new.dark_mode_default);
-          }
-          const newColor = payload.new.custom_accent_hex || payload.new.accent_color;
-          if (newColor) {
-            setAccentColor(newColor);
-            safeStorage.setItem('accentColor', newColor);
-            const hex = colors[newColor] || newColor;
-            document.documentElement.style.setProperty('--primary-blue', hex);
-            document.documentElement.style.setProperty('--pcms-accent', hex);
-          }
+    // 3. Shared Supabase Realtime subscriber for site_settings
+    const unsubscribeRealtime = subscribeTableRealtime('site_settings', (payload) => {
+      if (payload?.new) {
+        if (payload.new.dark_mode_default) {
+          applyDefaultMode(payload.new.dark_mode_default);
         }
-      })
-      .subscribe();
+        const newColor = payload.new.custom_accent_hex || payload.new.accent_color;
+        if (newColor) {
+          setAccentColor(newColor);
+          safeStorage.setItem('accentColor', newColor);
+          const hex = colors[newColor] || newColor;
+          document.documentElement.style.setProperty('--primary-blue', hex);
+          document.documentElement.style.setProperty('--pcms-accent', hex);
+        }
+      }
+    });
 
     // 4. Same-tab and Window Custom Event listeners
     const handleCustomUpdate = (e) => {
@@ -334,7 +334,7 @@ export function ThemeProvider({ children }) {
     return () => {
       isMounted = false;
       if (typeof unsubscribeBroadcast === 'function') unsubscribeBroadcast();
-      supabase.removeChannel(channel);
+      unsubscribeRealtime();
       window.removeEventListener('pcms_data_updated', handleCustomUpdate);
       window.removeEventListener('pcms_accent_changed', handleAccentDirect);
       window.removeEventListener('storage', handleStorageChange);
@@ -449,7 +449,13 @@ export function ThemeProvider({ children }) {
       Math.max(y, window.innerHeight - y)
     );
 
-    if (!document.startViewTransition) {
+    const skipClipTransition =
+      typeof window !== 'undefined' &&
+      (window.innerWidth <= 900 ||
+        reduceMotion ||
+        document.documentElement.dataset.tier === 'low');
+
+    if (!document.startViewTransition || skipClipTransition) {
       setTheme(nextTheme);
       document.documentElement.setAttribute('data-theme', nextTheme);
       return;
@@ -516,36 +522,45 @@ export function ThemeProvider({ children }) {
     setActivePreset(name);
   };
 
+  const value = useMemo(() => ({
+    theme, setTheme, toggleTheme,
+    siteDefaultTheme, applyDefaultMode,
+    accentColor, setAccentColor,
+    fontFamily, setFontFamily,
+    layoutDensity, setLayoutDensity,
+    uiAudio, setUiAudio,
+    glassIntensity, setGlassIntensity,
+    reduceMotion, setReduceMotion,
+    highContrast, setHighContrast,
+    aiVoice, setAiVoice,
+    aiAutoNav, setAiAutoNav,
+    aiResponseStyle, setAiResponseStyle,
+    aiShowThoughts, setAiShowThoughts,
+    aiContextRange, setAiContextRange,
+    aiReasoningDepth, setAiReasoningDepth,
+    aiPersona, setAiPersona,
+    aiTerminalMode, setAiTerminalMode,
+    keyboardHud, setKeyboardHud,
+    playSound,
+    notifyOnContact, setNotifyOnContact,
+    photoAccent, setPhotoAccent,
+    activePreset, setActivePreset,
+    devMode, setDevMode,
+    showStateInspector, setShowStateInspector,
+    flags, setFlags,
+    getAllPrefs, applyAllPrefs,
+    applyPreset
+  }), [
+    theme, siteDefaultTheme, accentColor, fontFamily, layoutDensity,
+    uiAudio, glassIntensity, reduceMotion, highContrast, aiVoice,
+    aiAutoNav, aiResponseStyle, aiShowThoughts, aiContextRange,
+    aiReasoningDepth, aiPersona, aiTerminalMode, keyboardHud,
+    notifyOnContact, photoAccent, activePreset, devMode,
+    showStateInspector, flags
+  ]);
+
   return (
-    <ThemeContext.Provider value={{ 
-      theme, setTheme, toggleTheme,
-      siteDefaultTheme, applyDefaultMode,
-      accentColor, setAccentColor,
-      fontFamily, setFontFamily,
-      layoutDensity, setLayoutDensity,
-      uiAudio, setUiAudio,
-      glassIntensity, setGlassIntensity,
-      reduceMotion, setReduceMotion,
-      highContrast, setHighContrast,
-      aiVoice, setAiVoice,
-      aiAutoNav, setAiAutoNav,
-      aiResponseStyle, setAiResponseStyle,
-      aiShowThoughts, setAiShowThoughts,
-      aiContextRange, setAiContextRange,
-      aiReasoningDepth, setAiReasoningDepth,
-      aiPersona, setAiPersona,
-      aiTerminalMode, setAiTerminalMode,
-      keyboardHud, setKeyboardHud,
-      playSound,
-      notifyOnContact, setNotifyOnContact,
-      photoAccent, setPhotoAccent,
-      activePreset, setActivePreset,
-      devMode, setDevMode,
-      showStateInspector, setShowStateInspector,
-      flags, setFlags,
-      getAllPrefs, applyAllPrefs,
-      applyPreset
-    }}>
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

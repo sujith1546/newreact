@@ -3,13 +3,13 @@
   "name": "Sujith Thota — Portfolio & Command Center",
   "icons": [
     {
-      "src": "/profile_photo.png",
-      "type": "image/png",
+      "src": "/profile_photo.webp",
+      "type": "image/webp",
       "sizes": "192x192"
     },
     {
-      "src": "/profile_photo.png",
-      "type": "image/png",
+      "src": "/profile_photo.webp",
+      "type": "image/webp",
       "sizes": "512x512"
     }
   ],

@@ -51,7 +51,7 @@ export default function MobileStatusPanel({ isOpen, onClose }) {
     const measureLatency = async () => {
       const t0 = performance.now();
       try {
-        await fetch(`/profile_photo.png?t=${Date.now()}`, { method: 'HEAD' });
+        await fetch(`/manifest.json?t=${Date.now()}`, { method: 'HEAD' });
         const t1 = performance.now();
         setLatency(Math.round(t1 - t0));
       } catch {
@@ -83,9 +83,10 @@ export default function MobileStatusPanel({ isOpen, onClose }) {
     return () => cancelAnimationFrame(rafId);
   }, [isOpen]);
 
-  // 4. Uptime Counter (time since page load)
+  // 4. Uptime Counter (only ticks while sheet is open)
   useEffect(() => {
-    const timer = setInterval(() => {
+    if (!isOpen) return;
+    const updateUptime = () => {
       const elapsedMs = performance.now();
       const secs = Math.floor(elapsedMs / 1000);
       const mins = Math.floor(secs / 60);
@@ -96,9 +97,11 @@ export default function MobileStatusPanel({ isOpen, onClose }) {
       if (mins > 0) uptimeStr += `${mins % 60}m `;
       uptimeStr += `${secs % 60}s`;
       setUptime(uptimeStr);
-    }, 1000);
+    };
+    updateUptime();
+    const timer = setInterval(updateUptime, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [isOpen]);
 
   // 5. Memory usage (Chrome / Edge performance api)
   useEffect(() => {

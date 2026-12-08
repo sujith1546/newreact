@@ -2867,8 +2867,6 @@ html {
     border-radius: 0 !important;
     box-shadow: none !important;
     box-sizing: border-box;
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
   }
 
   [data-theme="dark"] .text-content {
@@ -2955,9 +2953,8 @@ html {
     justify-content: flex-start !important;
   }
 
-  /* Note: zoom overrides kept out of mobile continuous feed (.mcf-feed) */
+  /* Keep layout coordinates and subpixel text crisp without CSS zoom */
   html:not(.admin-mode):not(:has(.admin-shell)) .text-content:not(.home-content):not(.mcf-section) {
-    zoom: 0.86;
     padding: 10px 8px !important;
     border-radius: 16px !important;
   }
@@ -3157,12 +3154,10 @@ html {
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
     width: 100vw; height: 100vh;
-    background: rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(16px) saturate(180%);
-    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    background: rgba(0, 0, 0, 0.48);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     z-index: 9996;
-    transform: translateZ(0);
-    will-change: opacity, backdrop-filter;
   }
 
   /* ── Base sheet ── */
@@ -3173,14 +3168,11 @@ html {
     width: calc(100% - 24px);
     max-width: 460px;
     margin: 0 auto;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
+    background: rgba(255, 255, 255, 0.97);
     border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
     border-radius: 26px;
     z-index: 9997;
     will-change: transform;
-    transform: translateZ(0);
     backface-visibility: hidden;
     box-shadow: 0 20px 48px rgba(0, 0, 0, 0.22), 0 6px 16px rgba(0, 0, 0, 0.08);
     box-sizing: border-box;

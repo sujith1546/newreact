@@ -3,7 +3,7 @@ import { useMaintenanceStatus } from './MaintenanceGate';
 import '../styles/maintenance.css';
 
 export default function MaintenancePage({ status: propStatus }) {
-  const fetchedStatus = useMaintenanceStatus();
+  const fetchedStatus = useMaintenanceStatus(Boolean(propStatus));
   const status = propStatus || fetchedStatus;
 
   const [now, setNow] = useState(Date.now());
