@@ -1,372 +1,358 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, m } from 'framer-motion';
-import { ArrowRight, Briefcase, Check, Copy, FileText, Mail, Sparkles } from 'lucide-react';
-import { DURATIONS, PRESS_TAP, VARIANTS, useReducedMotion } from '../../styles/motion';
+import { Check, Copy, Mail } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
+import useDeviceTier from '../../hooks/useDeviceTier';
+import { useSectionInView } from '../../context/SectionVisibilityContext';
+import { useReducedMotion } from '../../styles/motion';
 import haptic from '../../lib/haptics';
+import FlickeringGrid from '../ui/FlickeringGrid';
 import './HeroStats.css';
 
-function parseMetricTarget(raw) {
-  const str = String(raw ?? '').trim();
-  const match = str.match(/^(\d+(?:\.\d+)?)(.*)$/);
-  if (!match) return null;
-  const num = parseFloat(match[1]);
-  const suffix = match[2] || '';
-  const decimals = match[1].includes('.') ? match[1].split('.')[1].length : 0;
-  return { num, suffix, decimals };
+const GRID_MASK = [
+  'radial-gradient(300px circle at 78% 16%, #fff 0%, rgba(255,255,255,0.68) 44%, transparent 86%)',
+  'radial-gradient(240px circle at 14% 90%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.22) 48%, transparent 88%)',
+].join(', ');
+
+const ACCENT_LIGHT = {
+  blue: '#3b82f6',
+  indigo: '#6366f1',
+  emerald: '#10b981',
+  cyan: '#06b6d4',
+  rose: '#ec4899',
+  amber: '#f59e0b',
+  purple: '#8b5cf6',
+  violet: '#8b5cf6',
+  orange: '#f97316',
+  teal: '#14b8a6',
+};
+
+const ACCENT_DARK = {
+  blue: '#60a5fa',
+  indigo: '#818cf8',
+  emerald: '#34d399',
+  cyan: '#22d3ee',
+  rose: '#f472b6',
+  amber: '#fbbf24',
+  purple: '#a78bfa',
+  violet: '#a78bfa',
+  orange: '#fb923c',
+  teal: '#2dd4bf',
+};
+
+const DEFAULT_STATS = [
+  { value: '8.7', label: 'CGPA', section: 'education', ariaLabel: 'View education details' },
+  { value: '15+', label: 'Certs', section: 'certifications', ariaLabel: 'View certifications' },
+  { value: '10+', label: 'Apps', section: 'projects', ariaLabel: 'View featured projects' },
+];
+
+const LABEL_SECTION_FALLBACK = {
+  cgpa: 'education',
+  certs: 'certifications',
+  apps: 'projects',
+};
+
+function resolveGridColor(accentColor, isDark) {
+  const palette = isDark ? ACCENT_DARK : ACCENT_LIGHT;
+  if (accentColor && palette[accentColor]) return palette[accentColor];
+  if (typeof accentColor === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(accentColor.trim())) {
+    return accentColor.trim();
+  }
+  return isDark ? '#60a5fa' : '#3b82f6';
 }
 
-function CountUpMetric({ value, active, reduced }) {
-  const parsed = parseMetricTarget(value);
-  const [display, setDisplay] = useState(() => (reduced || !parsed ? String(value) : `0${parsed.suffix}`));
-
-  useEffect(() => {
-    if (!parsed || reduced) {
-      setDisplay(String(value));
-      return undefined;
+async function copyText(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
     }
-    if (!active) return undefined;
+  } catch {
+    // Continue with the fallback for older browsers and insecure contexts.
+  }
 
-    let rafId = null;
-    let startTime = null;
-    const duration = 740;
-
-    const tick = (ts) => {
-      if (startTime === null) startTime = ts;
-      const p = Math.min(1, (ts - startTime) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      const val = (parsed.num * eased).toFixed(parsed.decimals);
-      setDisplay(`${val}${parsed.suffix}`);
-      if (p < 1) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        setDisplay(String(value));
-      }
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [value, active, reduced]);
-
-  return <span className="tnum">{display}</span>;
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    return document.execCommand('copy');
+  } finally {
+    document.body.removeChild(textarea);
+  }
 }
 
 export default function HeroStats({
+  isDark: isDarkProp,
   name = 'Sujith Thota',
   role = 'Data Science & Full-Stack Engineer',
   location = 'VIT University, Vellore',
-  greeting = '',
-  available = true,
+  summary = 'Designing reliable AI pipelines, full-stack web applications, and data-driven interfaces built to scale.',
+  email = 'sujithreddy1546@gmail.com',
   avatarUrl = '/IMG_0322.jpg',
-  cgpa = '8.7',
-  certifications = '15+',
-  apps = '5+',
-  status = 'Open',
+  stats = DEFAULT_STATS,
+  available = true,
   onNavClick,
-  onOpenResume,
+  onExploreWork,
+  onHireMe,
 }) {
-  const reduced = useReducedMotion();
+  const { theme, accentColor } = useTheme() || { theme: 'light', accentColor: 'blue' };
+  const isDark = isDarkProp ?? theme === 'dark';
+  const reducedMotion = useReducedMotion();
+  const tier = useDeviceTier();
+  const sectionInView = useSectionInView();
   const heroRef = useRef(null);
-  const [statsVisible, setStatsVisible] = useState(true);
+  const gridRef = useRef(null);
+  const copyTimerRef = useRef(null);
   const [heroInView, setHeroInView] = useState(true);
-  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
+  const displayName = String(name || 'Sujith Thota');
+  const initials = displayName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('');
+  const safeStats = Array.isArray(stats) ? stats : DEFAULT_STATS;
+  const rise = (index) => ({ '--hero-delay': `${index * 70}ms` });
+  const reduceEffects = reducedMotion || tier === 'low';
+  const gridColor = resolveGridColor(accentColor, isDark);
+  const gridSecondaryColor =
+    available && accentColor !== 'emerald' ? (isDark ? '#34d399' : '#10b981') : null;
 
   useEffect(() => {
     const node = heroRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') {
-      setStatsVisible(true);
-      setHeroInView(true);
-      return undefined;
-    }
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
 
     const scrollRoot = document.querySelector('.main-content');
-    const io = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        setHeroInView(Boolean(entry.isIntersecting));
-        if (entry.isIntersecting) setStatsVisible(true);
-      },
+    const observer = new IntersectionObserver(
+      ([entry]) => setHeroInView(Boolean(entry?.isIntersecting)),
       { root: scrollRoot || null, threshold: 0.05 }
     );
-    io.observe(node);
-    return () => io.disconnect();
+    observer.observe(node);
+    return () => observer.disconnect();
   }, []);
 
-  const handleCopyEmail = () => {
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUrl]);
+
+  useEffect(() => () => clearTimeout(copyTimerRef.current), []);
+
+  const handleCopy = async () => {
     haptic.light();
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText('sujithreddy1546@gmail.com').catch(() => {});
-    }
     try {
-      import('../../utils/conversionTracker').then(({ trackRecruiterIntent }) => {
-        trackRecruiterIntent('email_copy', 'Recruiter copied email from mobile hero');
-      });
+      const copied = await copyText(email);
+      setCopyStatus(copied ? 'copied' : 'failed');
+      if (copied) {
+        import('../../utils/conversionTracker')
+          .then(({ trackRecruiterIntent }) =>
+            trackRecruiterIntent('email_copy', 'Recruiter copied email from mobile hero')
+          )
+          .catch(() => {});
+      }
     } catch {
-      // Optional telemetry
+      setCopyStatus('failed');
     }
-    setCopiedEmail(true);
-    setTimeout(() => setCopiedEmail(false), 1800);
+    clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopyStatus(''), 1800);
   };
 
-  const nameWords = String(name || 'Sujith Thota').trim().split(/\s+/).filter(Boolean);
+  const handleExplore = () => {
+    haptic.light();
+    if (onExploreWork) onExploreWork();
+    else onNavClick?.('projects');
+  };
+
+  const handleHire = () => {
+    haptic.light();
+    if (onHireMe) onHireMe();
+    else onNavClick?.('contact');
+  };
+
+  const handleStatJump = (sectionId) => {
+    if (!sectionId || !onNavClick) return;
+    haptic.light();
+    onNavClick(sectionId);
+  };
 
   return (
-    <div ref={heroRef} className={`hero-editorial-band${heroInView ? '' : ' is-hero-offscreen'}`}>
-      {/* Ambient CSS Radial Mesh + Architectural Rails (zero heavy canvas) */}
-      <div className="hero-aurora-layer" aria-hidden="true">
-        <div className="hero-aurora-orb hero-aurora-orb--primary" />
-        <div className="hero-aurora-orb hero-aurora-orb--secondary" />
-      </div>
-      <div className="hero-blueprint-rails" aria-hidden="true" />
+    <section
+      ref={heroRef}
+      aria-label={`${displayName} introduction`}
+      className={`hero-editorial-band${isDark ? ' is-dark' : ''}${heroInView ? '' : ' is-hero-offscreen'}${reduceEffects ? ' is-reduced-motion' : ''}`}
+    >
+      <div
+        className="hero-grid-zone"
+        onPointerDown={(event) => {
+          gridRef.current?.triggerRipple?.(event.clientX, event.clientY);
+        }}
+      >
+        <FlickeringGrid
+          ref={gridRef}
+          className="hero-flickering-grid"
+          squareSize={4}
+          gridGap={7}
+          flickerChance={0.45}
+          color={gridColor}
+          secondaryColor={gridSecondaryColor}
+          secondaryRatio={0.14}
+          maxOpacity={isDark ? 0.24 : 0.18}
+          fps={30}
+          reducedMotion={reduceEffects}
+          paused={!heroInView || !sectionInView}
+          maskImage={GRID_MASK}
+          WebkitMaskImage={GRID_MASK}
+        />
 
-      <div className="hero-card-inner">
-        <div className="hero-top-eyebrow">
-          <span className="hero-greeting-pill">
-            {greeting ? `${greeting} · ${location}` : location}
-          </span>
-          {available && (
-            <span className="hero-stats-badge">
-              <span className="hero-beacon-wrap" aria-hidden="true">
-                <span className="hero-beacon-ring" />
-                <span className="hero-stats-badge-dot" />
+        <div className="hero-grid-content">
+          <div className="hero-intro-row hero-rise" style={rise(0)}>
+            <span className="hero-location">{location}</span>
+            {available && (
+              <span className="hero-availability">
+                <span className="hero-pulse" aria-hidden="true" />
+                Open to roles
               </span>
-              Open to roles
-            </span>
-          )}
-        </div>
+            )}
+          </div>
 
-        <div className="hero-stats-top">
-          <div className="hero-stats-identity">
-            <div className="hero-stats-avatar-wrap">
-              {avatarUrl ? (
-                avatarUrl === '/IMG_0322.jpg' || avatarUrl === '/IMG_0322.png' ? (
-                  <picture style={{ display: 'block', lineHeight: 0 }}>
-                    <source srcSet="/IMG_0322.avif" type="image/avif" />
-                    <source srcSet="/IMG_0322.webp" type="image/webp" />
-                    <img
-                      className="hero-stats-avatar"
-                      src={avatarUrl}
-                      alt={name}
-                      id="hero-stats-avatar-img"
-                      width={56}
-                      height={56}
-                      decoding="sync"
-                      fetchPriority="high"
-                    />
-                  </picture>
-                ) : (
-                  <img
-                    className="hero-stats-avatar"
-                    src={avatarUrl}
-                    alt={name}
-                    id="hero-stats-avatar-img"
-                    width={56}
-                    height={56}
-                    decoding="sync"
-                    fetchPriority="high"
-                  />
-                )
+          <div className="hero-avatar-row hero-rise" style={rise(1)}>
+            <div className="hero-avatar">
+              {avatarFailed || !avatarUrl ? (
+                <span aria-hidden="true">{initials}</span>
               ) : (
-                <div className="hero-stats-avatar hero-stats-avatar-placeholder" />
+                <picture>
+                  {(avatarUrl === '/IMG_0322.jpg' || avatarUrl === '/IMG_0322.png') && (
+                    <>
+                      <source srcSet="/IMG_0322.avif" type="image/avif" />
+                      <source srcSet="/IMG_0322.webp" type="image/webp" />
+                    </>
+                  )}
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    width="96"
+                    height="96"
+                    decoding="async"
+                    fetchPriority="high"
+                    onError={() => setAvatarFailed(true)}
+                  />
+                </picture>
               )}
-              {available && <span className="hero-stats-live-dot" aria-hidden="true" />}
-            </div>
-
-            <div className="hero-stats-info">
-              <h1 className="hero-stats-name display-title">
-                {nameWords.map((word, idx) => (
-                  <span key={`${word}-${idx}`} className="hero-word-clip">
-                    <m.span
-                      className="hero-word-inner"
-                      custom={idx}
-                      variants={VARIANTS.maskReveal}
-                      initial={false}
-                      animate="visible"
-                    >
-                      {word}
-                      {idx < nameWords.length - 1 ? '\u00A0' : ''}
-                    </m.span>
-                  </span>
-                ))}
-              </h1>
-              <p className="hero-stats-role">{role}</p>
             </div>
           </div>
 
-          <p className="hero-lead-copy">
-            Designing reliable AI pipelines, full-stack web applications, and data-driven interfaces built to scale.
-          </p>
-        </div>
+          <div className="hero-identity hero-rise" style={rise(2)}>
+            <h1>{displayName}</h1>
+            <p className="hero-role">{role}</p>
+            <p className="hero-summary">{summary}</p>
+          </div>
 
-        {/* Signature Hero Action Cluster: Primary Bar + 3-Col Bento Row + Email Copy Bar */}
-        <div className="hero-actions-block">
-          <m.button
-            type="button"
-            className="hero-primary-bar"
-            whileTap={reduced ? undefined : PRESS_TAP}
-            onClick={() => {
-              haptic.light();
-              onNavClick?.('projects');
+          <div
+            className="hero-metrics hero-rise"
+            style={{
+              ...rise(3),
+              gridTemplateColumns: `repeat(${safeStats.length + (available ? 1 : 0)}, minmax(0, 1fr))`,
             }}
+            role="group"
+            aria-label="Portfolio highlights"
           >
-            <span className="hero-primary-label">Explore work</span>
-            <span className="hero-primary-arrow-box" aria-hidden="true">
-              <ArrowRight size={16} className="hero-cta-arrow" />
-            </span>
-          </m.button>
+            {safeStats.map((stat) => {
+              const targetSection =
+                stat.section || LABEL_SECTION_FALLBACK[String(stat.label || '').toLowerCase()];
+              const canNavigate = Boolean(onNavClick && targetSection);
+              const content = (
+                <>
+                  <strong className="hero-metric-value">{stat.value}</strong>
+                  <span className="hero-metric-label">{stat.label}</span>
+                </>
+              );
 
-          <div className="hero-bento-trio" role="group" aria-label="Quick actions">
-            <m.button
-              type="button"
-              className="hero-tile-btn"
-              whileTap={reduced ? undefined : PRESS_TAP}
-              onClick={() => {
-                haptic.light();
-                if (onOpenResume) onOpenResume();
-                else window.dispatchEvent(new CustomEvent('open-resume'));
-              }}
-            >
-              <span className="hero-tile-ico" aria-hidden="true">
-                <FileText size={16} />
-              </span>
-              <span className="hero-tile-lbl">Resume</span>
-            </m.button>
-
-            <m.button
-              type="button"
-              className="hero-tile-btn"
-              whileTap={reduced ? undefined : PRESS_TAP}
-              onClick={() => {
-                haptic.light();
-                window.dispatchEvent(new CustomEvent('open-chatbot'));
-              }}
-              aria-label="Ask Atom AI assistant"
-            >
-              <span className="hero-tile-ico" aria-hidden="true">
-                <Sparkles size={16} />
-              </span>
-              <span className="hero-tile-lbl">Ask AI</span>
-            </m.button>
-
-            <m.button
-              type="button"
-              className="hero-tile-btn"
-              whileTap={reduced ? undefined : PRESS_TAP}
-              onClick={() => {
-                haptic.light();
-                onNavClick?.('contact');
-              }}
-            >
-              <span className="hero-tile-ico" aria-hidden="true">
-                <Briefcase size={16} />
-              </span>
-              <span className="hero-tile-lbl">Hire me</span>
-            </m.button>
-          </div>
-
-          <m.button
-            type="button"
-            className={`hero-email-bar${copiedEmail ? ' is-copied' : ''}`}
-            whileTap={reduced ? undefined : PRESS_TAP}
-            onClick={handleCopyEmail}
-            aria-label="Copy email address"
-          >
-            <span className="hero-email-left">
-              <Mail size={15} className="hero-email-mail-ico" aria-hidden="true" />
-              <span className="hero-email-text">
-                {copiedEmail ? 'Email copied to clipboard!' : 'sujithreddy1546@gmail.com'}
-              </span>
-            </span>
-            <span className="hero-email-copy-box" aria-hidden="true">
-              <AnimatePresence mode="wait">
-                {copiedEmail ? (
-                  <m.span
-                    key="check"
-                    className="hero-util-ico"
-                    initial={reduced ? false : { scale: 0.6, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: DURATIONS.fast }}
-                  >
-                    <Check size={15} />
-                  </m.span>
-                ) : (
-                  <m.span
-                    key="copy"
-                    className="hero-util-ico"
-                    initial={reduced ? false : { scale: 0.85, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: DURATIONS.fast }}
-                  >
-                    <Copy size={15} />
-                  </m.span>
-                )}
-              </AnimatePresence>
-            </span>
-          </m.button>
-        </div>
-
-        {/* Hairline 4-Cell Tabular KPI Ledger */}
-        <div className="hero-stats-divider" />
-        <div className="hero-stats-bottom">
-          <div className="glance-row">
-            <m.button
-              type="button"
-              whileTap={reduced ? undefined : PRESS_TAP}
-              className={`glance-item ${onNavClick ? 'hero-stats-clickable' : ''}`}
-              onClick={() => onNavClick && onNavClick('education')}
-              aria-label="View Education details"
-            >
-              <span className="glance-value">
-                <CountUpMetric value={cgpa} active={statsVisible} reduced={reduced} />
-              </span>
-              <span className="glance-label">CGPA</span>
-            </m.button>
-
-            <m.button
-              type="button"
-              whileTap={reduced ? undefined : PRESS_TAP}
-              className={`glance-item ${onNavClick ? 'hero-stats-clickable' : ''}`}
-              onClick={() => onNavClick && onNavClick('certifications')}
-              aria-label="View Certifications"
-            >
-              <span className="glance-value">
-                <CountUpMetric value={certifications} active={statsVisible} reduced={reduced} />
-              </span>
-              <span className="glance-label">Certs</span>
-            </m.button>
-
-            <m.button
-              type="button"
-              whileTap={reduced ? undefined : PRESS_TAP}
-              className={`glance-item ${onNavClick ? 'hero-stats-clickable' : ''}`}
-              onClick={() => onNavClick && onNavClick('projects')}
-              aria-label="View Projects"
-            >
-              <span className="glance-value">
-                <CountUpMetric value={apps} active={statsVisible} reduced={reduced} />
-              </span>
-              <span className="glance-label">Apps</span>
-            </m.button>
-
-            <m.button
-              type="button"
-              whileTap={reduced ? undefined : PRESS_TAP}
-              className={`glance-item glance-item--last ${onNavClick ? 'hero-stats-clickable' : ''}`}
-              onClick={() => onNavClick && onNavClick('contact')}
-              aria-label="Contact and Status"
-            >
-              <span className="glance-value glance-value--status">
-                <span className="status-dot" aria-hidden="true" /> {status}
-              </span>
-              <span className="glance-label">Status</span>
-            </m.button>
+              return canNavigate ? (
+                <button
+                  key={stat.label}
+                  type="button"
+                  className="hero-metric hero-metric--interactive"
+                  onClick={() => handleStatJump(targetSection)}
+                  aria-label={stat.ariaLabel || `View ${stat.label}`}
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className="hero-metric" key={stat.label}>
+                  {content}
+                </div>
+              );
+            })}
+            {available && (
+              onNavClick ? (
+                <button
+                  type="button"
+                  className="hero-metric hero-metric--interactive"
+                  onClick={() => handleStatJump('contact')}
+                  aria-label="Contact about open roles"
+                >
+                  <strong className="hero-metric-value hero-open-value">
+                    <span aria-hidden="true" />
+                    Open
+                  </strong>
+                  <span className="hero-metric-label">To roles</span>
+                </button>
+              ) : (
+                <div className="hero-metric">
+                  <strong className="hero-metric-value hero-open-value">
+                    <span aria-hidden="true" />
+                    Open
+                  </strong>
+                  <span className="hero-metric-label">To roles</span>
+                </div>
+              )
+            )}
           </div>
         </div>
       </div>
-    </div>
+
+      <div className="hero-actions">
+        <div className="hero-button-row hero-rise" style={rise(4)}>
+          <button type="button" className="hero-action-primary" onClick={handleExplore}>
+            Explore work
+          </button>
+          <button type="button" className="hero-action-secondary" onClick={handleHire}>
+            Hire me
+          </button>
+        </div>
+
+        <div className="hero-email-row hero-rise" style={rise(5)}>
+          <a href={`mailto:${email}`} aria-label={`Email ${email}`}>
+            <Mail size={15} aria-hidden="true" />
+            <span>{email}</span>
+          </a>
+          <button type="button" onClick={handleCopy} aria-label="Copy email address">
+            {copyStatus === 'copied' ? (
+              <>
+                <Check size={15} aria-hidden="true" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Copy size={15} aria-hidden="true" />
+                {copyStatus === 'failed' ? 'Copy failed' : 'Copy'}
+              </>
+            )}
+          </button>
+          <span className="hero-sr-only" role="status" aria-live="polite">
+            {copyStatus === 'copied'
+              ? 'Email address copied to clipboard'
+              : copyStatus === 'failed'
+                ? 'Could not copy email address'
+                : ''}
+          </span>
+        </div>
+      </div>
+    </section>
   );
 }

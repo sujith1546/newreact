@@ -436,7 +436,10 @@ body {
 
 /* Wide override for sections that need more horizontal space */
 .text-content.wide-content {
+  width: auto;
+  min-width: 0;
   max-width: 100%;
+  overflow: hidden;
   width: 100%;
   box-sizing: border-box;
   padding: 20px 20px;
@@ -2440,14 +2443,15 @@ html {
     display: flex;
     position: fixed;
     top: 0; left: 0; right: 0;
+    width: 100%;
     height: calc(50px + env(safe-area-inset-top, 0px));
     padding-top: env(safe-area-inset-top, 0px);
     z-index: 9999 !important;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding-left: 14px;
-    padding-right: 12px;
+    padding-left: calc(10px + env(safe-area-inset-left, 0px));
+    padding-right: calc(10px + env(safe-area-inset-right, 0px));
     background: rgba(255, 255, 255, 0.96);
     border-bottom: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
     box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
@@ -2471,7 +2475,10 @@ html {
     cursor: pointer;
     border-radius: 8px;
     min-height: 38px;
+    width: 100%;
+    min-width: 0;
     max-width: 100%;
+    overflow: hidden;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -2484,13 +2491,15 @@ html {
 
   .mh-section-label-pill {
     display: inline-flex;
+    flex: 0 1 auto;
     align-items: center;
     gap: 6px;
+    min-width: 0;
     padding: 4px 9px;
     border-radius: 999px;
     background: var(--mob-surface-2, #f1f4f9);
     border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1));
-    max-width: 175px;
+    max-width: 100%;
   }
 
   [data-theme="dark"] .mh-section-label-pill {
@@ -2595,8 +2604,9 @@ html {
     display: flex;
     align-items: center;
     gap: 10px;
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
+    overflow: hidden;
   }
 
   /* Avatar + beacon ring */
@@ -2693,7 +2703,9 @@ html {
 
   /* â”€â”€ ANIMATED TITLE â”€â”€ */
   .mh-title-wrap {
-    flex: 1; min-width: 0;
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
     overflow: hidden;
     display: flex; align-items: center;
   }
@@ -2727,7 +2739,9 @@ html {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 160px;
+    min-width: 0;
+    max-width: clamp(48px, 30vw, 160px);
+    flex: 0 1 auto;
   }
 
   /* â”€â”€ RIGHT SIDE â”€â”€ */

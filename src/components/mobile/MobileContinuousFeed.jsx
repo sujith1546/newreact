@@ -5,6 +5,7 @@ import { FaGithub, FaInstagram, FaLinkedinIn } from 'react-icons/fa';
 import ErrorBoundary from '../ui/ErrorBoundary';
 import DisabledModuleGate from '../common/DisabledModuleGate';
 import MobileSectionHeader from './MobileSectionHeader';
+import MobileProfileStatsStrip from './MobileProfileStatsStrip';
 import ThankYouStrip from './ThankYouStrip';
 import { SectionVisibilityProvider } from '../../context/SectionVisibilityContext';
 import { PRESS_TAP, useReducedMotion } from '../../styles/motion';
@@ -509,6 +510,11 @@ function MobileContinuousFeed({
     });
   }, [sections]);
 
+  const totalChapters = useMemo(
+    () => editorialSections.filter((sec) => Boolean(sec.numeral)).length,
+    [editorialSections]
+  );
+
   const currentYear = new Date().getFullYear();
 
   return (
@@ -524,72 +530,79 @@ function MobileContinuousFeed({
 
         const isPaperBand = (i) => {
           const item = editorialSections[i];
-          if (!item || item.id === 'home' || item.id === 'projects') return false;
+          if (!item || item.id === 'home') return false;
+          if (item.id === 'projects') return true;
           return i % 2 === 1;
         };
 
         const bandClass = isHero
           ? ' mcf-section--hero home-content'
-          : sec.id === 'projects'
+          : isPaperBand(idx)
             ? ' wide-content mcf-section--paper'
-            : isPaperBand(idx)
-              ? ' wide-content mcf-section--paper'
-              : ' wide-content';
+            : ' wide-content';
 
         return (
-          <section
-            key={sec.id}
-            id={sec.id}
-            data-section-id={sec.id}
-            ref={(el) => {
-              if (el) sectionNodesRef.current.set(sec.id, el);
-              else sectionNodesRef.current.delete(sec.id);
-            }}
-            aria-labelledby={isHero ? undefined : headingId}
-            tabIndex={isHero ? -1 : undefined}
-            className={`mcf-section${bandClass}`}
-            style={{ '--mcf-intrinsic-h': `${intrinsicHeight}px` }}
-          >
-            {!isHero && sec.numeral && (
-              <MobileSectionHeader
-                numeral={sec.numeral}
-                title={meta.title}
-                subtitle={meta.subtitle}
-                headingId={headingId}
-                scrollContainerRef={scrollRef}
-              />
-            )}
+          <React.Fragment key={sec.id}>
+            <section
+              id={sec.id}
+              data-section-id={sec.id}
+              ref={(el) => {
+                if (el) sectionNodesRef.current.set(sec.id, el);
+                else sectionNodesRef.current.delete(sec.id);
+              }}
+              aria-labelledby={isHero ? undefined : headingId}
+              tabIndex={isHero ? -1 : undefined}
+              className={`mcf-section${bandClass}`}
+              style={{ '--mcf-intrinsic-h': `${intrinsicHeight}px` }}
+            >
+              {!isHero && sec.numeral && (
+                <MobileSectionHeader
+                  sectionId={sec.id}
+                  numeral={sec.numeral}
+                  totalChapters={totalChapters}
+                  title={meta.title}
+                  subtitle={meta.subtitle}
+                  headingId={headingId}
+                  scrollContainerRef={scrollRef}
+                  onAnchorClick={(targetId) => {
+                    haptic.light();
+                    onNavClick?.(targetId);
+                  }}
+                />
+              )}
 
-            <div className="mcf-section-body">
-              <FeedSectionVisibilityBoundary
-                sectionId={sec.id}
-                initialInView={sec.id === 'home' || sec.id === initialTarget}
-                visibilityListenersRef={visibilityListenersRef}
-              >
-                <ErrorBoundary>
-                  <MemoSectionBody
-                    SectionComponent={SectionComponent}
-                    sectionId={sec.id}
-                    enabled={enabled}
-                    isMounted={isMounted}
-                    intrinsicHeight={intrinsicHeight}
-                    moduleKey={sec.moduleKey}
-                    moduleTitle={sec.moduleTitle}
-                    onNavClick={onNavClick}
-                    scrollRef={scrollRef}
-                  />
-                </ErrorBoundary>
-              </FeedSectionVisibilityBoundary>
-            </div>
-          </section>
+              <div className="mcf-section-body">
+                <FeedSectionVisibilityBoundary
+                  sectionId={sec.id}
+                  initialInView={sec.id === 'home' || sec.id === initialTarget}
+                  visibilityListenersRef={visibilityListenersRef}
+                >
+                  <ErrorBoundary>
+                    <MemoSectionBody
+                      SectionComponent={SectionComponent}
+                      sectionId={sec.id}
+                      enabled={enabled}
+                      isMounted={isMounted}
+                      intrinsicHeight={intrinsicHeight}
+                      moduleKey={sec.moduleKey}
+                      moduleTitle={sec.moduleTitle}
+                      onNavClick={onNavClick}
+                      scrollRef={scrollRef}
+                    />
+                  </ErrorBoundary>
+                </FeedSectionVisibilityBoundary>
+              </div>
+            </section>
+            {sec.id === 'about' && <MobileProfileStatsStrip onNavClick={onNavClick} />}
+          </React.Fragment>
         );
       })}
 
       {/* Mobile Global Reach DottedMap Band (lazy hydrated near footer) */}
       <LazyReachMapBand scrollRef={scrollRef} />
 
-      {/* Mobile-only Inverted Scroll Velocity Thank-You Strip (< 768px) */}
-      {isCompactPhone && <ThankYouStrip scrollContainerRef={scrollRef} />}
+      {/* Mobile-only Obsidian Closing CTA (< 768px) */}
+      {isCompactPhone && <ThankYouStrip />}
 
       {/* Mobile Obsidian Editorial Footer (React Bits Footer 8-inspired architecture) */}
       <footer className="mcf-dir-footer" aria-label="Portfolio directory footer">

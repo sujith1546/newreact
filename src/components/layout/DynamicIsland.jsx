@@ -287,6 +287,7 @@ export default function DynamicIsland() {
         layout
         transition={SPRING_TRANSITION}
         whileTap={{ scale: 0.96 }}
+        title={isHudOpen ? 'Quick actions and Atom AI' : 'Open quick actions · Ask Atom AI'}
         onMouseEnter={() => !isMobile && setIsHovered(true)}
         onMouseLeave={() => !isMobile && setIsHovered(false)}
         onClick={() => {
@@ -385,7 +386,7 @@ export default function DynamicIsland() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', paddingTop: '2px' }}>
                 <button
                   onClick={handleOpenCommandSearch}
-                  title="Search Palette (Ctrl + K)"
+                  title="Search portfolio (⌘K / Ctrl+K)"
                   style={{
                     background: 'rgba(255,255,255,0.08)',
                     border: '1px solid rgba(255,255,255,0.12)',
@@ -403,7 +404,7 @@ export default function DynamicIsland() {
                   }}
                 >
                   <Command size={13} style={{ color: '#8b5cf6' }} />
-                  <span>Cmd</span>
+                  <span>⌘K</span>
                 </button>
 
                 <button
@@ -616,6 +617,11 @@ export default function DynamicIsland() {
               style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <WaveformSVG isSettled={false} paused={reducedMotion || tier === 'low'} />
+              {effectiveHover && (
+                <span style={{ marginLeft: '7px', color: '#d8d8dc', fontSize: '10px', fontWeight: 700 }}>
+                  Ask AI
+                </span>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

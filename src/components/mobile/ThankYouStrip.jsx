@@ -1,39 +1,25 @@
 import React from 'react';
-import { ScrollVelocityContainer, ScrollVelocityRow } from './ScrollVelocity';
+import { ArrowUpRight } from 'lucide-react';
 import './ThankYouStrip.css';
 
-function StripItem({ children }) {
-  return <span className="tys-item">{children}</span>;
-}
-
 /**
- * Slim inverted mobile-only velocity marquee sitting directly above the footer.
- * Reacts to `.main-content` scroll speed and direction with theme-token inversion.
+ * Quiet mobile closing invitation above the portfolio footer.
  */
-export function ThankYouStrip({ className = '', scrollContainerRef = null }) {
+export function ThankYouStrip({ className = '' }) {
   return (
-    <ScrollVelocityContainer
-      scrollContainerRef={scrollContainerRef}
-      maxBoost={3.2}
+    <section
       className={`tys-root${className ? ` ${className}` : ''}`}
-      aria-label="Closing thank-you message"
+      aria-label="Closing invitation"
     >
-      <ScrollVelocityRow
-        baseVelocity={8}
-        direction={1}
-        className="tys-row tys-row--primary tys-fade"
-      >
-        <StripItem>Thank you for visiting me</StripItem>
-      </ScrollVelocityRow>
-
-      <ScrollVelocityRow
-        baseVelocity={6}
-        direction={-1}
-        className="tys-row tys-row--secondary tys-fade"
-      >
-        <StripItem>Come back soon</StripItem>
-      </ScrollVelocityRow>
-    </ScrollVelocityContainer>
+      <span className="tys-eyebrow">Have a thoughtful challenge?</span>
+      <a className="tys-cta" href="mailto:sujithreddy1546@gmail.com">
+        <span>Let’s build something intelligent together</span>
+        <ArrowUpRight size={17} aria-hidden="true" />
+      </a>
+      <a className="tys-email" href="mailto:sujithreddy1546@gmail.com">
+        sujithreddy1546@gmail.com
+      </a>
+    </section>
   );
 }
 

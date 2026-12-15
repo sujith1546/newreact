@@ -39,15 +39,18 @@ export function MobileStickySectionPill({ numeral, kicker }) {
 }
 
 /**
- * Editorial section header with outlined parallax numeral (<= 12px travel)
- * and display typography. Respects reduced motion & low device tier.
+ * Editorial section header with outlined parallax numeral (<= 12px travel),
+ * interactive chapter anchor links, and subtle chapter ratio indicator.
  */
 export default function MobileSectionHeader({
+  sectionId,
   numeral,
+  totalChapters,
   title,
   subtitle,
   headingId,
   scrollContainerRef,
+  onAnchorClick,
 }) {
   const headRef = useRef(null);
   const reduced = useReducedMotion();
@@ -61,21 +64,35 @@ export default function MobileSectionHeader({
   }, [scrollContainerRef]);
 
   const enableParallax = containerReady && !reduced && tier !== 'low';
+  const totalLabel = totalChapters ? String(totalChapters).padStart(2, '0') : null;
+
+  const handleAnchor = (e) => {
+    if (!sectionId || !onAnchorClick) return;
+    e.preventDefault();
+    onAnchorClick(sectionId);
+  };
 
   return (
     <header ref={headRef} className="mcf-sec-head">
       <div className="mcf-sec-title-row">
-        {enableParallax ? (
-          <ParallaxNumeral
-            numeral={numeral}
-            targetRef={headRef}
-            scrollContainerRef={scrollContainerRef}
-          />
-        ) : (
-          <span aria-hidden="true" className="mcf-sec-numeral tnum">
-            {numeral}
-          </span>
-        )}
+        <a
+          href={sectionId ? `#${sectionId}` : undefined}
+          onClick={handleAnchor}
+          className="mcf-sec-numeral-link"
+          aria-label={title ? `Jump to ${numeral} ${title}` : `Jump to section ${numeral}`}
+        >
+          {enableParallax ? (
+            <ParallaxNumeral
+              numeral={numeral}
+              targetRef={headRef}
+              scrollContainerRef={scrollContainerRef}
+            />
+          ) : (
+            <span aria-hidden="true" className="mcf-sec-numeral tnum">
+              {numeral}
+            </span>
+          )}
+        </a>
 
         <m.div
           className="mcf-sec-copy"
@@ -84,9 +101,22 @@ export default function MobileSectionHeader({
           viewport={VIEWPORT_ONCE}
           transition={reduced ? { duration: 0.01 } : SPRINGS.smooth}
         >
-          <h2 id={headingId} tabIndex={-1} className="section-display-title mcf-sec-title">
-            {title}
-          </h2>
+          <div className="mcf-sec-heading-bar">
+            <h2 id={headingId} tabIndex={-1} className="section-display-title mcf-sec-title">
+              {title}
+            </h2>
+            {totalLabel && (
+              <a
+                href={sectionId ? `#${sectionId}` : undefined}
+                onClick={handleAnchor}
+                className="mcf-sec-chapter-cue tnum"
+                aria-hidden="true"
+                tabIndex={-1}
+              >
+                {numeral} / {totalLabel}
+              </a>
+            )}
+          </div>
           {subtitle && <p className="mcf-sec-subtitle">{subtitle}</p>}
         </m.div>
       </div>

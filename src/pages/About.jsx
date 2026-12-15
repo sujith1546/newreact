@@ -409,6 +409,12 @@ export default function About({ onNavClick, embedMode = false }) {
   const { triggerIsland } = useIsland() || {};
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [timelineExpanded, setTimelineExpanded] = useState(false);
+  const [openSpecialty, setOpenSpecialty] = useState(null);
+  const [openAboutSections, setOpenAboutSections] = useState({
+    snapshot: false,
+    specialties: false,
+    journey: false,
+  });
 
   const countYears = useCountUp(3.5, 1000, 1, inView);
   const countProjects = Math.floor(useCountUp(10, 1000, 0, inView));
@@ -1042,13 +1048,129 @@ export default function About({ onNavClick, embedMode = false }) {
 
         .ab-mob-section {
           min-width: 0;
+          width: 100%;
+          margin: 0;
+          border: 0;
+          border-top: 1px solid var(--mob-line);
+          border-radius: 0;
+          background: transparent;
+        }
+
+        .ab-mob-section:last-child {
+          border-bottom: 1px solid var(--mob-line);
+          border-radius: 0;
+        }
+
+        .ab-mob-section:first-child {
+          border-radius: 0;
+        }
+
+        .ab-mob-section.is-open {
+          background: var(--mob-surface-1);
+        }
+
+        .ab-mob-section-toggle {
+          width: 100%;
+          min-height: 74px;
+          padding: 12px 0;
+          border: 0;
+          background: transparent;
+          color: inherit;
+          font: inherit;
+          text-align: left;
+          cursor: pointer;
+          -webkit-tap-highlight-color: transparent;
+        }
+
+        .ab-mob-section-toggle .ab-mob-section-head {
+          width: 100%;
+          margin: 0;
+          align-items: center;
+        }
+
+        .ab-mob-section-toggle:focus-visible {
+          outline: 2px solid var(--primary-blue);
+          outline-offset: -3px;
+          border-radius: 12px;
+        }
+
+        .ab-mob-section-chevron {
+          width: 28px;
+          height: 28px;
+          flex: 0 0 28px;
+          border: 1px solid var(--mob-line);
+          border-radius: 50%;
+          background: var(--mob-surface-2);
+          box-shadow: inset 0 0 0 8px transparent;
+          position: relative;
+          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .ab-mob-section-chevron::before,
+        .ab-mob-section-chevron::after {
+          content: '';
+          position: absolute;
+          top: 13px;
+          width: 6px;
+          height: 1.5px;
+          border-radius: 2px;
+          background: var(--mob-muted);
+          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .ab-mob-section-chevron::before {
+          left: 7px;
+          transform: rotate(45deg);
+        }
+
+        .ab-mob-section-chevron::after {
+          right: 7px;
+          transform: rotate(-45deg);
+        }
+
+        .ab-mob-section.is-open .ab-mob-section-chevron {
+          background: color-mix(in srgb, var(--primary-blue) 8%, var(--mob-surface-2));
+          border-color: color-mix(in srgb, var(--primary-blue) 20%, var(--mob-line));
+        }
+
+        .ab-mob-section.is-open .ab-mob-section-chevron::before {
+          transform: rotate(-45deg);
+        }
+
+        .ab-mob-section.is-open .ab-mob-section-chevron::after {
+          transform: rotate(45deg);
+        }
+
+        .ab-mob-section-panel {
+          display: grid;
+          grid-template-rows: 0fr;
+          opacity: 0;
+          transition:
+            grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 180ms ease;
+        }
+
+        .ab-mob-section.is-open .ab-mob-section-panel {
+          grid-template-rows: 1fr;
+          opacity: 1;
+        }
+
+        .ab-mob-section-panel-inner {
+          min-height: 0;
+          overflow: hidden;
+          padding: 0;
+          transition: padding-bottom 340ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .ab-mob-section.is-open .ab-mob-section-panel-inner {
+          padding-bottom: 16px;
         }
 
         .ab-mob-section-head {
           display: flex;
-          align-items: flex-end;
+          align-items: center;
           justify-content: space-between;
-          gap: 10px;
+          gap: 8px;
           margin: 0 0 8px;
         }
 
@@ -1072,11 +1194,11 @@ export default function About({ onNavClick, embedMode = false }) {
         }
 
         .ab-mob-section-head h3 {
-          margin: 3px 0 0;
+          margin: 6px 0 0;
           color: var(--mob-ink);
-          font-size: 16px;
-          font-weight: 750;
-          letter-spacing: -0.025em;
+          font-size: 20px;
+          font-weight: 780;
+          letter-spacing: -0.038em;
         }
 
         .ab-mob-section-note {
@@ -1084,6 +1206,7 @@ export default function About({ onNavClick, embedMode = false }) {
           font-size: 10px;
           font-weight: 600;
           white-space: nowrap;
+          margin-left: auto;
         }
 
         .ab-mob-ledger {
@@ -1172,13 +1295,13 @@ export default function About({ onNavClick, embedMode = false }) {
         }
 
         .ab-mob-specialties .ab-mob-section-head {
-          margin-bottom: 18px;
-          padding-left: 4px;
+          margin: 0;
+          padding: 0 4px;
         }
 
         .ab-mob-specialties .ab-mob-section-head h3 {
           margin-top: 8px;
-          font: 700 26px/1.2 var(--font-display, 'Space Grotesk', Inter, sans-serif);
+          font: 700 22px/1.15 var(--font-display, 'Space Grotesk', Inter, sans-serif);
           letter-spacing: -0.035em;
         }
 
@@ -1198,51 +1321,52 @@ export default function About({ onNavClick, embedMode = false }) {
           border-top: 1px solid var(--mob-line);
         }
 
-        .ab-mob-specialty summary {
+        .ab-mob-specialty-summary {
+          width: 100%;
+          border: 0;
+          background: transparent;
+          font: inherit;
           display: grid;
           grid-template-columns: 24px minmax(0, 1fr) 16px;
           align-items: center;
-          column-gap: 14px;
-          padding: 18px 4px;
+          column-gap: 12px;
+          min-height: 82px;
+          padding: 16px 4px;
           color: var(--mob-ink);
           cursor: pointer;
-          list-style: none;
+          text-align: left;
           -webkit-tap-highlight-color: transparent;
         }
 
-        .ab-mob-specialty summary::-webkit-details-marker {
-          display: none;
-        }
-
-        .ab-mob-specialty summary:active .ab-mob-specialty-title {
+        .ab-mob-specialty-summary:active .ab-mob-specialty-title {
           opacity: 0.65;
         }
 
         .ab-mob-specialty-number {
           color: var(--mob-muted);
-          font-size: 12px;
+          font-size: 13px;
           font-weight: 600;
           line-height: 18px;
           font-variant-numeric: tabular-nums;
         }
 
-        .ab-mob-specialty[open] .ab-mob-specialty-number {
+        .ab-mob-specialty.is-open .ab-mob-specialty-number {
           color: var(--ab-specialty-color);
         }
 
         .ab-mob-specialty-label {
           display: block;
           color: var(--ab-specialty-color);
-          font-size: 10px;
+          font-size: 10.5px;
           font-weight: 750;
           letter-spacing: 0.12em;
-          line-height: 18px;
+          line-height: 16px;
           text-transform: uppercase;
         }
 
         .ab-mob-specialty-title {
           margin: 4px 0 0;
-          font: 700 17px/1.35 var(--font-display, 'Space Grotesk', Inter, sans-serif);
+          font: 700 clamp(16.5px, 4.7vw, 18px)/1.25 var(--font-display, 'Space Grotesk', Inter, sans-serif);
           letter-spacing: -0.012em;
         }
 
@@ -1256,21 +1380,40 @@ export default function About({ onNavClick, embedMode = false }) {
           transition: transform 250ms ease;
         }
 
-        .ab-mob-specialty[open] .ab-mob-specialty-toggle {
+        .ab-mob-specialty.is-open .ab-mob-specialty-toggle {
           transform: translateY(2px) rotate(225deg);
         }
 
-        .ab-mob-specialty summary:focus-visible {
+        .ab-mob-specialty-summary:focus-visible {
           outline: 2px solid var(--primary-blue);
           outline-offset: -2px;
+        }
+
+        .ab-mob-specialty-panel {
+          display: grid;
+          grid-template-rows: 0fr;
+          opacity: 0;
+          transition:
+            grid-template-rows 320ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 180ms ease;
+        }
+
+        .ab-mob-specialty.is-open .ab-mob-specialty-panel {
+          grid-template-rows: 1fr;
+          opacity: 1;
+        }
+
+        .ab-mob-specialty-panel-inner {
+          min-height: 0;
+          overflow: hidden;
         }
 
         .ab-mob-specialty-body {
           padding: 0 34px 20px 42px;
           margin-top: -6px;
           color: var(--mob-ink-2);
-          font-size: 13px;
-          line-height: 1.6;
+          font-size: 12.5px;
+          line-height: 1.55;
         }
 
         .ab-mob-specialty-body p {
@@ -1293,38 +1436,33 @@ export default function About({ onNavClick, embedMode = false }) {
           outline-offset: 3px;
         }
 
-        .ab-mob-specialty::details-content {
-          height: 0;
-          overflow: clip;
-          transition: height 260ms ease, content-visibility 260ms allow-discrete;
-        }
-
-        .ab-mob-specialty[open]::details-content {
-          height: auto;
-        }
-
         .ab-mob-timeline {
-          border-top: 1px solid var(--mob-line);
-          border-bottom: 1px solid var(--mob-line);
+          overflow: hidden;
+          border: 1px solid var(--mob-line);
+          border-radius: 18px;
+          background: linear-gradient(145deg, var(--mob-surface-1), var(--mob-surface-2));
+          box-shadow: var(--elev-1);
         }
 
         .ab-mob-journey-strip {
           position: relative;
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 8px;
+          gap: 6px;
           margin: 0;
-          padding: 3px 0 13px;
+          padding: 4px 0 16px;
           list-style: none;
         }
 
         .ab-mob-journey-strip::before {
           position: absolute;
-          top: 8px;
-          right: 12%;
-          left: 4%;
-          height: 1px;
-          background: linear-gradient(90deg, var(--primary-blue), color-mix(in srgb, var(--primary-blue) 18%, var(--mob-line)));
+          z-index: 0;
+          top: 11.5px;
+          right: 16.666%;
+          left: 16.666%;
+          height: 2px;
+          border-radius: 999px;
+          background: linear-gradient(90deg, var(--primary-blue), color-mix(in srgb, var(--primary-blue) 28%, var(--accent-secondary)));
           content: "";
         }
 
@@ -1333,39 +1471,41 @@ export default function About({ onNavClick, embedMode = false }) {
           display: flex;
           min-width: 0;
           flex-direction: column;
-          align-items: flex-start;
-          gap: 4px;
+          align-items: center;
+          gap: 5px;
         }
 
         .ab-mob-journey-dot {
           z-index: 1;
-          width: 8px;
-          height: 8px;
-          margin-bottom: 3px;
-          border: 2px solid var(--mob-surface-1);
+          width: 15px;
+          height: 15px;
+          margin: 0 0 5px;
+          border: 4px solid var(--mob-surface-1);
           border-radius: 50%;
           background: var(--primary-blue);
-          box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-blue) 55%, transparent);
+          box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-blue) 38%, transparent), 0 4px 10px color-mix(in srgb, var(--primary-blue) 18%, transparent);
         }
 
         .ab-mob-journey-stop time {
           color: var(--primary-blue);
-          font-size: 9px;
-          font-weight: 750;
+          font-size: 10px;
+          font-weight: 800;
           line-height: 1.2;
+          text-align: center;
         }
 
         .ab-mob-journey-stop > span:last-child {
           color: var(--mob-ink-2);
-          font-size: 10px;
-          font-weight: 600;
-          line-height: 1.25;
+          font-size: 10.5px;
+          font-weight: 650;
+          line-height: 1.3;
+          text-align: center;
         }
 
         .ab-mob-tl-toggle {
           width: 100%;
-          min-height: 60px;
-          padding: 9px 2px;
+          min-height: 68px;
+          padding: 10px 12px;
           border: 0;
           background: transparent;
           color: var(--mob-ink);
@@ -1380,11 +1520,14 @@ export default function About({ onNavClick, embedMode = false }) {
 
         .ab-mob-tl-icon {
           display: flex;
-          width: 22px;
-          height: 22px;
-          flex: 0 0 22px;
+          width: 38px;
+          height: 38px;
+          flex: 0 0 38px;
           align-items: center;
           justify-content: center;
+          border: 1px solid color-mix(in srgb, var(--primary-blue) 18%, var(--mob-line));
+          border-radius: 12px;
+          background: color-mix(in srgb, var(--primary-blue) 7%, var(--mob-surface-1));
           color: var(--primary-blue);
         }
 
@@ -1400,20 +1543,21 @@ export default function About({ onNavClick, embedMode = false }) {
 
         .ab-mob-tl-copy strong {
           color: var(--mob-ink);
-          font-size: 12.5px;
+          font-size: 13.5px;
           font-weight: 750;
         }
 
         .ab-mob-tl-copy span {
           margin-top: 2px;
           color: var(--mob-muted);
-          font-size: 10px;
+          font-size: 10.5px;
+          line-height: 1.35;
         }
 
         .ab-mob-tl-chevron {
           flex: 0 0 auto;
           color: var(--mob-muted);
-          transition: transform 180ms ease;
+          transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         .ab-mob-tl-toggle[aria-expanded="true"] .ab-mob-tl-chevron {
@@ -1421,8 +1565,88 @@ export default function About({ onNavClick, embedMode = false }) {
         }
 
         .ab-mob-timeline-content {
-          padding: 12px 2px 14px;
-          border-top: 1px solid var(--mob-line);
+          display: grid;
+          grid-template-rows: 0fr;
+          border-top: 1px solid transparent;
+          opacity: 0;
+          transition:
+            grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+            border-color 220ms ease,
+            opacity 180ms ease;
+        }
+
+        .ab-mob-timeline-content.is-open {
+          grid-template-rows: 1fr;
+          border-top-color: var(--mob-line);
+          opacity: 1;
+        }
+
+        .ab-mob-timeline-panel {
+          min-height: 0;
+          overflow: hidden;
+        }
+
+        .ab-mob-milestones {
+          display: grid;
+          gap: 8px;
+          padding: 10px 10px 12px;
+        }
+
+        .ab-mob-milestone {
+          position: relative;
+          display: grid;
+          grid-template-columns: 34px minmax(0, 1fr);
+          gap: 10px;
+          min-width: 0;
+          padding: 12px;
+          border: 1px solid var(--mob-line);
+          border-radius: 14px;
+          background: var(--mob-surface-1);
+        }
+
+        .ab-mob-milestone-index {
+          display: grid;
+          width: 34px;
+          height: 34px;
+          place-items: center;
+          border-radius: 10px;
+          background: color-mix(in srgb, var(--primary-blue) 8%, var(--mob-surface-1));
+          color: var(--primary-blue);
+          font-size: 10px;
+          font-weight: 800;
+        }
+
+        .ab-mob-milestone--green .ab-mob-milestone-index {
+          background: color-mix(in srgb, var(--accent-secondary) 9%, var(--mob-surface-1));
+          color: var(--accent-secondary);
+        }
+
+        .ab-mob-milestone-copy {
+          min-width: 0;
+        }
+
+        .ab-mob-milestone-copy time {
+          display: block;
+          color: var(--mob-muted);
+          font-size: 9.5px;
+          font-weight: 800;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+        }
+
+        .ab-mob-milestone-copy strong {
+          display: block;
+          margin-top: 3px;
+          color: var(--mob-ink);
+          font-size: 13px;
+          line-height: 1.3;
+        }
+
+        .ab-mob-milestone-copy p {
+          margin: 5px 0 0;
+          color: var(--mob-ink-2);
+          font-size: 11.5px;
+          line-height: 1.45;
         }
 
         .ab-mob-action:focus-visible,
@@ -1433,10 +1657,77 @@ export default function About({ onNavClick, embedMode = false }) {
         }
 
         @media (max-width: 360px) {
+          .ab-mob-section-toggle {
+            min-height: 68px;
+            padding: 10px 0;
+          }
+
+          .ab-mob-section-head h3 {
+            font-size: 18px;
+          }
+
+          .ab-mob-section-note {
+            font-size: 9.5px;
+          }
+
+          .ab-mob-section-panel-inner {
+            padding-inline: 0;
+          }
+
           .ab-mob-hero-head {
             min-height: 74px;
             gap: 8px;
             padding: 12px 10px;
+          }
+
+          .ab-about-title {
+            max-width: 310px;
+            font-size: 34px;
+          }
+
+          .ab-about-text {
+            max-width: 320px;
+            font-size: 15px;
+            line-height: 1.5;
+          }
+
+          .ab-about-actions {
+            max-width: 100%;
+            gap: 8px;
+            margin-top: 22px;
+          }
+
+          .ab-about-button {
+            height: 46px;
+            padding: 0 8px;
+            font-size: 12.5px;
+          }
+
+          .ab-about-copy {
+            height: 40px;
+          }
+
+          .ab-mob-specialties .ab-mob-section-head h3 {
+            font-size: 20px;
+          }
+
+          .ab-mob-specialty-summary {
+            grid-template-columns: 22px minmax(0, 1fr) 14px;
+            column-gap: 8px;
+            min-height: 76px;
+          }
+
+          .ab-mob-specialty-label {
+            font-size: 9.5px;
+          }
+
+          .ab-mob-specialty-title {
+            font-size: 15.5px;
+          }
+
+          .ab-mob-specialty-body {
+            padding: 0 26px 16px 38px;
+            font-size: 12px;
           }
 
           .ab-mob-identity {
@@ -1472,6 +1763,41 @@ export default function About({ onNavClick, embedMode = false }) {
             display: none;
           }
 
+          .ab-mob-journey-strip {
+            gap: 3px;
+          }
+
+          .ab-mob-journey-dot {
+            margin-left: 0;
+          }
+
+          .ab-mob-journey-stop time,
+          .ab-mob-journey-stop > span:last-child {
+            margin-left: 0;
+          }
+
+          .ab-mob-tl-toggle {
+            min-height: 64px;
+            padding-inline: 10px;
+          }
+
+          .ab-mob-tl-icon {
+            width: 34px;
+            height: 34px;
+            flex-basis: 34px;
+          }
+
+          .ab-mob-milestone {
+            grid-template-columns: 30px minmax(0, 1fr);
+            gap: 8px;
+            padding: 10px;
+          }
+
+          .ab-mob-milestone-index {
+            width: 30px;
+            height: 30px;
+          }
+
           .ab-mob-action {
             gap: 4px;
             font-size: 11px;
@@ -1480,7 +1806,11 @@ export default function About({ onNavClick, embedMode = false }) {
 
         @media (prefers-reduced-motion: reduce) {
           .ab-mob-tl-chevron,
-          .ab-mob-specialty::details-content,
+          .ab-mob-timeline-content,
+          .ab-mob-section-panel,
+          .ab-mob-section-panel-inner,
+          .ab-mob-section-chevron,
+          .ab-mob-specialty-panel,
           .ab-mob-specialty-toggle {
             transition: none;
           }
@@ -1503,8 +1833,8 @@ export default function About({ onNavClick, embedMode = false }) {
           .ab-mobile-about {
             display: block;
             width: 100%;
-            max-width: 480px;
-            margin: 0 auto;
+            max-width: none;
+            margin: 0;
             padding: 24px 0 16px;
             color: #0f172a;
             font-family: Inter, system-ui, sans-serif;
@@ -1513,8 +1843,21 @@ export default function About({ onNavClick, embedMode = false }) {
           .ab-mobile-about-sections {
             display: flex;
             flex-direction: column;
-            gap: 24px;
-            margin-top: 24px;
+            gap: 0;
+            margin-top: 20px;
+          }
+
+          .mcf-section .ab-mobile-about-sections {
+            width: calc(100% + 32px);
+            margin-inline: -16px;
+          }
+
+          .mcf-section .ab-mob-section-toggle {
+            padding-inline: 16px;
+          }
+
+          .mcf-section .ab-mob-section-panel-inner {
+            padding-inline: 16px;
           }
 
           .ab-about-header {
@@ -1575,9 +1918,10 @@ export default function About({ onNavClick, embedMode = false }) {
             gap: 8px;
             margin: 0;
             color: #556070;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.14em;
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            line-height: 1.2;
           }
 
           .ab-about-label::before {
@@ -1588,31 +1932,34 @@ export default function About({ onNavClick, embedMode = false }) {
           }
 
           .ab-about-title {
-            margin: 14px 0 0;
-            font-size: clamp(1.875rem, 8.5vw, 2.25rem);
-            font-weight: 600;
-            line-height: 1.12;
-            letter-spacing: -0.035em;
+            max-width: 360px;
+            margin: 16px 0 0;
+            font-size: clamp(34px, 9vw, 40px);
+            font-weight: 720;
+            line-height: 1.08;
+            letter-spacing: -0.045em;
           }
 
           .ab-about-text {
+            max-width: 360px;
             margin: 14px 0 0;
             color: #475569;
-            font-size: 15px;
-            line-height: 1.6;
+            font-size: 16px;
+            line-height: 1.48;
           }
 
           .ab-about-actions {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            max-width: 320px;
-            gap: 8px;
+            width: 100%;
+            max-width: 368px;
+            gap: 10px;
             margin-top: 24px;
           }
 
           .ab-about-button {
             display: inline-flex;
-            height: 44px;
+            height: 48px;
             align-items: center;
             justify-content: center;
             gap: 7px;
@@ -1634,10 +1981,10 @@ export default function About({ onNavClick, embedMode = false }) {
 
           .ab-about-copy {
             display: flex;
-            height: 44px;
+            height: 40px;
             align-items: center;
             gap: 8px;
-            margin-top: 4px;
+            margin-top: 2px;
             padding: 0;
             border: 0;
             background: none;
@@ -1698,7 +2045,7 @@ export default function About({ onNavClick, embedMode = false }) {
             <p className="ab-about-status">Open to roles</p>
           </header>
 
-          <p className="ab-about-label">01 · DATA SCIENCE &amp; FULL STACK</p>
+          <p className="ab-about-label">01.1 · DATA SCIENCE &amp; FULL STACK</p>
           <h1 className="ab-about-title">I build<br />intelligent products.</h1>
           <p className="ab-about-text">
             From applied machine learning to reliable APIs and polished mobile-first experiences, I turn complex ideas into useful products.
@@ -1728,14 +2075,25 @@ export default function About({ onNavClick, embedMode = false }) {
             <p className="ab-about-days"><strong>{daysCoding.toLocaleString()}+</strong> days coding</p>
           </div>
           <div className="ab-mobile-about-sections">
-          <section className="ab-mob-section" aria-label="Profile statistics">
-            <div className="ab-mob-section-head">
-              <div>
-                <p>02 · Snapshot</p>
-                <h3>At a glance</h3>
-              </div>
-              <span className="ab-mob-section-note">Experience · work · study</span>
-            </div>
+          <section className={`ab-mob-section${openAboutSections.snapshot ? ' is-open' : ''}`} aria-label="Profile statistics">
+            <button
+              type="button"
+              className="ab-mob-section-toggle"
+              aria-expanded={openAboutSections.snapshot}
+              aria-controls="about-snapshot-panel"
+              onClick={() => setOpenAboutSections((current) => ({ ...current, snapshot: !current.snapshot }))}
+            >
+              <span className="ab-mob-section-head">
+                <span>
+                  <p>01.2 · Snapshot</p>
+                  <h3>At a glance</h3>
+                </span>
+                <span className="ab-mob-section-note">Experience · work · study</span>
+                <span className="ab-mob-section-chevron" aria-hidden="true" />
+              </span>
+            </button>
+            <div className="ab-mob-section-panel" id="about-snapshot-panel" aria-hidden={!openAboutSections.snapshot}>
+              <div className="ab-mob-section-panel-inner">
             <div className="ab-mob-ledger">
               <div className="ab-mob-cell">
                 <div className="ab-mob-stat-top">
@@ -1766,78 +2124,134 @@ export default function About({ onNavClick, embedMode = false }) {
                 <span>Computer Science CGPA</span>
               </div>
             </div>
-          </section>
-
-          <section className="ab-mob-section ab-mob-specialties" aria-label="Areas of expertise">
-            <div className="ab-mob-section-head">
-              <div>
-                <p>03 · Specialties</p>
-                <h3>What I work on</h3>
               </div>
             </div>
+          </section>
+
+          <section className={`ab-mob-section ab-mob-specialties${openAboutSections.specialties ? ' is-open' : ''}`} aria-label="Areas of expertise">
+            <button
+              type="button"
+              className="ab-mob-section-toggle"
+              aria-expanded={openAboutSections.specialties}
+              aria-controls="about-specialties-panel"
+              onClick={() => setOpenAboutSections((current) => ({ ...current, specialties: !current.specialties }))}
+            >
+              <span className="ab-mob-section-head">
+                <span>
+                  <p>01.3 · Specialties</p>
+                  <h3>What I work on</h3>
+                </span>
+                <span className="ab-mob-section-chevron" aria-hidden="true" />
+              </span>
+            </button>
+            <div className="ab-mob-section-panel" id="about-specialties-panel" aria-hidden={!openAboutSections.specialties}>
+              <div className="ab-mob-section-panel-inner">
             <div className="ab-mob-specialty-list">
-              <details name="about-specialties" className="ab-mob-specialty" open>
-                <summary>
+              <div className={`ab-mob-specialty${openSpecialty === 'data' ? ' is-open' : ''}`}>
+                <button
+                  type="button"
+                  className="ab-mob-specialty-summary"
+                  aria-expanded={openSpecialty === 'data'}
+                  aria-controls="about-specialty-data"
+                  onClick={() => setOpenSpecialty((current) => current === 'data' ? null : 'data')}
+                >
                   <span className="ab-mob-specialty-number" aria-hidden="true">01</span>
                   <span>
                     <span className="ab-mob-specialty-label">Data &amp; Models</span>
                     <h4 className="ab-mob-specialty-title">Applied AI &amp; Machine Learning</h4>
                   </span>
                   <span className="ab-mob-specialty-toggle" aria-hidden="true" />
-                </summary>
-                <div className="ab-mob-specialty-body">
-                  <p>Privacy-first RAG pipelines, FinBERT sentiment models, and Scikit-learn / PyTorch workflows.</p>
+                </button>
+                <div className="ab-mob-specialty-panel" id="about-specialty-data">
+                  <div className="ab-mob-specialty-panel-inner">
+                    <div className="ab-mob-specialty-body">
+                      <p>Privacy-first RAG pipelines, FinBERT sentiment models, and Scikit-learn / PyTorch workflows.</p>
+                    </div>
+                  </div>
                 </div>
-              </details>
+              </div>
 
-              <details name="about-specialties" className="ab-mob-specialty ab-mob-specialty--green">
-                <summary>
+              <div className={`ab-mob-specialty ab-mob-specialty--green${openSpecialty === 'platforms' ? ' is-open' : ''}`}>
+                <button
+                  type="button"
+                  className="ab-mob-specialty-summary"
+                  aria-expanded={openSpecialty === 'platforms'}
+                  aria-controls="about-specialty-platforms"
+                  onClick={() => setOpenSpecialty((current) => current === 'platforms' ? null : 'platforms')}
+                >
                   <span className="ab-mob-specialty-number" aria-hidden="true">02</span>
                   <span>
                     <span className="ab-mob-specialty-label">Products &amp; Platforms</span>
                     <h4 className="ab-mob-specialty-title">Full-Stack Architecture</h4>
                   </span>
                   <span className="ab-mob-specialty-toggle" aria-hidden="true" />
-                </summary>
-                <div className="ab-mob-specialty-body">
-                  <p>React, FastAPI, Supabase, and responsive mobile-first frontends built for real-world use.</p>
+                </button>
+                <div className="ab-mob-specialty-panel" id="about-specialty-platforms">
+                  <div className="ab-mob-specialty-panel-inner">
+                    <div className="ab-mob-specialty-body">
+                      <p>React, FastAPI, Supabase, and responsive mobile-first frontends built for real-world use.</p>
+                    </div>
+                  </div>
                 </div>
-              </details>
+              </div>
 
-              <details name="about-specialties" className="ab-mob-specialty">
-                <summary>
+              <div className={`ab-mob-specialty${openSpecialty === 'next' ? ' is-open' : ''}`}>
+                <button
+                  type="button"
+                  className="ab-mob-specialty-summary"
+                  aria-expanded={openSpecialty === 'next'}
+                  aria-controls="about-specialty-next"
+                  onClick={() => setOpenSpecialty((current) => current === 'next' ? null : 'next')}
+                >
                   <span className="ab-mob-specialty-number" aria-hidden="true">03</span>
                   <span>
                     <span className="ab-mob-specialty-label">Next Chapter</span>
                     <h4 className="ab-mob-specialty-title">Open to meaningful opportunities</h4>
                   </span>
                   <span className="ab-mob-specialty-toggle" aria-hidden="true" />
-                </summary>
-                <div className="ab-mob-specialty-body">
-                  <p>Interested in Software Engineering, Data Science, and Applied AI roles.</p>
-                  <a
-                    href="#contact"
-                    onClick={(event) => {
-                      if (onNavClick) {
-                        event.preventDefault();
-                        onNavClick('contact');
-                      }
-                    }}
-                  >
-                    Let’s talk <span aria-hidden="true">→</span>
-                  </a>
+                </button>
+                <div className="ab-mob-specialty-panel" id="about-specialty-next">
+                  <div className="ab-mob-specialty-panel-inner">
+                    <div className="ab-mob-specialty-body">
+                      <p>Interested in Software Engineering, Data Science, and Applied AI roles.</p>
+                      <a
+                        href="#contact"
+                        onClick={(event) => {
+                          if (onNavClick) {
+                            event.preventDefault();
+                            onNavClick('contact');
+                          }
+                        }}
+                      >
+                        Let’s talk <span aria-hidden="true">→</span>
+                      </a>
+                    </div>
+                  </div>
                 </div>
-              </details>
+              </div>
+            </div>
+              </div>
             </div>
           </section>
 
-          <section className="ab-mob-section" aria-label="Career timeline">
-            <div className="ab-mob-section-head">
-              <div>
-                <p>04 · The journey</p>
-                <h3>Education &amp; milestones</h3>
-              </div>
-            </div>
+          <section className={`ab-mob-section${openAboutSections.journey ? ' is-open' : ''}`} aria-label="Career timeline">
+            <button
+              type="button"
+              className="ab-mob-section-toggle"
+              aria-expanded={openAboutSections.journey}
+              aria-controls="about-journey-panel"
+              onClick={() => setOpenAboutSections((current) => ({ ...current, journey: !current.journey }))}
+            >
+              <span className="ab-mob-section-head">
+                <span>
+                  <p>01.4 · The journey</p>
+                  <h3>Education &amp; milestones</h3>
+                </span>
+                <span className="ab-mob-section-chevron" aria-hidden="true" />
+              </span>
+            </button>
+            <div className="ab-mob-section-panel" id="about-journey-panel" aria-hidden={!openAboutSections.journey}>
+              <div className="ab-mob-section-panel-inner">
             <ol className="ab-mob-journey-strip" aria-label="Timeline overview">
               <li className="ab-mob-journey-stop">
                 <span className="ab-mob-journey-dot" aria-hidden="true" />
@@ -1871,11 +2285,40 @@ export default function About({ onNavClick, embedMode = false }) {
                 <ChevronDown className="ab-mob-tl-chevron" size={17} aria-hidden="true" />
               </button>
               <div
-                className="ab-mob-timeline-content"
+                className={`ab-mob-timeline-content${timelineExpanded ? ' is-open' : ''}`}
                 id="about-career-timeline"
-                hidden={!timelineExpanded}
+                aria-hidden={!timelineExpanded}
               >
-                {timelineExpanded && <CareerTimeline />}
+                <div className="ab-mob-timeline-panel">
+                  <div className="ab-mob-milestones">
+                    <article className="ab-mob-milestone">
+                      <span className="ab-mob-milestone-index">01</span>
+                      <div className="ab-mob-milestone-copy">
+                        <time>2017 — 2021</time>
+                        <strong>Built strong foundations</strong>
+                        <p>Core study habits, problem solving, mathematics, and the first steps into software engineering.</p>
+                      </div>
+                    </article>
+                    <article className="ab-mob-milestone ab-mob-milestone--green">
+                      <span className="ab-mob-milestone-index">02</span>
+                      <div className="ab-mob-milestone-copy">
+                        <time>2021 — 2025</time>
+                        <strong>Computer Science at VIT Vellore</strong>
+                        <p>Specialized across data science, full-stack development, applied AI, and production-focused projects.</p>
+                      </div>
+                    </article>
+                    <article className="ab-mob-milestone">
+                      <span className="ab-mob-milestone-index">03</span>
+                      <div className="ab-mob-milestone-copy">
+                        <time>Now</time>
+                        <strong>Turning ideas into useful products</strong>
+                        <p>Building reliable AI systems and polished digital experiences while exploring impactful opportunities.</p>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+              </div>
+            </div>
               </div>
             </div>
           </section>

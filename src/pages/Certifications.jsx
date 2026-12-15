@@ -577,7 +577,7 @@ export default function Certifications({ embedMode = false }) {
           font-size: 10px;
           font-weight: 700;
           color: var(--text-muted);
-          background: var(--bg-secondary);
+          background: var(--bg-secondary, #fff);
           border: 1px solid var(--border-color);
           padding: 2px 8px;
           border-radius: 20px;
@@ -665,8 +665,19 @@ export default function Certifications({ embedMode = false }) {
           max-width: 420px;
           margin: 0 auto;
           padding: 10px 8px 20px;
+          border: none;
+          border-radius: 0;
           box-sizing: border-box;
           text-align: center;
+          background: transparent;
+          box-shadow: none;
+          overflow: visible;
+        }
+
+        .mobile-cert-showcase {
+          --cert-gold: var(--text-primary);
+          --cert-gold-muted: var(--text-muted);
+          --cert-black: var(--text-primary);
         }
 
         .mobile-cert-heading {
@@ -679,6 +690,15 @@ export default function Certifications({ embedMode = false }) {
           letter-spacing: -0.028em;
           font-weight: 800;
           text-wrap: balance;
+          color: var(--cert-black);
+        }
+
+        [data-theme="dark"] .mobile-cert-heading,
+        .dark .mobile-cert-heading {
+          color: var(--text-primary);
+        }
+
+        .mobile-cert-showcase .mobile-cert-heading {
           color: var(--text-primary);
         }
 
@@ -699,6 +719,8 @@ export default function Certifications({ embedMode = false }) {
           column-gap: 12px;
           row-gap: 12px;
           margin-top: 34px;
+          padding: 0;
+          border-block: none;
         }
 
         .mobile-cert-seal {
@@ -709,7 +731,7 @@ export default function Certifications({ embedMode = false }) {
           border-radius: 50%;
           padding: 0;
           background: transparent;
-          color: var(--text-primary);
+          color: var(--cert-gold);
           cursor: pointer;
           opacity: 0;
           transform: translateY(10px);
@@ -719,11 +741,12 @@ export default function Certifications({ embedMode = false }) {
         }
 
         .mobile-cert-seal.is-upcoming {
-          color: var(--text-muted);
+          color: var(--cert-gold-muted);
         }
 
         .mobile-cert-seal.is-selected {
           transform: translateY(-4px);
+          filter: none;
         }
 
         .mobile-cert-seal:not(.is-selected):hover,
@@ -762,6 +785,10 @@ export default function Certifications({ embedMode = false }) {
           min-height: 150px;
           margin: 36px auto 0;
           padding: 28px 4px 0;
+          border: none;
+          border-radius: 0;
+          background: transparent;
+          box-shadow: none;
         }
 
         .mobile-cert-detail::before {
@@ -773,6 +800,7 @@ export default function Certifications({ embedMode = false }) {
           height: 1px;
           transform: translateX(-50%);
           background: var(--border-color);
+          opacity: 1;
         }
 
         .mobile-cert-status {
@@ -802,7 +830,7 @@ export default function Certifications({ embedMode = false }) {
           width: 7px;
           height: 7px;
           border-radius: 50%;
-          background: var(--text-muted);
+          background: var(--cert-gold-muted);
         }
 
         @keyframes mobile-cert-pulse {
@@ -818,6 +846,15 @@ export default function Certifications({ embedMode = false }) {
           font-weight: 700;
           letter-spacing: -0.02em;
           text-wrap: balance;
+          color: var(--cert-black);
+        }
+
+        [data-theme="dark"] .mobile-cert-detail-title,
+        .dark .mobile-cert-detail-title {
+          color: var(--text-primary);
+        }
+
+        .mobile-cert-showcase .mobile-cert-detail-title {
           color: var(--text-primary);
         }
 
@@ -1224,7 +1261,7 @@ export default function Certifications({ embedMode = false }) {
       )}
 
       {isMobile ? (
-        <div className="mobile-cert-showcase" style={embedMode ? { paddingBottom: '4px' } : undefined}>
+        <div className="mobile-cert-showcase">
           <h1 className="mobile-cert-heading">Certified, and ready to verify.</h1>
           <p className="mobile-cert-intro">
             Google and Oracle credentials · Three in progress

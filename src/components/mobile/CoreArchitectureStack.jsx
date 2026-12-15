@@ -36,7 +36,7 @@ const AI_ML_TRACK = [
     name: 'Python',
     role: 'Core ML & Backend',
     detail: '92% proficiency powering FastAPI services, NLP workers, and feature pipelines.',
-    brand: '#3776ab',
+    brand: '#d8b55a',
     Icon: SiPython,
   },
   {
@@ -44,7 +44,7 @@ const AI_ML_TRACK = [
     name: 'PyTorch',
     role: 'Deep Learning',
     detail: 'Custom transformer fine-tuning, sentiment classification, and tensor inference.',
-    brand: '#ee4c2c',
+    brand: '#c99a45',
     Icon: SiPytorch,
   },
   {
@@ -52,7 +52,7 @@ const AI_ML_TRACK = [
     name: 'Gemini AI',
     role: 'LLM Reasoning',
     detail: 'Grounded Gemini 2.5 Flash scoring inside privacy-first RAG analyzers.',
-    brand: '#2563eb',
+    brand: '#edcf72',
     Icon: SiGooglegemini,
   },
   {
@@ -60,7 +60,7 @@ const AI_ML_TRACK = [
     name: 'ChromaDB',
     role: 'Vector Retrieval',
     detail: 'Semantic cosine k-NN indexing across 200+ financial fraud taxonomy terms.',
-    brand: '#d97706',
+    brand: '#d5ae4e',
     Icon: ChromaGlyph,
   },
   {
@@ -68,7 +68,7 @@ const AI_ML_TRACK = [
     name: 'LangChain',
     role: 'Agent Orchestration',
     detail: 'Structured document chunking, retrieval chains, and tool-use routing.',
-    brand: '#059669',
+    brand: '#c7a24a',
     Icon: SiLangchain,
   },
   {
@@ -76,7 +76,7 @@ const AI_ML_TRACK = [
     name: 'TensorFlow',
     role: 'Model Training',
     detail: 'Production NLP & deep learning experiments exported across notebooks.',
-    brand: '#ff6f00',
+    brand: '#e2bd66',
     Icon: SiTensorflow,
   },
 ];
@@ -87,7 +87,7 @@ const STACK_INFRA_TRACK = [
     name: 'React 19',
     role: 'Frontend Runtime',
     detail: 'Interactive modular interfaces, motion micro-demos, and zero-jank UIs.',
-    brand: '#0ea5e9',
+    brand: '#d8b55a',
     Icon: SiReact,
   },
   {
@@ -95,7 +95,7 @@ const STACK_INFRA_TRACK = [
     name: 'TypeScript',
     role: 'Type Safety',
     detail: 'Strict static contracts keeping API schemas and React state reliable.',
-    brand: '#3178c6',
+    brand: '#c99a45',
     Icon: SiTypescript,
   },
   {
@@ -103,7 +103,7 @@ const STACK_INFRA_TRACK = [
     name: 'FastAPI',
     role: 'Async REST APIs',
     detail: 'Sub-2s Pydantic-validated ML inference endpoints at 600+ req/hr.',
-    brand: '#009688',
+    brand: '#edcf72',
     Icon: SiFastapi,
   },
   {
@@ -111,7 +111,7 @@ const STACK_INFRA_TRACK = [
     name: 'Supabase',
     role: 'Realtime & Auth',
     detail: 'Postgres storage, live subscriptions, and instant portfolio telemetry.',
-    brand: '#10b981',
+    brand: '#d5ae4e',
     Icon: SiSupabase,
   },
   {
@@ -119,7 +119,7 @@ const STACK_INFRA_TRACK = [
     name: 'PostgreSQL',
     role: 'Relational Store',
     detail: 'Indexed schemas powering audit logs, credentials, and analytical queries.',
-    brand: '#336791',
+    brand: '#c7a24a',
     Icon: SiPostgresql,
   },
   {
@@ -127,7 +127,7 @@ const STACK_INFRA_TRACK = [
     name: 'Docker',
     role: 'Container Delivery',
     detail: 'Reproducible ML & API runtime environments across local and cloud.',
-    brand: '#2496ed',
+    brand: '#e2bd66',
     Icon: SiDocker,
   },
 ];
@@ -143,6 +143,7 @@ function StackChip({ item, isSelected, onToggle, isClone = false }) {
       tabIndex={isClone ? -1 : 0}
       aria-hidden={isClone || undefined}
       aria-pressed={isClone ? undefined : isSelected}
+      title={`${name} — ${item.role}. ${item.detail}`}
       className={`cas-chip${isSelected ? ' is-selected' : ''}`}
       style={{ '--brand': brand }}
       onClick={() => onToggle(item)}

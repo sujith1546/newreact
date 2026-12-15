@@ -93,6 +93,24 @@ function MobileProjectFeed({ projects, onOpen }) {
         ? activeProject.tags.split(',').map((tag) => tag.trim()).filter(Boolean)
         : [];
   const stack = projectTags.slice(0, 10);
+  const primaryMetric = activeProject?.stats?.[0] || activeProject?.metrics?.[0];
+  const impactMetric = primaryMetric
+    ? `${primaryMetric.prefix || ''}${primaryMetric.value ?? ''}${primaryMetric.suffix || ''} ${primaryMetric.label || ''}`.trim()
+    : activeProject?.metric || '';
+  const projectDescription = activeProject?.description || activeProject?.tagline || '';
+  const getExternalUrl = (url) => (
+    typeof url === 'string' && /^https?:\/\/\S+$/i.test(url.trim()) ? url.trim() : null
+  );
+  const sourceUrl = [
+    activeProject?.links?.source,
+    activeProject?.githubUrl,
+    activeProject?.github,
+  ].map(getExternalUrl).find(Boolean);
+  const demoUrl = [
+    activeProject?.links?.demo,
+    activeProject?.liveUrl,
+    activeProject?.demoUrl,
+  ].map(getExternalUrl).find(Boolean);
   const reducedSpring = reduced
     ? { duration: 0.01 }
     : { type: 'spring', stiffness: 280, damping: 30 };
@@ -289,6 +307,28 @@ function MobileProjectFeed({ projects, onOpen }) {
           </span>
         </button>
       </div>
+
+      <section className="pm-spotlight" aria-label={`${activeProject.title} project highlights`}>
+        <div className="pm-spotlight-copy">
+          <span className="pm-spotlight-kicker">Featured work</span>
+          {impactMetric && <strong className="pm-spotlight-metric">{impactMetric}</strong>}
+          {projectDescription && <p>{projectDescription}</p>}
+        </div>
+        {(sourceUrl || demoUrl) && (
+          <div className="pm-spotlight-links" role="group" aria-label="Project links">
+            {sourceUrl && (
+              <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
+                GitHub <ArrowUpRight size={12} aria-hidden="true" />
+              </a>
+            )}
+            {demoUrl && (
+              <a href={demoUrl} target="_blank" rel="noopener noreferrer">
+                Live demo <ArrowUpRight size={12} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        )}
+      </section>
 
       <div className="pm-chips" aria-label="Project technology stack">
         {stack.map((item, index) => {
@@ -1078,6 +1118,67 @@ export default function Projects({ embedMode = false }) {
             color: var(--text-primary, #16161a);
             font-weight: 500;
           }
+          .pm-spotlight {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 6px;
+            padding: 12px 0 4px;
+            border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+          }
+          .pm-spotlight-copy {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            gap: 4px;
+          }
+          .pm-spotlight-kicker {
+            color: var(--text-secondary, #6d6d76);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+          }
+          .pm-spotlight-metric {
+            color: var(--text-primary, #16161a);
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+          }
+          .pm-spotlight-copy p {
+            display: -webkit-box;
+            max-width: 54ch;
+            margin: 0;
+            overflow: hidden;
+            color: var(--text-secondary, #6d6d76);
+            font-size: 11px;
+            line-height: 1.5;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+          }
+          .pm-spotlight-links {
+            display: flex;
+            flex: 0 0 auto;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+            padding-top: 2px;
+          }
+          .pm-spotlight-links a {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            color: var(--text-primary, #16161a);
+            font-size: 10px;
+            font-weight: 650;
+            text-decoration: none;
+            white-space: nowrap;
+          }
+          .pm-spotlight-links a:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: 3px;
+            border-radius: 2px;
+          }
           .pm-more {
             display: inline-flex;
             align-items: center;
@@ -1139,6 +1240,8 @@ export default function Projects({ embedMode = false }) {
           }
           @media (max-width: 420px) {
             .pm-root { --pm-gutter: 16px; }
+            .pm-spotlight { flex-direction: column; }
+            .pm-spotlight-links { flex-direction: row; align-items: center; }
           }
           @media (max-width: 420px) {
             .mcf-editorial-bento { padding: 12px; }
