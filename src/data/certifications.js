@@ -9,6 +9,7 @@ export const certifications = [
     issuedDate: 'August 20, 2024',
     overview:
       'Credit course on Artificial Intelligence using Google TensorFlow, powered by Google Developers in partnership with SmartBridge (India Edu Program). Covers deep learning models, computer vision, and NLP.',
+    skills: ['Deep learning', 'Computer vision', 'NLP', 'TensorFlow'],
     image: '/certs/google-tensorflow.png',
     verifyUrl: 'https://smartinternz.com/',
     accent: '#2f6df6',
@@ -24,6 +25,7 @@ export const certifications = [
     issuedDate: 'August 05, 2025',
     overview:
       'Oracle Certified Professional credential validating expertise in generative AI architectures, large language models (LLMs), and implementing enterprise AI solutions on Oracle Cloud Infrastructure.',
+    skills: ['Generative AI', 'LLMs', 'OCI', 'Enterprise AI'],
     image: '/certs/oracle.png',
     verifyUrl: 'https://mylearn.oracle.com/',
     accent: '#c74634',

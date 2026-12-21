@@ -1,28 +1,23 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  X,
-  Settings2,
   Palette,
-  Bot,
+  Sparkles,
   Eye,
   Code2,
-  Moon,
+  X,
   Sun,
-  Layers,
-  Trash2,
-  Sparkles,
-  Check,
-  ChevronRight,
-  Info,
+  Moon,
+  Monitor,
   ExternalLink,
-  Zap,
-  CheckCircle2,
+  Trash2,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { useReducedMotion } from '../../styles/motion';
+import './SettingsSidebar.css';
 
-/* ─── Accent palette ─────────────────────────────────────── */
+/* ─── Existing Accent Palette (all 9 preserved) ───────────── */
 const ACCENTS = [
   { key: 'blue',    hex: '#3B82F6', label: 'Blue'    },
   { key: 'indigo',  hex: '#6366F1', label: 'Indigo'  },
@@ -35,878 +30,636 @@ const ACCENTS = [
   { key: 'teal',    hex: '#14B8A6', label: 'Teal'    },
 ];
 
-/* ─── Tabs config ────────────────────────────────────────── */
-const TABS = [
-  { id: 'appearance', label: 'Look',   icon: Palette },
-  { id: 'ai',         label: 'AI',     icon: Bot     },
-  { id: 'access',     label: 'Access', icon: Eye     },
-  { id: 'pro',        label: 'System', icon: Code2   },
+const GLASS_LEVELS = [
+  { id: 'light',  label: 'Light'  },
+  { id: 'medium', label: 'Medium' },
+  { id: 'heavy',  label: 'Heavy'  },
 ];
+
+const TABS = [
+  { id: 'appearance', title: 'Appearance', tip: 'Look',   icon: Palette  },
+  { id: 'ai',         title: 'AI',         tip: 'AI',     icon: Sparkles },
+  { id: 'access',     title: 'Access',     tip: 'Access', icon: Eye      },
+  { id: 'system',     title: 'System',     tip: 'System', icon: Code2    },
+];
+
+const TAB_STORAGE_KEY = 'prefs_active_tab';
+
+const CloudCheckIcon = () => (
+  <svg
+    aria-hidden="true"
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M6.5 19h11a4 4 0 0 0 .9-7.9A5.5 5.5 0 0 0 7.7 9.4 3.5 3.5 0 0 0 6.5 19Z" />
+    <path d="m9.5 14 1.8 1.8 3.5-3.6" />
+  </svg>
+);
+
+function ToggleSwitch({ checked, onChange, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className={`prefs-switch${checked ? ' is-checked' : ''}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="prefs-switch-thumb" aria-hidden="true" />
+    </button>
+  );
+}
+
+function SettingRow({ label, sublabel, wrap = false, children }) {
+  return (
+    <div className={`prefs-row${wrap ? ' prefs-row--wrap' : ''}`}>
+      <div className="prefs-row-label-wrap">
+        <div className="prefs-row-label">{label}</div>
+        {sublabel && <div className="prefs-row-sub">{sublabel}</div>}
+      </div>
+      <div className="prefs-row-control">{children}</div>
+    </div>
+  );
+}
 
 export default function SettingsSidebar() {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('appearance');
-  const [toast, setToast] = useState(null);
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const saved = localStorage.getItem(TAB_STORAGE_KEY);
+      return TABS.some((t) => t.id === saved) ? saved : 'appearance';
+    } catch {
+      return 'appearance';
+    }
+  });
+  const [saveState, setSaveState] = useState('saved'); // 'saved' | 'saving'
+  const [chatCleared, setChatCleared] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmFactory, setConfirmFactory] = useState(false);
+
+  const triggerElRef = useRef(null);
+  const railRefs = useRef([]);
+  const saveTimerRef = useRef(null);
+  const resetTimerRef = useRef(null);
+  const factoryTimerRef = useRef(null);
+  const reduced = useReducedMotion();
 
   const {
-    theme, toggleTheme,
-    accentColor, setAccentColor,
-    glassIntensity, setGlassIntensity,
-    reduceMotion, setReduceMotion,
-    highContrast, setHighContrast,
-    aiAutoNav, setAiAutoNav,
-    aiShowThoughts, setAiShowThoughts,
+    theme,
+    setTheme,
+    toggleTheme,
+    siteDefaultTheme,
+    accentColor,
+    setAccentColor,
+    glassIntensity,
+    setGlassIntensity,
+    reduceMotion,
+    setReduceMotion,
+    layoutDensity,
+    setLayoutDensity,
+    highContrast,
+    setHighContrast,
+    aiAutoNav,
+    setAiAutoNav,
+    aiShowThoughts,
+    setAiShowThoughts,
+    aiVoice,
+    setAiVoice,
   } = useTheme();
 
-  const isDark = theme === 'dark';
-  const currentAccent = ACCENTS.find(a => a.key === accentColor)?.hex ?? (accentColor?.startsWith('#') ? accentColor : '#3B82F6');
+  const currentAccent =
+    ACCENTS.find((a) => a.key === accentColor || a.hex.toLowerCase() === accentColor?.toLowerCase())?.hex ??
+    (accentColor?.startsWith('#') ? accentColor : '#3B82F6');
 
-  /* ── Event listeners ── */
+  const isFollowingSystem = (() => {
+    try {
+      return localStorage.getItem('theme_user_set') !== 'true' && siteDefaultTheme === 'system';
+    } catch {
+      return false;
+    }
+  })();
+
+  const activeThemeMode = isFollowingSystem ? 'system' : theme;
+  const activeTabMeta = TABS.find((t) => t.id === activeTab) || TABS[0];
+
+  /* ── Pulse "Saving..." briefly on change ── */
+  const markSaving = useCallback(() => {
+    setSaveState('saving');
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => setSaveState('saved'), 450);
+  }, []);
+
+  /* ── Open event listener (captures trigger for focus return) ── */
   useEffect(() => {
-    const handleOpen = () => setIsOpen(true);
+    const handleOpen = () => {
+      if (document.activeElement instanceof HTMLElement) {
+        triggerElRef.current = document.activeElement;
+      }
+      setIsOpen(true);
+    };
     window.addEventListener('open-all-settings', handleOpen);
-    return () => window.removeEventListener('open-all-settings', handleOpen);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setIsOpen(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
-
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? 'hidden' : '';
+    const handleViewportSwitch = () => setIsOpen(false);
+    window.addEventListener('viewport-mode-switching', handleViewportSwitch);
     return () => {
-      document.body.style.overflow = '';
+      window.removeEventListener('open-all-settings', handleOpen);
+      window.removeEventListener('viewport-mode-switching', handleViewportSwitch);
     };
-  }, [isOpen]);
-
-  /* ── Toast helper ── */
-  const showToast = useCallback((msg, type = 'success') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 2500);
   }, []);
+
+  /* ── Persist last opened section ── */
+  useEffect(() => {
+    try {
+      localStorage.setItem(TAB_STORAGE_KEY, activeTab);
+    } catch {
+      /* ignore storage errors */
+    }
+    setConfirmReset(false);
+    setConfirmFactory(false);
+  }, [activeTab]);
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(saveTimerRef.current);
+      clearTimeout(resetTimerRef.current);
+      clearTimeout(factoryTimerRef.current);
+    };
+  }, []);
+
+  /* ── Theme selector ── */
+  const handleThemeSelect = (mode) => {
+    if (mode === 'system') {
+      try {
+        localStorage.removeItem('theme_user_set');
+      } catch {
+        /* ignore */
+      }
+      const osDark =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+      const resolved = osDark ? 'dark' : 'light';
+      setTheme(resolved);
+      document.documentElement.setAttribute('data-theme', resolved);
+      markSaving();
+      return;
+    }
+
+    if (mode === 'light' && theme === 'dark') {
+      toggleTheme();
+    } else if (mode === 'dark' && theme === 'light') {
+      toggleTheme();
+    } else {
+      try {
+        localStorage.setItem('theme_user_set', 'true');
+      } catch {
+        /* ignore */
+      }
+    }
+    markSaving();
+  };
+
+  /* ── Vertical Rail Keyboard Navigation (ArrowUp / ArrowDown) ── */
+  const handleRailKeyDown = (e, index) => {
+    let nextIdx = -1;
+    if (e.key === 'ArrowDown') {
+      nextIdx = (index + 1) % TABS.length;
+    } else if (e.key === 'ArrowUp') {
+      nextIdx = (index - 1 + TABS.length) % TABS.length;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = TABS.length - 1;
+    }
+
+    if (nextIdx !== -1) {
+      e.preventDefault();
+      setActiveTab(TABS[nextIdx].id);
+      railRefs.current[nextIdx]?.focus();
+    }
+  };
 
   /* ── Actions ── */
   const handleClearChat = () => {
     window.dispatchEvent(new CustomEvent('clear-chat'));
-    showToast('Chat memory cleared');
+    setChatCleared(true);
+    markSaving();
+    setTimeout(() => setChatCleared(false), 1800);
   };
 
   const handleFactoryReset = () => {
+    if (!confirmFactory) {
+      setConfirmFactory(true);
+      clearTimeout(factoryTimerRef.current);
+      factoryTimerRef.current = setTimeout(() => setConfirmFactory(false), 4000);
+      return;
+    }
     try {
       localStorage.clear();
-    } catch (_) {}
-    showToast('Resetting all preferences…', 'warn');
-    setTimeout(() => window.location.reload(), 1100);
+    } catch {
+      /* ignore */
+    }
+    window.location.reload();
   };
 
-  /* ─── UI Primitives ─── */
-  const ToggleSwitch = ({ checked, onChange, color = currentAccent }) => (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      aria-checked={checked}
-      role="switch"
-      style={{
-        width: '42px',
-        height: '24px',
-        borderRadius: '9999px',
-        backgroundColor: checked ? color : (isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.15)'),
-        border: 'none',
-        cursor: 'pointer',
-        position: 'relative',
-        transition: 'background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-        flexShrink: 0,
-        boxShadow: checked ? `0 0 12px ${color}55` : 'none',
-      }}
-    >
-      <motion.div
-        layout
-        transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-        style={{
-          width: '18px',
-          height: '18px',
-          borderRadius: '50%',
-          backgroundColor: '#ffffff',
-          position: 'absolute',
-          top: '3px',
-          left: checked ? '21px' : '3px',
-          boxShadow: '0 1px 4px rgba(0,0,0,0.35)',
-        }}
-      />
-    </button>
-  );
+  const handleSectionReset = () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = setTimeout(() => setConfirmReset(false), 4000);
+      return;
+    }
 
-  const SettingRow = ({ icon: Icon, iconColor = currentAccent, label, sublabel, children, danger }) => (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '12px 14px',
-        borderRadius: '14px',
-        backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
-        border: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
-        marginBottom: '8px',
-        transition: 'all 0.15s ease',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-        <div
-          style={{
-            width: '34px',
-            height: '34px',
-            borderRadius: '10px',
-            flexShrink: 0,
-            backgroundColor: danger ? 'rgba(239,68,68,0.15)' : `${iconColor}20`,
-            color: danger ? '#ef4444' : iconColor,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon size={16} />
-        </div>
-        <div>
-          <div
-            style={{
-              fontSize: '13.5px',
-              fontWeight: 600,
-              color: danger ? '#ef4444' : (isDark ? '#f8fafc' : '#0f172a'),
-            }}
-          >
-            {label}
-          </div>
-          {sublabel && (
-            <div
-              style={{
-                fontSize: '11.5px',
-                color: isDark ? '#94a3b8' : '#64748b',
-                marginTop: '1px',
-              }}
-            >
-              {sublabel}
-            </div>
-          )}
-        </div>
-      </div>
-      <div style={{ flexShrink: 0, marginLeft: '12px' }}>{children}</div>
-    </div>
-  );
+    setConfirmReset(false);
+    clearTimeout(resetTimerRef.current);
 
-  const SectionHeading = ({ title }) => (
-    <div
-      style={{
-        fontSize: '11px',
-        fontWeight: 700,
-        textTransform: 'uppercase',
-        letterSpacing: '0.08em',
-        color: isDark ? '#64748b' : '#94a3b8',
-        padding: '16px 0 8px',
-      }}
-    >
-      {title}
-    </div>
-  );
+    if (activeTab === 'appearance') {
+      handleThemeSelect('system');
+      setAccentColor('blue');
+      setGlassIntensity('medium');
+      setReduceMotion(false);
+      setLayoutDensity('comfortable');
+      markSaving();
+    } else if (activeTab === 'ai') {
+      setAiAutoNav(true);
+      setAiShowThoughts(true);
+      setAiVoice(true);
+      markSaving();
+    } else if (activeTab === 'access') {
+      setHighContrast(false);
+      setReduceMotion(false);
+      markSaving();
+    } else if (activeTab === 'system') {
+      try {
+        localStorage.clear();
+      } catch {
+        /* ignore */
+      }
+      window.location.reload();
+    }
+  };
 
-  const ActionRowButton = ({ label, icon: Icon, onClick, danger, sublabel }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        width: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-        padding: '12px 14px',
-        borderRadius: '14px',
-        border: `1px solid ${danger ? 'rgba(239,68,68,0.25)' : (isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)')}`,
-        cursor: 'pointer',
-        backgroundColor: danger ? 'rgba(239,68,68,0.08)' : (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)'),
-        marginBottom: '8px',
-        textAlign: 'left',
-        transition: 'all 0.15s ease',
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.backgroundColor = danger
-          ? 'rgba(239,68,68,0.16)'
-          : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)');
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.backgroundColor = danger
-          ? 'rgba(239,68,68,0.08)'
-          : (isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)');
-      }}
-    >
-      <div
-        style={{
-          width: '34px',
-          height: '34px',
-          borderRadius: '10px',
-          backgroundColor: danger ? 'rgba(239,68,68,0.15)' : (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)'),
-          color: danger ? '#ef4444' : (isDark ? '#e2e8f0' : '#475569'),
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}
-      >
-        <Icon size={16} />
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: '13.5px', fontWeight: 600, color: danger ? '#ef4444' : (isDark ? '#f8fafc' : '#0f172a') }}>
-          {label}
-        </div>
-        {sublabel && (
-          <div style={{ fontSize: '11.5px', color: isDark ? '#94a3b8' : '#64748b', marginTop: '1px' }}>
-            {sublabel}
-          </div>
-        )}
-      </div>
-      <ChevronRight size={14} style={{ color: isDark ? '#64748b' : '#94a3b8', flexShrink: 0 }} />
-    </button>
-  );
-
-  /* ── Tab Content Views ── */
-  const renderTabContent = () => {
+  /* ── Section Content Views ── */
+  const renderSection = () => {
     if (activeTab === 'appearance') {
       return (
-        <div>
-          {/* Theme Mode Cards */}
-          <SectionHeading title="Interface Theme" />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
-            {/* Light Mode Card */}
-            <button
-              type="button"
-              onClick={() => {
-                if (isDark) toggleTheme();
-                showToast('Theme → Light');
-              }}
-              style={{
-                padding: '14px',
-                borderRadius: '14px',
-                border: !isDark ? `2px solid ${currentAccent}` : `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)'}`,
-                backgroundColor: !isDark
-                  ? `${currentAccent}0c`
-                  : (isDark ? '#131b2e' : '#ffffff'),
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '8px',
-                transition: 'all 0.2s ease',
-                position: 'relative',
-              }}
-            >
-              <div
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '50%',
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-                  color: '#f59e0b',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+        <>
+          <SettingRow label="Theme">
+            <div className="prefs-seg" role="radiogroup" aria-label="Theme mode">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activeThemeMode === 'light'}
+                aria-label="Light theme"
+                title="Light"
+                className={`prefs-seg-btn prefs-seg-btn--icon${activeThemeMode === 'light' ? ' is-active' : ''}`}
+                onClick={() => handleThemeSelect('light')}
               >
-                <Sun size={20} />
-              </div>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: isDark ? '#cbd5e1' : '#0f172a' }}>
-                Light
-              </span>
-              {!isDark && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '8px',
-                    right: '8px',
-                    width: '18px',
-                    height: '18px',
-                    borderRadius: '50%',
-                    backgroundColor: currentAccent,
-                    color: '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Check size={11} strokeWidth={3} />
-                </div>
-              )}
-            </button>
-
-            {/* Dark Mode Card */}
-            <button
-              type="button"
-              onClick={() => {
-                if (!isDark) toggleTheme();
-                showToast('Theme → Dark');
-              }}
-              style={{
-                padding: '14px',
-                borderRadius: '14px',
-                border: isDark ? `2px solid ${currentAccent}` : `1px solid rgba(0,0,0,0.08)`,
-                backgroundColor: isDark
-                  ? `${currentAccent}18`
-                  : '#f8fafc',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '8px',
-                transition: 'all 0.2s ease',
-                position: 'relative',
-              }}
-            >
-              <div
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '50%',
-                  backgroundColor: isDark ? 'rgba(56, 189, 248, 0.15)' : '#1e293b',
-                  color: '#38bdf8',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+                <Sun size={14} />
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activeThemeMode === 'dark'}
+                aria-label="Dark theme"
+                title="Dark"
+                className={`prefs-seg-btn prefs-seg-btn--icon${activeThemeMode === 'dark' ? ' is-active' : ''}`}
+                onClick={() => handleThemeSelect('dark')}
               >
-                <Moon size={20} />
-              </div>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: isDark ? '#f8fafc' : '#0f172a' }}>
-                Dark
-              </span>
-              {isDark && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '8px',
-                    right: '8px',
-                    width: '18px',
-                    height: '18px',
-                    borderRadius: '50%',
-                    backgroundColor: currentAccent,
-                    color: '#ffffff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Check size={11} strokeWidth={3} />
-                </div>
-              )}
-            </button>
-          </div>
+                <Moon size={14} />
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activeThemeMode === 'system'}
+                aria-label="System theme"
+                title="System"
+                className={`prefs-seg-btn prefs-seg-btn--icon${activeThemeMode === 'system' ? ' is-active' : ''}`}
+                onClick={() => handleThemeSelect('system')}
+              >
+                <Monitor size={14} />
+              </button>
+            </div>
+          </SettingRow>
 
-          {/* Accent Color Palette */}
-          <SectionHeading title="Accent Color" />
-          <div
-            style={{
-              padding: '14px',
-              borderRadius: '14px',
-              backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
-              border: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
-              marginBottom: '14px',
-            }}
-          >
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
+          <SettingRow label="Accent">
+            <div className="prefs-swatches" role="radiogroup" aria-label="Accent color">
               {ACCENTS.map((acc) => {
-                const isSelected = accentColor === acc.key || currentAccent === acc.hex;
+                const active =
+                  accentColor === acc.key ||
+                  currentAccent.toLowerCase() === acc.hex.toLowerCase();
                 return (
                   <button
                     key={acc.key}
                     type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={acc.label}
                     title={acc.label}
+                    className={`prefs-swatch${active ? ' is-active' : ''}`}
+                    style={{ '--swatch-hex': acc.hex }}
                     onClick={() => {
                       setAccentColor(acc.key);
-                      showToast(`Accent → ${acc.label}`);
+                      markSaving();
                     }}
-                    style={{
-                      aspectRatio: '1/1',
-                      borderRadius: '50%',
-                      backgroundColor: acc.hex,
-                      border: 'none',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      position: 'relative',
-                      boxShadow: isSelected
-                        ? `0 0 0 3px ${isDark ? '#0b0f19' : '#ffffff'}, 0 0 0 5.5px ${acc.hex}, 0 0 14px ${acc.hex}80`
-                        : 'none',
-                      transform: isSelected ? 'scale(1.08)' : 'scale(1)',
-                      transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                  />
+                );
+              })}
+            </div>
+          </SettingRow>
+
+          <SettingRow label="Blur">
+            <div className="prefs-seg" role="radiogroup" aria-label="Glass blur intensity">
+              {GLASS_LEVELS.map((lvl) => {
+                const active = (glassIntensity || 'medium') === lvl.id;
+                return (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`prefs-seg-btn${active ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setGlassIntensity(lvl.id);
+                      markSaving();
                     }}
                   >
-                    {isSelected && <Check size={14} color="#ffffff" strokeWidth={3} />}
+                    {lvl.label}
                   </button>
                 );
               })}
             </div>
-          </div>
+          </SettingRow>
 
-          {/* Glassmorphism Blur Control */}
-          <SectionHeading title="Glassmorphism Blur" />
-          <div
-            style={{
-              padding: '14px',
-              borderRadius: '14px',
-              backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
-              border: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
-              marginBottom: '8px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-              <Layers size={15} style={{ color: currentAccent }} />
-              <span style={{ fontSize: '13px', fontWeight: 600, color: isDark ? '#e2e8f0' : '#475569' }}>
-                Blur Intensity
-              </span>
-              <span
-                style={{
-                  marginLeft: 'auto',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: '9999px',
-                  backgroundColor: `${currentAccent}22`,
-                  color: currentAccent,
-                  textTransform: 'capitalize',
-                }}
-              >
-                {glassIntensity || 'medium'}
-              </span>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-              {['light', 'medium', 'heavy'].map((lvl) => (
-                <button
-                  key={lvl}
-                  type="button"
-                  onClick={() => {
-                    setGlassIntensity(lvl);
-                    showToast(`Glass blur → ${lvl}`);
-                  }}
-                  style={{
-                    padding: '8px 4px',
-                    borderRadius: '8px',
-                    cursor: 'pointer',
-                    border: 'none',
-                    backgroundColor: glassIntensity === lvl
-                      ? `${currentAccent}26`
-                      : (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'),
-                    color: glassIntensity === lvl ? currentAccent : (isDark ? '#cbd5e1' : '#64748b'),
-                    fontWeight: 700,
-                    fontSize: '12px',
-                    textTransform: 'capitalize',
-                    boxShadow: glassIntensity === lvl ? `inset 0 0 0 1px ${currentAccent}60` : 'none',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  {lvl}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+          <SettingRow label="Reduce motion">
+            <ToggleSwitch
+              checked={Boolean(reduceMotion)}
+              label="Reduce motion"
+              onChange={(v) => {
+                setReduceMotion(v);
+                markSaving();
+              }}
+            />
+          </SettingRow>
+
+          <SettingRow label="Compact layout">
+            <ToggleSwitch
+              checked={layoutDensity === 'compact'}
+              label="Compact layout"
+              onChange={(v) => {
+                setLayoutDensity(v ? 'compact' : 'comfortable');
+                markSaving();
+              }}
+            />
+          </SettingRow>
+        </>
       );
     }
 
     if (activeTab === 'ai') {
       return (
-        <div>
-          <SectionHeading title="AI Assistant Controls" />
-          <SettingRow
-            icon={Sparkles}
-            iconColor="#10b981"
-            label="Screen Director"
-            sublabel="AI auto-navigates smoothly to relevant sections"
-          >
+        <>
+          <SettingRow label="Screen director" sublabel="Auto-scrolls during chat">
             <ToggleSwitch
-              checked={aiAutoNav}
+              checked={Boolean(aiAutoNav)}
+              label="Screen director"
               onChange={(v) => {
                 setAiAutoNav(v);
-                showToast(v ? 'Auto-nav enabled' : 'Auto-nav disabled');
+                markSaving();
               }}
-              color="#10b981"
             />
           </SettingRow>
 
-          <SettingRow
-            icon={Code2}
-            iconColor="#f59e0b"
-            label="Show Thought Traces"
-            sublabel="Display step-by-step vector search traces in chat"
-          >
+          <SettingRow label="Thought traces" sublabel="Show RAG search steps">
             <ToggleSwitch
-              checked={aiShowThoughts}
+              checked={Boolean(aiShowThoughts)}
+              label="Thought traces"
               onChange={(v) => {
                 setAiShowThoughts(v);
-                showToast(v ? 'Thought traces ON' : 'Thought traces OFF');
+                markSaving();
               }}
-              color="#f59e0b"
             />
           </SettingRow>
 
-          <SectionHeading title="Memory & History" />
-          <ActionRowButton
-            label="Clear Chat Memory"
-            sublabel="Clears conversation memory and session state"
-            icon={Trash2}
-            onClick={handleClearChat}
-          />
+          <SettingRow label="Voice readout" sublabel="Speak replies aloud">
+            <ToggleSwitch
+              checked={Boolean(aiVoice)}
+              label="Voice readout"
+              onChange={(v) => {
+                setAiVoice(v);
+                markSaving();
+              }}
+            />
+          </SettingRow>
 
-          <SectionHeading title="Architecture" />
-          <div
-            style={{
-              padding: '14px',
-              borderRadius: '14px',
-              backgroundColor: isDark ? 'rgba(139,92,246,0.12)' : 'rgba(139,92,246,0.05)',
-              border: `1px solid ${isDark ? 'rgba(139,92,246,0.28)' : 'rgba(139,92,246,0.15)'}`,
-            }}
-          >
-            <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-              <Info size={16} style={{ color: '#a78bfa', marginTop: '2px', flexShrink: 0 }} />
-              <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.6, color: isDark ? '#e2e8f0' : '#475569' }}>
-                Powered by <strong style={{ color: isDark ? '#c4b5fd' : '#7c3aed' }}>Groq LLaMA 3.3</strong> with
-                local vector similarity embeddings. Grounded on Sujith's project knowledge.
-              </p>
-            </div>
-          </div>
-        </div>
+          <SettingRow label="Chat memory">
+            <button
+              type="button"
+              className={`prefs-action-btn${chatCleared ? ' is-done' : ''}`}
+              onClick={handleClearChat}
+            >
+              <Trash2 size={12} />
+              <span>{chatCleared ? 'Cleared' : 'Clear'}</span>
+            </button>
+          </SettingRow>
+
+          <SettingRow label="Engine">
+            <span className="prefs-mono-note">Groq · LLaMA 3.3 · RAG</span>
+          </SettingRow>
+        </>
       );
     }
 
     if (activeTab === 'access') {
       return (
-        <div>
-          <SectionHeading title="Accessibility" />
-          <SettingRow
-            icon={highContrast ? Eye : Eye}
-            iconColor="#f97316"
-            label="High Contrast"
-            sublabel="Boosts text contrast and border definition"
-          >
+        <>
+          <SettingRow label="High contrast" sublabel="Stronger ink & borders">
             <ToggleSwitch
-              checked={highContrast}
+              checked={Boolean(highContrast)}
+              label="High contrast"
               onChange={(v) => {
                 setHighContrast(v);
-                showToast(v ? 'High contrast ON' : 'High contrast OFF');
+                markSaving();
               }}
-              color="#f97316"
             />
           </SettingRow>
 
-          <SettingRow
-            icon={Zap}
-            iconColor="#3b82f6"
-            label="Reduce Motion"
-            sublabel="Simplifies animated transitions across portfolio"
-          >
+          <SettingRow label="Reduce motion" sublabel="Minimize transitions">
             <ToggleSwitch
-              checked={reduceMotion}
+              checked={Boolean(reduceMotion)}
+              label="Reduce motion"
               onChange={(v) => {
                 setReduceMotion(v);
-                showToast(v ? 'Reduced motion ON' : 'Standard motion');
+                markSaving();
               }}
-              color="#3b82f6"
             />
           </SettingRow>
-        </div>
+        </>
       );
     }
 
-    if (activeTab === 'pro') {
-      return (
-        <div>
-          <SectionHeading title="Repository & Source" />
-          <ActionRowButton
-            label="GitHub Repository"
-            sublabel="Explore portfolio source code on GitHub"
-            icon={ExternalLink}
-            onClick={() => window.open('https://github.com/sujith1546/newreact', '_blank')}
-          />
-
-          <SectionHeading title="Danger Zone" />
-          <div
-            style={{
-              padding: '14px',
-              borderRadius: '14px',
-              backgroundColor: isDark ? 'rgba(239,68,68,0.1)' : 'rgba(239,68,68,0.06)',
-              border: `1px solid ${isDark ? 'rgba(239,68,68,0.25)' : 'rgba(239,68,68,0.18)'}`,
-            }}
+    return (
+      <>
+        <SettingRow label="Repository" sublabel="sujith1546/newreact">
+          <a
+            href="https://github.com/sujith1546/newreact"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="prefs-action-btn"
           >
-            <p style={{ margin: '0 0 12px', fontSize: '12px', color: isDark ? '#fca5a5' : '#b91c1c', lineHeight: 1.5 }}>
-              This will restore all default portfolio settings, clear theme caches, and reload the application.
-            </p>
-            <button
-              type="button"
-              onClick={handleFactoryReset}
-              style={{
-                width: '100%',
-                padding: '10px',
-                borderRadius: '10px',
-                border: `1px solid ${isDark ? 'rgba(239,68,68,0.4)' : 'rgba(239,68,68,0.3)'}`,
-                backgroundColor: isDark ? 'rgba(239,68,68,0.2)' : 'rgba(239,68,68,0.12)',
-                color: '#ef4444',
-                fontWeight: 700,
-                fontSize: '13px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.15s ease',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = isDark ? 'rgba(239,68,68,0.3)' : 'rgba(239,68,68,0.22)')}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = isDark ? 'rgba(239,68,68,0.2)' : 'rgba(239,68,68,0.12)')}
-            >
-              <Trash2 size={15} />
-              <span>Factory Reset Preferences</span>
-            </button>
-          </div>
-        </div>
-      );
-    }
+            <span>Open</span>
+            <ExternalLink size={12} />
+          </a>
+        </SettingRow>
+
+        <SettingRow label="Factory reset" sublabel="Clear all saved preferences">
+          <button
+            type="button"
+            className={`prefs-action-btn is-danger${confirmFactory ? ' is-confirming' : ''}`}
+            onClick={handleFactoryReset}
+          >
+            {confirmFactory ? 'Confirm?' : 'Reset all'}
+          </button>
+        </SettingRow>
+      </>
+    );
   };
 
-  return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          {/* Backdrop */}
-          <motion.div
-            key="backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-            onClick={() => setIsOpen(false)}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 2000000,
-              backgroundColor: isDark
-                ? 'rgba(0, 0, 0, 0.55)'
-                : 'rgba(15, 23, 42, 0.4)',
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-            }}
-          />
+  const panelTransition = reduced
+    ? { duration: 0.08 }
+    : { duration: 0.25, ease: [0.16, 1, 0.3, 1] };
 
-          {/* Settings Drawer Panel */}
-          <motion.div
-            key="drawer"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', damping: 30, stiffness: 320, mass: 0.85 }}
-            style={{
-              position: 'fixed',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              width: '100%',
-              maxWidth: '390px',
-              backgroundColor: isDark ? 'rgba(14, 18, 28, 0.96)' : 'rgba(255, 255, 255, 0.98)',
-              borderLeft: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)'}`,
-              boxShadow: isDark ? '-24px 0 60px rgba(0,0,0,0.8)' : '-16px 0 40px rgba(0,0,0,0.15)',
-              backdropFilter: 'blur(20px)',
-              WebkitBackdropFilter: 'blur(20px)',
-              zIndex: 2000001,
-              display: 'flex',
-              flexDirection: 'column',
-              fontFamily: 'inherit',
-            }}
-          >
-            {/* Header */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '18px 20px 14px',
-                borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div
-                  style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '10px',
-                    backgroundColor: `${currentAccent}22`,
-                    color: currentAccent,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Settings2 size={18} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '15px', fontWeight: 700, color: isDark ? '#f8fafc' : '#0f172a' }}>
-                    Preferences
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '1px' }}>
-                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-                    <span style={{ fontSize: '11px', color: isDark ? '#94a3b8' : '#64748b' }}>
-                      All settings sync automatically
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <motion.button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                aria-label="Close preferences"
-                whileHover={{ scale: 1.15, rotate: 90 }}
-                whileTap={{ scale: 0.88 }}
-                transition={{ type: 'spring', damping: 20, stiffness: 400 }}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: isDark ? '#94a3b8' : '#64748b',
-                  cursor: 'pointer',
-                  padding: 0,
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <X size={18} />
-              </motion.button>
-            </div>
-
-            {/* Segmented Sliding Tab Bar */}
-            <div style={{ padding: '10px 16px 6px', borderBottom: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}` }}>
-              <div
-                style={{
-                  display: 'flex',
-                  padding: '3px',
-                  borderRadius: '10px',
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-                  border: `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
-                  gap: '3px',
-                }}
-              >
-                {TABS.map((tab) => {
-                  const active = activeTab === tab.id;
-                  const TabIcon = tab.icon;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setActiveTab(tab.id)}
-                      style={{
-                        flex: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '5px',
-                        padding: '7px 4px',
-                        borderRadius: '7px',
-                        border: 'none',
-                        cursor: 'pointer',
-                        backgroundColor: active ? (isDark ? '#1e293b' : '#ffffff') : 'transparent',
-                        color: active ? (isDark ? '#ffffff' : '#0f172a') : (isDark ? '#94a3b8' : '#64748b'),
-                        fontWeight: active ? 700 : 500,
-                        fontSize: '12px',
-                        boxShadow: active ? '0 1px 3px rgba(0,0,0,0.12)' : 'none',
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      <TabIcon size={13} />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Scrollable Settings Body */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '10px 16px 24px' }}>
-              <AnimatePresence mode="wait">
+  return (
+    <Dialog.Root
+      open={isOpen}
+      onOpenChange={(nextOpen) => {
+        setIsOpen(nextOpen);
+      }}
+    >
+      <AnimatePresence>
+        {isOpen && (
+          <Dialog.Portal forceMount>
+            <div className="prefs-root" style={{ '--prefs-accent': currentAccent }}>
+              <Dialog.Overlay forceMount asChild>
                 <motion.div
-                  key={activeTab}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.16, ease: 'easeOut' }}
-                >
-                  {renderTabContent()}
-                </motion.div>
-              </AnimatePresence>
-            </div>
+                  className="prefs-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={panelTransition}
+                />
+              </Dialog.Overlay>
 
-            {/* Footer Status Bar */}
-            <div
-              style={{
-                padding: '11px 18px',
-                borderTop: `1px solid ${isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                backgroundColor: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.02)',
-              }}
-            >
-              <CheckCircle2 size={13} style={{ color: '#10b981' }} />
-              <span style={{ fontSize: '11px', color: isDark ? '#94a3b8' : '#64748b' }}>
-                All changes saved to cloud & local storage
-              </span>
-            </div>
-          </motion.div>
-
-          {/* Toast Notification */}
-          <AnimatePresence>
-            {toast && (
-              <motion.div
-                key="toast"
-                initial={{ opacity: 0, y: 20, scale: 0.92 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                transition={{ type: 'spring', damping: 24, stiffness: 350 }}
-                style={{
-                  position: 'fixed',
-                  bottom: '28px',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  zIndex: 2000002,
-                  backgroundColor: isDark ? 'rgba(15,23,42,0.96)' : 'rgba(15,23,42,0.92)',
-                  color: '#ffffff',
-                  padding: '9px 16px',
-                  borderRadius: '9999px',
-                  fontSize: '12.5px',
-                  fontWeight: 600,
-                  border: `1px solid ${toast.type === 'warn' ? 'rgba(239,68,68,0.4)' : `${currentAccent}40`}`,
-                  boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  whiteSpace: 'nowrap',
+              <Dialog.Content
+                forceMount
+                asChild
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="prefs-section-title"
+                aria-describedby={undefined}
+                onCloseAutoFocus={(e) => {
+                  if (triggerElRef.current?.focus) {
+                    e.preventDefault();
+                    triggerElRef.current.focus();
+                  }
                 }}
               >
-                {toast.type === 'warn' ? (
-                  <Trash2 size={13} style={{ color: '#ef4444' }} />
-                ) : (
-                  <Check size={13} style={{ color: '#10b981' }} />
-                )}
-                <span>{toast.msg}</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </>
-      )}
-    </AnimatePresence>,
-    document.body
+                <motion.aside
+                  className="prefs-panel"
+                  initial={reduced ? { opacity: 0 } : { x: '100%' }}
+                  animate={reduced ? { opacity: 1 } : { x: 0 }}
+                  exit={reduced ? { opacity: 0 } : { x: '100%' }}
+                  transition={panelTransition}
+                >
+                  {/* 48px Vertical Icon Rail */}
+                  <nav
+                    className="prefs-rail"
+                    role="tablist"
+                    aria-label="Preferences sections"
+                    aria-orientation="vertical"
+                  >
+                    {TABS.map((tab, idx) => {
+                      const active = activeTab === tab.id;
+                      const TabIcon = tab.icon;
+                      return (
+                        <button
+                          key={tab.id}
+                          ref={(el) => {
+                            railRefs.current[idx] = el;
+                          }}
+                          type="button"
+                          role="tab"
+                          id={`prefs-tab-${tab.id}`}
+                          aria-selected={active}
+                          aria-controls={`prefs-tabpanel-${tab.id}`}
+                          aria-label={tab.tip}
+                          title={tab.tip}
+                          tabIndex={active ? 0 : -1}
+                          className={`prefs-rail-btn${active ? ' is-active' : ''}`}
+                          onClick={() => setActiveTab(tab.id)}
+                          onKeyDown={(e) => handleRailKeyDown(e, idx)}
+                        >
+                          <TabIcon size={17} strokeWidth={1.9} />
+                        </button>
+                      );
+                    })}
+                  </nav>
+
+                  {/* Content Region */}
+                  <div className="prefs-main">
+                    <header className="prefs-header">
+                      <Dialog.Title id="prefs-section-title" className="prefs-title">
+                        {activeTabMeta.title}
+                      </Dialog.Title>
+                      <Dialog.Close asChild>
+                        <button
+                          type="button"
+                          className="prefs-close"
+                          aria-label="Close preferences"
+                        >
+                          <X size={16} />
+                        </button>
+                      </Dialog.Close>
+                    </header>
+
+                    <div
+                      className="prefs-body"
+                      role="tabpanel"
+                      id={`prefs-tabpanel-${activeTab}`}
+                      aria-labelledby={`prefs-tab-${activeTab}`}
+                    >
+                      {renderSection()}
+                    </div>
+
+                    <footer className="prefs-footer">
+                      <span
+                        className={`prefs-save-status${saveState === 'saving' ? ' is-saving' : ''}`}
+                        aria-live="polite"
+                      >
+                        <CloudCheckIcon />
+                        <span>{saveState === 'saving' ? 'Saving...' : 'All changes saved'}</span>
+                      </span>
+
+                      <button
+                        type="button"
+                        className={`prefs-reset-btn${confirmReset ? ' is-confirming' : ''}`}
+                        onClick={handleSectionReset}
+                      >
+                        {confirmReset ? 'Confirm?' : 'Reset'}
+                      </button>
+                    </footer>
+                  </div>
+                </motion.aside>
+              </Dialog.Content>
+            </div>
+          </Dialog.Portal>
+        )}
+      </AnimatePresence>
+    </Dialog.Root>
   );
 }

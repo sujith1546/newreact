@@ -16,6 +16,8 @@ if (typeof document !== 'undefined') {
       (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2)
     );
     document.documentElement.dataset.tier = isLow ? 'low' : 'high';
+    document.documentElement.dataset.view =
+      window.matchMedia && window.matchMedia('(max-width: 900px)').matches ? 'mobile' : 'desktop';
   } catch (_) {}
 }
 

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useIsMobile } from '../context/ViewportContext';
 import { Sun, Moon, ExternalLink, Eye, Lock, Zap, Sparkles, RefreshCw, LogOut, Search, Download, AlertTriangle, ShieldCheck, Monitor, Smartphone } from 'lucide-react';
 import MessagesAdmin, { UnreadBadge } from '../components/admin/panels/MessagesAdmin';
 import MobileShell from '../components/admin/mobile/MobileShell';
@@ -675,40 +676,12 @@ export default function AdminDashboard() {
     return 'auto';
   });
 
-  const [responsiveIsMobile, setResponsiveIsMobile] = useState(() => {
-    if (typeof window !== 'undefined') return window.innerWidth <= 900;
-    return false;
-  });
+  const responsiveIsMobile = useIsMobile();
 
-  // Hysteresis Resize Engine (880px / 920px) to eliminate boundary thrashing
   useEffect(() => {
     document.documentElement.classList.add('admin-mode');
     document.body.classList.add('admin-mode');
-
-    let rafId = null;
-    let timeoutId = null;
-
-    const handleResize = () => {
-      if (timeoutId) clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        if (rafId) cancelAnimationFrame(rafId);
-        rafId = requestAnimationFrame(() => {
-          const w = window.innerWidth;
-          setResponsiveIsMobile(prev => {
-            // Hysteresis deadband: switch to mobile at <= 880, switch to desktop at >= 920
-            if (prev && w >= 920) return false;
-            if (!prev && w <= 880) return true;
-            return prev;
-          });
-        });
-      }, 35);
-    };
-
-    window.addEventListener('resize', handleResize, { passive: true });
     return () => {
-      window.removeEventListener('resize', handleResize);
-      if (timeoutId) clearTimeout(timeoutId);
-      if (rafId) cancelAnimationFrame(rafId);
       document.documentElement.classList.remove('admin-mode');
       document.body.classList.remove('admin-mode');
     };

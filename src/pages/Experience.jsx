@@ -11,9 +11,10 @@ import useRealtimeData from '../hooks/useRealtimeData';
 import useBottomSheetBehavior from '../hooks/useBottomSheetBehavior';
 import { SPRINGS, PRESS_TAP, useReducedMotion } from '../styles/motion';
 import MobileScrollTimeline from '../components/mobile/MobileScrollTimeline';
+import { useIsMobile } from '../context/ViewportContext';
 
 export default function Experience({ onNavClick, embedMode = false }) {
-  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth <= 900);
+  const isMobile = useIsMobile();
   const { data: experiences, loading } = useRealtimeData('experience', { orderColumn: 'display_order', ascending: true });
   const [selectedItem, setSelectedItem] = useState(null);
   const [activeExpIdx, setActiveExpIdx] = useState(0);
@@ -28,12 +29,6 @@ export default function Experience({ onNavClick, embedMode = false }) {
     sheetRef: dsheetRef,
     sheetKey: `exp-${selectedItem?.id || 'sheet'}`,
   });
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 900);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   const handleExpScroll = () => {
     const track = trackRef.current;

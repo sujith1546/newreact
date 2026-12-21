@@ -1,395 +1,522 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useDragControls } from 'framer-motion';
-import useBottomSheetBehavior from '../hooks/useBottomSheetBehavior';
-import { SPRINGS, useReducedMotion } from '../styles/motion';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ShieldCheck,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  Copy,
+  Check,
+  ZoomIn,
+  FileText,
+  ExternalLink,
+} from 'lucide-react';
+import { useReducedMotion } from '../styles/motion';
 import './CertificationPanel.css';
 
-const ShieldIcon = () => (
-  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" />
-    <path d="M9 12l2 2 4-4" />
-  </svg>
-);
-
-const CloseIcon = () => (
-  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-    <path d="M6 6l12 12M18 6L6 18" />
-  </svg>
-);
-
-const CopyIcon = () => (
-  <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="9" y="9" width="12" height="12" rx="2" />
-    <path d="M5 15V5a2 2 0 0 1 2-2h10" />
-  </svg>
-);
-
-const ZoomIcon = () => (
-  <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <circle cx="11" cy="11" r="7" />
-    <path d="M21 21l-4.3-4.3M11 8v6M8 11h6" />
-  </svg>
-);
-
-const DocIcon = () => (
-  <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-    <path d="M14 3v5h5" />
-  </svg>
-);
-
-const ExternalIcon = () => (
-  <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M7 17L17 7M8 7h9v9" />
-  </svg>
-);
+function getInitials(name = '') {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'ST';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
 
 /**
  * Props:
- *  cert    - one certification object (see data file), or null when closed
- *  onClose - called when the panel should close
+ *  cert         - active certification object (unchanged data shape), or null when closed
+ *  certs        - array of all certifications for pager navigation
+ *  onSelectCert - callback(certId) to switch certificates without closing
+ *  onClose      - called when the modal should close
+ *  triggerRef   - ref to the clicked certificate card for focus return
  */
-export default function CertificationPanel({ cert, onClose }) {
-  const panelRef = useRef(null);
-  const returnFocusRef = useRef(null);
-  const imgRef = useRef(null);
-  const zoomedRef = useRef(false);
-  const dragControls = useDragControls();
+export default function CertificationPanel({
+  cert,
+  certs = [],
+  onSelectCert,
+  onClose,
+  triggerRef,
+}) {
+  const copyTimerRef = useRef(null);
+  const overviewRef = useRef(null);
+  const overviewTextRef = useRef(null);
   const reduced = useReducedMotion();
   const [copied, setCopied] = useState(false);
   const [zoomed, setZoomed] = useState(false);
-  zoomedRef.current = zoomed;
-  const [docRatio, setDocRatio] = useState(1.414);
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' && window.innerWidth <= 900
-  );
+  const [showPopover, setShowPopover] = useState(false);
+  const [isTruncated, setIsTruncated] = useState(false);
   const open = Boolean(cert);
 
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 900);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  const currentIndex = cert ? certs.findIndex((c) => c.id === cert.id) : -1;
+  const canNavigate = certs.length > 1 && currentIndex !== -1 && typeof onSelectCert === 'function';
+  const showReadMore = isTruncated || showPopover;
 
-  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
-    open: Boolean(open && isMobile),
-    onClose: () => {
-      if (zoomedRef.current) setZoomed(false);
-      else onClose?.();
-    },
-    sheetRef: panelRef,
-    sheetKey: `cert-${cert?.id || cert?.credentialId || 'panel'}`,
-  });
+  const goPrev = useCallback(() => {
+    if (!canNavigate) return;
+    const prevIdx = (currentIndex - 1 + certs.length) % certs.length;
+    onSelectCert(certs[prevIdx].id);
+  }, [canNavigate, currentIndex, certs, onSelectCert]);
 
-  // Sync natural aspect ratio for current certificate image (including cached images)
+  const goNext = useCallback(() => {
+    if (!canNavigate) return;
+    const nextIdx = (currentIndex + 1) % certs.length;
+    onSelectCert(certs[nextIdx].id);
+  }, [canNavigate, currentIndex, certs, onSelectCert]);
+
+  // Reset transient state when switching certs or closing
   useEffect(() => {
-    setDocRatio(1.414);
-    const img = imgRef.current;
-    if (img && img.complete && img.naturalWidth && img.naturalHeight) {
-      setDocRatio(Number((img.naturalWidth / img.naturalHeight).toFixed(4)));
+    clearTimeout(copyTimerRef.current);
+    setCopied(false);
+    setZoomed(false);
+    setShowPopover(false);
+  }, [cert?.id]);
+
+  useEffect(() => () => clearTimeout(copyTimerRef.current), []);
+
+  // Close cleanly if viewport switches between mobile and desktop
+  useEffect(() => {
+    if (!open) return undefined;
+    const onSwitch = () => {
+      setZoomed(false);
+      setShowPopover(false);
+      onClose?.();
+    };
+    window.addEventListener('viewport-mode-switching', onSwitch);
+    return () => window.removeEventListener('viewport-mode-switching', onSwitch);
+  }, [open, onClose]);
+
+  // Measure whether the clamped overview text is actually truncated
+  useEffect(() => {
+    if (!open || !cert?.overview) {
+      setIsTruncated(false);
+      return;
     }
-  }, [cert?.image]);
+    const el = overviewTextRef.current;
+    if (!el) return;
 
-  // Desktop scroll lock and focus restoration (mobile managed by useBottomSheetBehavior)
-  useEffect(() => {
-    if (!open || isMobile) return;
-    returnFocusRef.current = document.activeElement;
-    panelRef.current?.focus();
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const check = () => {
+      setIsTruncated(el.scrollHeight > el.clientHeight + 1);
+    };
 
+    const rafId = requestAnimationFrame(check);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', check, { passive: true });
     return () => {
-      document.body.style.overflow = prevOverflow;
-      returnFocusRef.current?.focus?.();
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', check);
     };
-  }, [open, isMobile]);
+  }, [open, cert?.id, cert?.overview]);
 
-  // Desktop keyboard listener
+  // Arrow-key navigation between certificates while modal is open
   useEffect(() => {
-    if (!open || isMobile) return;
-
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        if (zoomed) {
-          setZoomed(false);
-        } else {
-          onClose();
-        }
-      }
-      if (e.key === 'Tab' && panelRef.current && !zoomed) {
-        const focusable = panelRef.current.querySelectorAll(
-          'button, a[href], [tabindex]:not([tabindex="-1"])'
-        );
-        if (!focusable.length) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+    if (!open || !canNavigate) return;
+    const onKeyDown = (e) => {
+      if (zoomed || showPopover) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
       }
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, isMobile, onClose, zoomed]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, canNavigate, zoomed, showPopover, goPrev, goNext]);
 
-  if (typeof document === 'undefined') return null;
+  // Dismiss "Read more" popover on outside click
+  useEffect(() => {
+    if (!showPopover) return;
+    const onClickOutside = (e) => {
+      if (overviewRef.current && !overviewRef.current.contains(e.target)) {
+        setShowPopover(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, [showPopover]);
 
   const copyId = async () => {
+    if (!cert?.credentialId) return;
     try {
       await navigator.clipboard.writeText(cert.credentialId);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       /* clipboard blocked: ignore */
     }
   };
 
-  const sheetVariants = reduced
-    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.14 } }
-    : isMobile
-      ? { initial: { y: '100%' }, animate: { y: 0 }, exit: { y: '100%' }, transition: SPRINGS.snappy }
-      : { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' }, transition: { type: 'spring', damping: 32, stiffness: 340, mass: 0.85 } };
+  const transition = reduced
+    ? { duration: 0.08 }
+    : { duration: 0.2, ease: [0.16, 1, 0.3, 1] };
 
-  return createPortal(
-    <AnimatePresence>
-      {open && cert && (
-        <div
-          className="cv-root"
-          style={{
-            '--cv-accent': cert.accent || 'var(--primary-blue, #3b82f6)',
-            '--cv-accent-soft': cert.accentSoft || 'rgba(59, 130, 246, 0.12)',
-          }}
-        >
-          <motion.div
-            className="cv-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0.1 : 0.2 }}
-            style={isMobile && !reduced ? { opacity: backdropOpacity } : undefined}
-            onClick={onClose}
-          />
-
-          <motion.aside
-            ref={panelRef}
-            className={`cv-panel${isMobile ? ' cv-panel--mobile' : ''}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cv-title"
-            tabIndex={-1}
-            {...sheetVariants}
-            drag={isMobile && !reduced ? 'y' : false}
-            dragControls={dragControls}
-            dragListener={false}
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0.05, bottom: 0.42 }}
-            onDragEnd={isMobile ? handleDragEnd : undefined}
-            style={isMobile && !reduced ? { y: dragY } : undefined}
-          >
-            {isMobile && (
-              <div
-                className="cv-mob-drag"
-                onPointerDown={(e) => {
-                  if (!reduced) dragControls.start(e);
-                }}
-              >
-                <div className="cv-mob-grab" />
-              </div>
-            )}
-            <header
-              className="cv-header"
-              onPointerDown={isMobile ? (e) => {
-                if (!e.target.closest('button') && !reduced) dragControls.start(e);
-              } : undefined}
-            >
-          <div className="cv-header-left">
-            <div className="cv-chip">
-              <ShieldIcon />
-            </div>
-            <div className="cv-header-text">
-              <h2 id="cv-title" className="cv-title">Certification Verification</h2>
-              <p className="cv-subtitle">{cert.issuer} credential</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="cv-close"
-            aria-label="Close panel"
-            onClick={onClose}
-          >
-            <CloseIcon />
-          </button>
-        </header>
-
-        <div className="cv-body">
-          {/* 1. Certificate preview */}
-          {cert.image && (
-            <section
-              className="cv-card cv-card--soft cv-card--preview"
-              onContextMenu={(e) => { e.preventDefault(); return false; }}
-              onDragStart={(e) => { e.preventDefault(); return false; }}
-            >
-              <div className="cv-card-row">
-                <span className="cv-eyebrow">
-                  <DocIcon /> OFFICIAL DOCUMENT
-                </span>
-                <button type="button" className="cv-pill" onClick={() => setZoomed(true)}>
-                  <ZoomIcon /> Zoom in
-                </button>
-              </div>
-              <div
-                className="cv-preview"
-                onContextMenu={(e) => { e.preventDefault(); return false; }}
-                onDragStart={(e) => { e.preventDefault(); return false; }}
-              >
-                <div className="cv-preview-stage">
-                  <div
-                    className="cv-doc-frame"
-                    style={{ '--cv-doc-ratio': docRatio }}
-                  >
-                    <img
-                      ref={imgRef}
-                      src={cert.image}
-                      alt={`${cert.title} certificate`}
-                      draggable={false}
-                      onLoad={(e) => {
-                        const { naturalWidth, naturalHeight } = e.currentTarget;
-                        if (naturalWidth && naturalHeight) {
-                          setDocRatio(Number((naturalWidth / naturalHeight).toFixed(4)));
-                        }
-                      }}
-                      onContextMenu={(e) => { e.preventDefault(); return false; }}
-                      onDragStart={(e) => { e.preventDefault(); return false; }}
-                    />
-                    <div
-                      className="cv-preview-glass"
-                      onClick={() => setZoomed(true)}
-                      onContextMenu={(e) => { e.preventDefault(); return false; }}
-                      onDragStart={(e) => { e.preventDefault(); return false; }}
-                      title="Click to zoom in"
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* 2. Authenticity */}
-          <section className="cv-card">
-            <div className="cv-card-row">
-              <span className="cv-auth">
-                <i className="cv-dot" /> Authenticity confirmed
-              </span>
-              <span className="cv-badge">Active</span>
-            </div>
-            <dl className="cv-grid">
-              <div>
-                <dt>RECIPIENT</dt>
-                <dd className="cv-recipient-val">
-                  <span>{cert.recipient}</span>
-                  {cert.rollNo && <span className="cv-roll-chip">{cert.rollNo}</span>}
-                </dd>
-              </div>
-              <div>
-                <dt>CREDENTIAL ID</dt>
-                <dd className="cv-id-row">
-                  <code className="cv-code">{cert.credentialId}</code>
-                  <button
-                    type="button"
-                    className="cv-icon-btn"
-                    aria-label="Copy credential ID"
-                    onClick={copyId}
-                    title="Copy ID"
-                  >
-                    <CopyIcon />
-                  </button>
-                  {copied && <span className="cv-copied" role="status">Copied</span>}
-                </dd>
-              </div>
-              <div>
-                <dt>ISSUED BY</dt>
-                <dd>{cert.issuer}</dd>
-              </div>
-              <div>
-                <dt>ISSUED DATE</dt>
-                <dd>{cert.issuedDate}</dd>
-              </div>
-            </dl>
-          </section>
-
-          {/* 3. Overview */}
-          <section className="cv-card cv-card--soft">
-            <h3 className="cv-card-title">Credential overview</h3>
-            <p className="cv-text">{cert.overview}</p>
-          </section>
-        </div>
-
-        {/* Footer */}
-        <footer className="cv-footer">
-          <div className="cv-verify">
-            <div>
-              <p className="cv-verify-title">Verify this credential</p>
-              <p className="cv-verify-sub">Direct lookup on the official issuing platform.</p>
-            </div>
-            <a
-              className="cv-btn"
-              href={cert.verifyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Verify on registry <ExternalIcon />
-            </a>
-          </div>
-        </footer>
-          </motion.aside>
-
-          {zoomed && (
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          setZoomed(false);
+          setShowPopover(false);
+          onClose?.();
+        }
+      }}
+    >
+      <AnimatePresence>
+        {open && cert && (
+          <Dialog.Portal forceMount>
             <div
-              className="cv-zoom"
-              role="dialog"
-              aria-label="Certificate enlarged"
-              onClick={() => setZoomed(false)}
-              onContextMenu={(e) => { e.preventDefault(); return false; }}
-              onDragStart={(e) => { e.preventDefault(); return false; }}
+              className="cv-root"
+              style={{
+                '--cv-accent': cert.accent || 'var(--primary-blue, #3b82f6)',
+                '--cv-accent-soft': cert.accentSoft || 'rgba(59, 130, 246, 0.12)',
+              }}
             >
-              <div
-                className="cv-zoom-inner"
-                onClick={(e) => e.stopPropagation()}
-                onContextMenu={(e) => { e.preventDefault(); return false; }}
-                onDragStart={(e) => { e.preventDefault(); return false; }}
-              >
-                <img
-                  src={cert.image}
-                  alt={`${cert.title} certificate, enlarged`}
-                  draggable={false}
-                  onContextMenu={(e) => { e.preventDefault(); return false; }}
-                  onDragStart={(e) => { e.preventDefault(); return false; }}
+              {/* Backdrop */}
+              <Dialog.Overlay forceMount asChild>
+                <motion.div
+                  className="cv-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={transition}
                 />
+              </Dialog.Overlay>
+
+              {/* Centered Modal */}
+              <div className="cv-positioner">
+                <Dialog.Content
+                  forceMount
+                  asChild
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="cv-title"
+                  aria-describedby={undefined}
+                  onEscapeKeyDown={(e) => {
+                    if (zoomed) {
+                      e.preventDefault();
+                      setZoomed(false);
+                    } else if (showPopover) {
+                      e.preventDefault();
+                      setShowPopover(false);
+                    }
+                  }}
+                  onInteractOutside={(e) => {
+                    if (zoomed) e.preventDefault();
+                  }}
+                  onCloseAutoFocus={(e) => {
+                    if (triggerRef?.current?.focus) {
+                      e.preventDefault();
+                      triggerRef.current.focus();
+                    }
+                  }}
+                >
+                  <motion.div
+                    className="cv-dialog"
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                    transition={transition}
+                  >
+                    {/* Compact Header (~56px, one row) */}
+                    <header className="cv-header">
+                      <div className="cv-header-left">
+                        <div className="cv-chip">
+                          <ShieldCheck size={17} strokeWidth={2.1} aria-hidden="true" />
+                        </div>
+                        <div className="cv-header-text">
+                          <Dialog.Title id="cv-title" className="cv-title">
+                            Certification Verification
+                          </Dialog.Title>
+                          <p className="cv-subtitle">{cert.issuer}</p>
+                        </div>
+                      </div>
+
+                      <div className="cv-header-actions">
+                        {canNavigate && (
+                          <div className="cv-pager" role="group" aria-label="Switch certification">
+                            <button
+                              type="button"
+                              className="cv-pager-btn"
+                              aria-label="Previous certification"
+                              onClick={goPrev}
+                              title="Previous (Left arrow)"
+                            >
+                              <ChevronLeft size={14} />
+                            </button>
+                            <span className="cv-pager-count" aria-live="polite">
+                              {currentIndex + 1} / {certs.length}
+                            </span>
+                            <button
+                              type="button"
+                              className="cv-pager-btn"
+                              aria-label="Next certification"
+                              onClick={goNext}
+                              title="Next (Right arrow)"
+                            >
+                              <ChevronRight size={14} />
+                            </button>
+                          </div>
+                        )}
+
+                        <Dialog.Close asChild>
+                          <button
+                            type="button"
+                            className="cv-close"
+                            aria-label="Close modal"
+                          >
+                            <X size={15} strokeWidth={2.2} />
+                          </button>
+                        </Dialog.Close>
+                      </div>
+                    </header>
+
+                    {/* Body: 2-col grid (1.5fr / 1fr) on desktop with NO inner scroll */}
+                    <div className="cv-body">
+                      {/* Left Column: Soft Neutral Stage + Non-Overlapping Chips */}
+                      {cert.image && (
+                        <div
+                          className="cv-stage"
+                          onContextMenu={(e) => { e.preventDefault(); return false; }}
+                          onDragStart={(e) => { e.preventDefault(); return false; }}
+                        >
+                          <div className="cv-stage-bar cv-stage-bar--top">
+                            <span className="cv-stage-chip">
+                              <FileText size={11} aria-hidden="true" />
+                              <span>Official document</span>
+                            </span>
+                          </div>
+
+                          <div className="cv-stage-inner">
+                            <div className="cv-stage-frame">
+                              <img
+                                key={cert.id}
+                                src={cert.image}
+                                alt={`${cert.title} certificate`}
+                                className="cv-stage-img"
+                                draggable={false}
+                                onClick={() => setZoomed(true)}
+                                onContextMenu={(e) => { e.preventDefault(); return false; }}
+                                onDragStart={(e) => { e.preventDefault(); return false; }}
+                              />
+                            </div>
+                          </div>
+
+                          <div className="cv-stage-bar cv-stage-bar--bottom">
+                            <button
+                              type="button"
+                              className="cv-stage-chip cv-stage-zoom"
+                              onClick={() => setZoomed(true)}
+                              aria-label={`Zoom in on ${cert.title} certificate`}
+                            >
+                              <ZoomIn size={12} aria-hidden="true" />
+                              <span>Zoom</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Right Column: Compact Flex Stack */}
+                      <div className="cv-details">
+                        {/* 1. Status Row */}
+                        <div className="cv-status-row">
+                          <span className="cv-auth">
+                            <CheckCircle2 size={14} strokeWidth={2.2} aria-hidden="true" />
+                            <span>Authenticity confirmed</span>
+                          </span>
+                          <span className="cv-badge">Active</span>
+                        </div>
+
+                        {/* 2. Recipient Card */}
+                        <div className="cv-card cv-recipient-card">
+                          <div className="cv-avatar" aria-hidden="true">
+                            {getInitials(cert.recipient)}
+                          </div>
+                          <div className="cv-recipient-meta">
+                            <div className="cv-recipient-name">{cert.recipient}</div>
+                            {cert.rollNo && (
+                              <div className="cv-recipient-roll">{cert.rollNo}</div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* 3. 2-Column Compact Cards Grid */}
+                        <div className="cv-meta-grid">
+                          <div className="cv-card cv-meta-span">
+                            <span className="cv-field-label">Credential ID</span>
+                            <div className="cv-id-row">
+                              <code className="cv-code">{cert.credentialId}</code>
+                              <button
+                                type="button"
+                                className={`cv-copy-btn${copied ? ' is-copied' : ''}`}
+                                aria-label={copied ? 'Credential ID copied' : 'Copy credential ID'}
+                                title={copied ? 'Copied' : 'Copy ID'}
+                                onClick={copyId}
+                              >
+                                {copied ? (
+                                  <Check size={13} strokeWidth={2.6} />
+                                ) : (
+                                  <Copy size={12} />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="cv-card">
+                            <span className="cv-field-label">Issued by</span>
+                            <p className="cv-field-value">{cert.issuer}</p>
+                          </div>
+
+                          <div className="cv-card">
+                            <span className="cv-field-label">Issued date</span>
+                            <p className="cv-field-value">{cert.issuedDate}</p>
+                          </div>
+                        </div>
+
+                        {/* 4. Overview Card (line-clamp-3 + optional popover) */}
+                        <div className="cv-card cv-overview-card" ref={overviewRef}>
+                          <div className="cv-overview-head">
+                            <span className="cv-field-label">Overview</span>
+                            {showReadMore && (
+                              <button
+                                type="button"
+                                className="cv-read-more"
+                                aria-expanded={showPopover}
+                                onClick={() => setShowPopover((v) => !v)}
+                              >
+                                {showPopover ? 'Hide' : 'Read more'}
+                              </button>
+                            )}
+                          </div>
+                          <p ref={overviewTextRef} className="cv-overview-text">{cert.overview}</p>
+
+                          <AnimatePresence>
+                            {showPopover && (
+                              <motion.div
+                                className="cv-popover"
+                                role="dialog"
+                                aria-label="Full credential overview"
+                                initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                                transition={{ duration: 0.14 }}
+                              >
+                                <div className="cv-popover-head">
+                                  <span className="cv-field-label">Full overview</span>
+                                  <button
+                                    type="button"
+                                    className="cv-popover-close"
+                                    aria-label="Close overview"
+                                    onClick={() => setShowPopover(false)}
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                </div>
+                                <p className="cv-popover-text">{cert.overview}</p>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+
+                        {/* 4b. Skills Covered Chips */}
+                        {Array.isArray(cert.skills) && cert.skills.length > 0 && (
+                          <div className="cv-card cv-skills-card">
+                            <span className="cv-field-label">Skills covered</span>
+                            <div className="cv-skills-list">
+                              {cert.skills.map((skill) => (
+                                <span key={skill} className="cv-skill-chip">
+                                  {skill}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 5. Desktop Verify CTA (pushed to bottom with margin-top: auto) */}
+                        <a
+                          className="cv-btn cv-btn--desktop"
+                          href={cert.verifyUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span>Verify on registry</span>
+                          <ExternalLink size={13} strokeWidth={2.2} aria-hidden="true" />
+                        </a>
+                      </div>
+                    </div>
+
+                    {/* Mobile-only pinned verify CTA */}
+                    <div className="cv-mobile-cta">
+                      <a
+                        className="cv-btn"
+                        href={cert.verifyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>Verify on registry</span>
+                        <ExternalLink size={13} strokeWidth={2.2} aria-hidden="true" />
+                      </a>
+                    </div>
+                  </motion.div>
+                </Dialog.Content>
               </div>
-              <button
-                type="button"
-                className="cv-zoom-close"
-                aria-label="Close zoom"
-                onClick={() => setZoomed(false)}
-              >
-                <CloseIcon />
-              </button>
+
+              {/* Full-size Zoom Lightbox */}
+              <AnimatePresence>
+                {zoomed && cert.image && (
+                  <motion.div
+                    className="cv-zoom"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Certificate enlarged"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: reduced ? 0.08 : 0.18 }}
+                    onClick={() => setZoomed(false)}
+                    onContextMenu={(e) => { e.preventDefault(); return false; }}
+                    onDragStart={(e) => { e.preventDefault(); return false; }}
+                  >
+                    <motion.div
+                      className="cv-zoom-inner"
+                      initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                      transition={transition}
+                      onClick={(e) => e.stopPropagation()}
+                      onContextMenu={(e) => { e.preventDefault(); return false; }}
+                      onDragStart={(e) => { e.preventDefault(); return false; }}
+                    >
+                      <img
+                        src={cert.image}
+                        alt={`${cert.title} certificate, enlarged`}
+                        draggable={false}
+                        onContextMenu={(e) => { e.preventDefault(); return false; }}
+                        onDragStart={(e) => { e.preventDefault(); return false; }}
+                      />
+                    </motion.div>
+                    <button
+                      type="button"
+                      className="cv-zoom-close"
+                      aria-label="Close zoom"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setZoomed(false);
+                      }}
+                    >
+                      <X size={18} strokeWidth={2.2} />
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-          )}
-        </div>
-      )}
-    </AnimatePresence>,
-    document.body
+          </Dialog.Portal>
+        )}
+      </AnimatePresence>
+    </Dialog.Root>
   );
 }

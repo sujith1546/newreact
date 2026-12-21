@@ -102,6 +102,7 @@ export default function TimezoneStatus() {
           display: flex;
           align-items: center;
           gap: 8px;
+          pointer-events: auto;
         }
 
 

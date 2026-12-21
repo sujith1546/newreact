@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
 import { m, AnimatePresence } from 'framer-motion';
 import useRealtimeData from '../hooks/useRealtimeData';
 import { useReducedMotion } from '../styles/motion';
+import { useIsMobile } from '../context/ViewportContext';
 import haptic from '../lib/haptics';
 
 // Modular Sub-Components
@@ -341,15 +342,10 @@ function MobileProjectFeed({ projects, onOpen }) {
 }
 
 export default function Projects({ embedMode = false }) {
-  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth <= 900);
+  const isMobile = useIsMobile();
   const { data: projectsData, loading } = useRealtimeData('projects', { orderColumn: 'created_at', ascending: true, disableRealtime: true });
   
   const [selectedProject, setSelectedProject] = useState(null);
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 900);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   return (
     <ScrollReveal className="wide-content">

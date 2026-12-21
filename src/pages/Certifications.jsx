@@ -12,6 +12,7 @@ import CertificationPanel from '../components/CertificationPanel';
 import { certifications as CERTIFICATIONS_DATA } from '../data/certifications';
 import { PRESS_TAP, VARIANTS, VIEWPORT_ONCE, useReducedMotion } from '../styles/motion';
 import { useSectionInView } from '../context/SectionVisibilityContext';
+import { useIsMobile } from '../context/ViewportContext';
 
 const COLORS = {
   accent: {
@@ -59,8 +60,16 @@ function CertCard({ cert, isMobile = false, onVerifyClick }) {
   return (
     <div
       className={`cert-card-container${isMobile ? ' cert-card-mobile' : ''}`}
-      onClick={() => {
-        if (onVerifyClick) onVerifyClick(id);
+      role="button"
+      tabIndex={0}
+      onClick={(e) => {
+        if (onVerifyClick) onVerifyClick(id, e.currentTarget);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (onVerifyClick) onVerifyClick(id, e.currentTarget);
+        }
       }}
       onMouseEnter={e => {
         if (!isMobile) {
@@ -272,14 +281,13 @@ function MobileCertSeal({ cert, selected, index, onSelect }) {
 export default function Certifications({ embedMode = false }) {
   const reduced = useReducedMotion();
   const { data: dbData } = useRealtimeData('certifications', { orderColumn: 'display_order', ascending: true });
-  const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && window.innerWidth <= 900);
-  const [activeIdx, setActiveIdx] = useState(0);
+  const isMobile = useIsMobile();
   const [activeCertId, setActiveCertId] = useState(null);
   const [showAllMobile, setShowAllMobile] = useState(false);
   const [copiedCredId, setCopiedCredId] = useState(null);
   const [mobileSelected, setMobileSelected] = useState(0);
   const [mobileAuto, setMobileAuto] = useState(true);
-  const trackRef = useRef(null);
+  const triggerRef = useRef(null);
 
   const handleCopyCredentialId = useCallback((e, credId) => {
     e.stopPropagation();
@@ -294,42 +302,18 @@ export default function Certifications({ embedMode = false }) {
     }, 1600);
   }, []);
 
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth <= 900);
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
   const handleClose = useCallback(() => {
     setActiveCertId(null);
   }, []);
 
-  const handleVerify = useCallback((id) => {
+  const handleVerify = useCallback((id, el) => {
+    if (el && el.focus) {
+      triggerRef.current = el;
+    } else if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      triggerRef.current = document.activeElement;
+    }
     setActiveCertId(id);
   }, []);
-
-  const handleScroll = () => {
-    const track = trackRef.current;
-    if (!track) return;
-    const { scrollLeft, offsetWidth } = track;
-    const card = track.querySelector('.cert-mobile-card-slot');
-    const step = card ? card.offsetWidth + 12 : offsetWidth * 0.85;
-    const idx = Math.round(scrollLeft / step);
-    setActiveIdx(Math.min(Math.max(0, idx), certifications.length - 1));
-  };
-
-  const scrollTo = (idx) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const cards = track.querySelectorAll('.cert-mobile-card-slot');
-    if (cards[idx]) {
-      cards[idx].scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
-      setActiveIdx(idx);
-    }
-  };
 
   const certifications = (dbData && dbData.length > 0)
     ? dbData.map((item, idx) => {
@@ -1381,8 +1365,14 @@ export default function Certifications({ embedMode = false }) {
         </div>
       )}
 
-      {/* ── CERTIFICATION VERIFICATION PANEL (MATCHING CONTACT FAQ DRAWER) ── */}
-      <CertificationPanel cert={activeCert} onClose={handleClose} />
+      {/* ── CERTIFICATION VERIFICATION MODAL ── */}
+      <CertificationPanel
+        cert={activeCert}
+        certs={certifications}
+        onSelectCert={setActiveCertId}
+        onClose={handleClose}
+        triggerRef={triggerRef}
+      />
     </ScrollReveal>
   );
 }

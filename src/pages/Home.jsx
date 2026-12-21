@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, useEffect } from 'react';
 import { Code, Briefcase, Mail, ArrowRight, Zap } from 'lucide-react';
 import useGlitchText from '../hooks/useGlitchText';
 import useRealtimeData from '../hooks/useRealtimeData';
+import { useIsMobile } from '../context/ViewportContext';
 import MobileDashboard from '../components/widgets/MobileDashboard';
 
 const HeroSection = lazy(() => import('../components/HeroSection'));
@@ -608,19 +609,11 @@ function DesktopHomeContent({ onNavClick, settings }) {
 }
 
 export default function Home({ onNavClick }) {
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth <= 900 : false
-  );
+  const isMobile = useIsMobile();
   const { data: settings } = useRealtimeData('site_settings', {
     single: true,
     filter: { column: 'id', value: 1 },
   });
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 900);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   if (isMobile) {
     return (

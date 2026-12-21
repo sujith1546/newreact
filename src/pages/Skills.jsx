@@ -13,6 +13,7 @@ import { categoryIconMap } from '../components/ui/skillIcons';
 import SkillDetailDrawer from '../components/ui/SkillDetailDrawer';
 import CategorySheet from './CategorySheet';
 import SkillsMobile, { toMobileCategories } from './SkillsMobile';
+import { useIsMobile } from '../context/ViewportContext';
 import useRealtimeData from '../hooks/useRealtimeData';
 
 const categoryMeta = {
@@ -484,7 +485,7 @@ function MobileProficiencyCarousel({ topSkills, onOpenSkill }) {
 }
 
 export default function Skills({ embedMode = false }) {
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 900);
+  const isMobile = useIsMobile();
   const [activeTab, setActiveTab] = useState('categories'); // 'categories' | 'skills'
   const [activeCategory, setActiveCategory] = useState(null);  // category object
   const [activeSkill,    setActiveSkill]    = useState(null);  // skill object
@@ -581,12 +582,6 @@ export default function Skills({ embedMode = false }) {
       }, 200);
     }
   }, [activeSkill]);
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 900);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   const mobileCategories = useMemo(() => toMobileCategories(skillCategories), [skillCategories]);
 

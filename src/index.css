@@ -206,13 +206,12 @@ body {
 
 /* Apply zoom at the html level so it's resolved before first paint,
    preventing the visible "compression" flash on load. */
-@media (min-width: 1025px) {
-  html:not(.admin-mode):not(:has(.admin-shell)) {
-    zoom: 0.72;
-    /* Counteract font boosting that some engines apply after zoom */
-    -webkit-text-size-adjust: 100%;
-    text-size-adjust: 100%;
-  }
+/* Unified at the 900px breakpoint, applied only when the layout mode is committed behind the closed iris */
+html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) {
+  zoom: 0.72;
+  /* Counteract font boosting that some engines apply after zoom */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 
@@ -222,6 +221,7 @@ body {
 .layout {
   display: grid;
   grid-template-columns: 300px 1fr;
+  grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
   /* Prevent body from scrolling while on main layout */
   position: fixed;
@@ -235,6 +235,8 @@ body {
    SIDEBAR
    ============================================ */
 .sidebar {
+  grid-column: 1;
+  grid-row: 1;
   background: rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(var(--glass-blur, 12px));
   -webkit-backdrop-filter: blur(var(--glass-blur, 12px));
@@ -353,6 +355,9 @@ body {
    MAIN CONTENT
    ============================================ */
 .main-content {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
   background: var(--bg-secondary);
   overflow-y: auto;
   transition: background 0.3s ease;
@@ -6498,4 +6503,70 @@ body:has(.admin-shell) {
 @media (max-width: 900px) {
   .pcms-scope { flex-direction: column; }
   .pcms-sidebar { width: 100%; min-width: 0; max-height: none; flex-direction: row; flex-wrap: wrap; }
+}
+
+/* ============================================
+   VIEW-SWITCH SHELL LOCK
+   Prevents CSS @media rules from morphing the outgoing shell
+   during the 0-950ms window while the Iris is closing.
+   Unlocks cleanly the instant html[data-view] swaps behind the closed iris.
+   ============================================ */
+@media (max-width: 900px) {
+  html[data-view="desktop"]:not(.admin-mode) .layout {
+    display: grid !important;
+    grid-template-columns: 300px 1fr !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    position: fixed !important;
+    inset: 0 !important;
+    height: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+  html[data-view="desktop"]:not(.admin-mode) .sidebar {
+    display: flex !important;
+  }
+  html[data-view="desktop"]:not(.admin-mode) .mobile-top-header {
+    display: none !important;
+  }
+  html[data-view="desktop"]:not(.admin-mode) .main-content {
+    height: 100% !important;
+    padding: 0 !important;
+  }
+  html[data-view="desktop"]:not(.admin-mode) .main-content::before {
+    display: block !important;
+  }
+  html[data-view="desktop"]:not(.admin-mode) .scroll-container {
+    padding: 78px 20px 20px 20px !important;
+  }
+}
+
+@media (min-width: 901px) {
+  html[data-view="mobile"]:not(.admin-mode) .layout {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    width: 100% !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode) .sidebar {
+    display: none !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode) .mobile-top-header {
+    display: flex !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode) .main-content {
+    flex: 1 !important;
+    width: 100% !important;
+    height: 100dvh !important;
+    padding-top: calc(50px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode) .main-content::before {
+    display: none !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode) .scroll-container {
+    padding: 0 !important;
+  }
 }

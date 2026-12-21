@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, Suspense, lazy, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, Suspense, lazy, useCallback, useMemo } from 'react';
 import { m, AnimatePresence, useMotionValue } from 'framer-motion';
 import { FileText, Mail, Briefcase, Check, RefreshCw, Search, Menu, X as CloseIcon, ChevronDown } from 'lucide-react';
 import { supabase, safeRemoveChannel } from '../lib/supabaseClient';
@@ -12,7 +12,12 @@ import useStickyOpen from '../hooks/useStickyOpen';
 import useMobilePortfolioUtilities from '../hooks/useMobilePortfolioUtilities';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
 
-const Sidebar = lazy(() => import('../components/layout/Sidebar'));
+const loadSidebar = () => import('../components/layout/Sidebar');
+const Sidebar = lazy(loadSidebar);
+// Start fetching desktop sidebar chunk immediately without pulling it into the mobile bundle
+if (typeof window !== 'undefined' && window.innerWidth > 900) {
+  loadSidebar();
+}
 const WelcomeModal = lazy(() => import('../components/widgets/WelcomeModal'));
 const TimezoneStatus = lazy(() => import('../components/widgets/TimezoneStatus'));
 const ParticleCanvas = lazy(() => import('../components/layout/ParticleCanvas'));
@@ -42,6 +47,8 @@ import { useTheme } from '../context/ThemeContext';
 import { usePersona } from '../context/PersonaContext';
 import { trackPageView } from '../lib/analyticsTracker';
 import MobileContinuousFeed from '../components/mobile/MobileContinuousFeed';
+import ViewSwitchVeil from '../components/common/ViewSwitchVeil';
+import { ViewportContext, MOBILE_QUERY } from '../context/ViewportContext';
 import { SPRINGS, DURATIONS, useReducedMotion } from '../styles/motion';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -115,6 +122,19 @@ const SECTION_HEADERS = {
 const NAV_DURATION = 0.45;
 const NAV_EASE = [0.22, 1, 0.36, 1];
 const PROGRESS_DURATION = NAV_DURATION * 0.8;
+
+// Phase A: wait before swapping behind the closed iris (~650ms close + mid-fill ring).
+const SWITCH_SWAP_AT = 950;
+
+// All timings below are relative to the moment of the swap.
+const AFTER_SWAP = {
+  ready: 750,          // ring complete (~1700ms total): content fades out
+  open: 800,           // iris starts opening (~1750ms total)
+  reveal: 1000,        // staggered reveal starts (~1950ms total)
+  veilGone: 1450,      // iris fully open: unmount overlay (~2400ms total)
+  idle: 1570,          // reveal finished: mount particles (~2520ms total)
+  analyticsReset: 2650,
+};
 
 const mobilePageVariants = {
   initial: { opacity: 0 },
@@ -209,10 +229,37 @@ export default function PortfolioLayout() {
   };
   const routeSection = getSectionFromPath(location.pathname);
 
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 900);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia(MOBILE_QUERY).matches
+      : false
+  );
+  const [viewSwitchTarget, setViewSwitchTarget] = useState(null); // null | 'desktop' | 'mobile'
+  const [switchPhase, setSwitchPhase] = useState('closing'); // 'closing' | 'ready' | 'opening'
+  const [switchRunId, setSwitchRunId] = useState(0);
+  const [switchStartClosed, setSwitchStartClosed] = useState(false);
+  const [switchAnnouncement, setSwitchAnnouncement] = useState('');
+  const [revealPhase, setRevealPhase] = useState('idle'); // 'idle' | 'hidden' | 'revealing'
+  const [showParticles, setShowParticles] = useState(true);
   const reducedMotion = useReducedMotion();
+  const isMobileRef = useRef(isMobile);
+  isMobileRef.current = isMobile;
+  const viewSwitchTargetRef = useRef(viewSwitchTarget);
+  viewSwitchTargetRef.current = viewSwitchTarget;
+  const switchPhaseRef = useRef(switchPhase);
+  switchPhaseRef.current = switchPhase;
+  const lastWidthRef = useRef(typeof window !== 'undefined' ? window.innerWidth : 1200);
+  const reducedMotionRef = useRef(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
+  const routeSectionRef = useRef(routeSection);
+  routeSectionRef.current = routeSection;
+  const switchDebounceRef = useRef(null);
+  const switchTimersRef = useRef([]);
+  const switchGenRef = useRef(0);
+  const suppressAnalyticsRef = useRef(false);
   const initialMobileTargetRef = useRef(
-    window.innerWidth <= 900 && SECTIONS_DEF.some(s => s.id === routeSection)
+    (typeof window !== 'undefined' && window.matchMedia?.(MOBILE_QUERY).matches) &&
+      SECTIONS_DEF.some(s => s.id === routeSection)
       ? routeSection
       : 'home'
   );
@@ -220,6 +267,11 @@ export default function PortfolioLayout() {
   const [scrollRequest, setScrollRequest] = useState(null);
   const suppressSpyRef = useRef(false);
   const mobileScrollScale = useMotionValue(0);
+
+  const viewportCtxValue = useMemo(
+    () => ({ isMobile, viewSwitchTarget }),
+    [isMobile, viewSwitchTarget]
+  );
 
   const activeSection = isMobile ? mobileActiveSectionRef.current : routeSection;
 
@@ -439,11 +491,230 @@ export default function PortfolioLayout() {
     return () => el.removeEventListener('scroll', handleScroll);
   }, [isMobile, routeSection, mobileScrollScale]);
 
+  // Keep html[data-view] synced to the committed mode so desktop zoom only flips behind the closed iris
+  useLayoutEffect(() => {
+    document.documentElement.dataset.view = isMobile ? 'mobile' : 'desktop';
+  }, [isMobile]);
+
+  // ── Single-source matchMedia + resize listener with Iris + Progress Ring switch engine ──
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 900);
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia(MOBILE_QUERY);
+
+    const clearSwitchTimers = () => {
+      switchTimersRef.current.forEach((id) => clearTimeout(id));
+      switchTimersRef.current = [];
+    };
+
+    const scheduleTimer = (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      switchTimersRef.current.push(id);
+      return id;
+    };
+
+    const closeOpenOverlays = () => {
+      setIsStatusOpen(false);
+      setIsNavDrawerOpen(false);
+      setIsGithubSheetOpen(false);
+      setIsSiteInfoOpen(false);
+      setIsLiveMetricsOpen(false);
+      setIsAiRuntimeOpen(false);
+      setIsSecurityPostureOpen(false);
+      setIsPlatformStackOpen(false);
+      setIsProfileOpen(false);
+      window.dispatchEvent(new CustomEvent('viewport-mode-switching'));
+    };
+
+    const syncSectionHandoff = (nextIsMobile) => {
+      if (nextIsMobile) {
+        const target = SECTIONS_DEF.some((s) => s.id === routeSectionRef.current)
+          ? routeSectionRef.current
+          : 'home';
+        initialMobileTargetRef.current = target;
+        mobileActiveSectionRef.current = target;
+        setScrollRequest({ id: target, mode: 'instant', seq: Date.now() });
+        window.dispatchEvent(new CustomEvent('mcf-active-section', { detail: target }));
+      } else {
+        const target = SECTIONS_DEF.some((s) => s.id === mobileActiveSectionRef.current)
+          ? mobileActiveSectionRef.current
+          : 'home';
+        if (target !== routeSectionRef.current) {
+          navigate(`/${target}`, { replace: true });
+        }
+      }
+    };
+
+    const restoreFocusAfterSwitch = () => {
+      requestAnimationFrame(() => {
+        const heading = scrollRef.current?.querySelector('h1, h2, [role="heading"]');
+        const target = heading || scrollRef.current;
+        if (target && typeof target.focus === 'function') {
+          if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+          target.focus({ preventScroll: true });
+        }
+      });
+    };
+
+    const runSwitch = async (nextIsMobile, startClosed = false) => {
+      const gen = ++switchGenRef.current;
+      clearSwitchTimers();
+      const targetMode = nextIsMobile ? 'mobile' : 'desktop';
+
+      // Close any open modal/drawer cleanly before transition
+      closeOpenOverlays();
+
+      // Reduced motion: instant atomic swap with zero iris, ring, or stagger
+      if (reducedMotionRef.current) {
+        suppressAnalyticsRef.current = true;
+        syncSectionHandoff(nextIsMobile);
+        setIsMobile(nextIsMobile);
+        setViewSwitchTarget(null);
+        setRevealPhase('idle');
+        setShowParticles(true);
+        setSwitchAnnouncement(`Switched to ${targetMode} view`);
+        restoreFocusAfterSwitch();
+        scheduleTimer(() => {
+          if (switchGenRef.current === gen) suppressAnalyticsRef.current = false;
+        }, AFTER_SWAP.analyticsReset);
+        return;
+      }
+
+      // Pause particles & start iris (instant closed cover on abrupt DevTools jumps,
+      // smooth closing iris on normal drags across 900px)
+      viewSwitchTargetRef.current = targetMode;
+      switchPhaseRef.current = 'closing';
+      setShowParticles(false);
+      setSwitchAnnouncement('');
+      setSwitchStartClosed(startClosed);
+      setSwitchRunId((id) => id + 1);
+      setSwitchPhase('closing');
+      setViewSwitchTarget(targetMode);
+
+      // Warm up desktop Sidebar chunk in parallel behind the iris
+      const sidebarWarmup = !nextIsMobile
+        ? Promise.race([
+            loadSidebar().catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, 450)),
+          ])
+        : Promise.resolve();
+
+      // Abrupt jump (startClosed): ring starts at 0.08s and finishes at 1.23s
+      // Normal drag: iris closes by 0.65s, ring starts at 0.55s and finishes at 1.70s
+      const swapDelay = startClosed ? 420 : SWITCH_SWAP_AT;
+      const readyDelay = startClosed ? 810 : AFTER_SWAP.ready;
+      const openDelay = startClosed ? 860 : AFTER_SWAP.open;
+      const revealDelay = startClosed ? 1060 : AFTER_SWAP.reveal;
+      const veilGoneDelay = startClosed ? 1510 : AFTER_SWAP.veilGone;
+      const idleDelay = startClosed ? 1630 : AFTER_SWAP.idle;
+
+      // Phase A: wait for iris cover + Sidebar warmup
+      await Promise.all([
+        new Promise((resolve) => scheduleTimer(resolve, swapDelay)),
+        sidebarWarmup,
+      ]);
+
+      if (switchGenRef.current !== gen) return;
+
+      // Phase B: swap behind the fully closed iris
+      suppressAnalyticsRef.current = true;
+      syncSectionHandoff(nextIsMobile);
+      setRevealPhase('hidden');
+      setIsMobile(nextIsMobile);
+      setSwitchAnnouncement(`Switched to ${targetMode} view`);
+
+      // Phase C: ring completes -> iris opens -> staggered reveal -> overlay unmounts
+      scheduleTimer(() => {
+        if (switchGenRef.current !== gen) return;
+        setSwitchPhase('ready');
+      }, readyDelay);
+
+      scheduleTimer(() => {
+        if (switchGenRef.current !== gen) return;
+        setSwitchPhase('opening');
+      }, openDelay);
+
+      scheduleTimer(() => {
+        if (switchGenRef.current !== gen) return;
+        setRevealPhase('revealing');
+        restoreFocusAfterSwitch();
+      }, revealDelay);
+
+      scheduleTimer(() => {
+        if (switchGenRef.current !== gen) return;
+        setViewSwitchTarget(null);
+      }, veilGoneDelay);
+
+      // Phase D: back to idle, mount particles, re-enable analytics
+      scheduleTimer(() => {
+        if (switchGenRef.current !== gen) return;
+        setRevealPhase('idle');
+        setShowParticles(true);
+      }, idleDelay);
+
+      scheduleTimer(() => {
+        if (switchGenRef.current === gen) suppressAnalyticsRef.current = false;
+      }, AFTER_SWAP.analyticsReset);
+    };
+
+    const getNowIsMobile = () => mq.matches;
+
+    const handleViewportCheck = () => {
+      const width = window.innerWidth;
+      const widthDelta = Math.abs(width - lastWidthRef.current);
+      lastWidthRef.current = width;
+      const nextIsMobile = getNowIsMobile();
+      clearTimeout(switchDebounceRef.current);
+
+      if (nextIsMobile === isMobileRef.current && (!viewSwitchTargetRef.current || switchPhaseRef.current === 'opening')) {
+        return;
+      }
+
+      // On abrupt jumps (DevTools Device Toggle 1440px -> 393px, or narrow phone width),
+      // snap iris straight to dark cover (r=0) so the squished 300px sidebar never flashes
+      const isAbruptJump = widthDelta > 160 || (nextIsMobile && width < 680);
+
+      // First crossing when idle: start immediately at 0ms
+      if (!viewSwitchTargetRef.current && nextIsMobile !== isMobileRef.current) {
+        runSwitch(nextIsMobile, isAbruptJump);
+        return;
+      }
+
+      // Mid-switch crossing/dragging: short 70ms debounce avoids jitter loops
+      switchDebounceRef.current = setTimeout(() => {
+        const latestIsMobile = getNowIsMobile();
+        if (latestIsMobile === isMobileRef.current) {
+          if (viewSwitchTargetRef.current && switchPhaseRef.current !== 'opening') {
+            const gen = ++switchGenRef.current;
+            clearSwitchTimers();
+            setSwitchPhase('opening');
+            setRevealPhase('revealing');
+            scheduleTimer(() => {
+              if (switchGenRef.current !== gen) return;
+              setViewSwitchTarget(null);
+              setRevealPhase('idle');
+              setShowParticles(true);
+            }, 680);
+          } else {
+            setRevealPhase('idle');
+            setShowParticles(true);
+          }
+          return;
+        }
+        runSwitch(latestIsMobile, isAbruptJump);
+      }, 70);
+    };
+
+    mq.addEventListener('change', handleViewportCheck);
+    window.addEventListener('resize', handleViewportCheck, { passive: true });
+    return () => {
+      mq.removeEventListener('change', handleViewportCheck);
+      window.removeEventListener('resize', handleViewportCheck);
+      clearTimeout(switchDebounceRef.current);
+      clearSwitchTimers();
+      ++switchGenRef.current;
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigate]);
 
   useEffect(() => {
     if (location.pathname === '/') {
@@ -456,7 +727,7 @@ export default function PortfolioLayout() {
   }, [location.pathname, navigate, isMobile]);
 
   useEffect(() => {
-    if (!isMobile) {
+    if (!isMobile && !suppressAnalyticsRef.current) {
       trackPageView(`/${routeSection}`);
     }
   }, [isMobile, routeSection]);
@@ -464,9 +735,12 @@ export default function PortfolioLayout() {
   useEffect(() => {
     if (!isMobile) return undefined;
     const scheduleTrack = (sectionId) => {
+      if (suppressAnalyticsRef.current) return;
       clearTimeout(analyticsTimerRef.current);
       analyticsTimerRef.current = setTimeout(() => {
-        trackPageView(`/${sectionId}`);
+        if (!suppressAnalyticsRef.current) {
+          trackPageView(`/${sectionId}`);
+        }
       }, 1500);
     };
     scheduleTrack(mobileActiveSectionRef.current);
@@ -604,34 +878,6 @@ export default function PortfolioLayout() {
     setTimeout(() => setEmailCopied(false), 2000);
   };
 
-  const touchStartRef = useRef(null);
-
-  const handleTouchStart = (e) => {
-    if (!isMobile) return;
-    touchStartRef.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY,
-      time: Date.now(),
-    };
-  };
-
-  const handleTouchEnd = (e) => {
-    if (!isMobile || !touchStartRef.current) return;
-    const dx = e.changedTouches[0].clientX - touchStartRef.current.x;
-    const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
-    const dt = Date.now() - touchStartRef.current.time;
-
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 2 && dt < 500) {
-      const SWIPE_PAGES = ['home', 'skills', 'projects', 'contact'];
-      const idx = SWIPE_PAGES.indexOf(activeSection);
-      if (idx !== -1) {
-        if (dx < 0 && idx < SWIPE_PAGES.length - 1) handleNavClick(SWIPE_PAGES[idx + 1]);
-        else if (dx > 0 && idx > 0) handleNavClick(SWIPE_PAGES[idx - 1]);
-      }
-    }
-    touchStartRef.current = null;
-  };
-
   const ctaMap = {
     home: { label: 'Hire Me', icon: Briefcase, action: () => handleNavClick('contact'), style: 'accent' },
     about: { label: 'Resume', icon: FileText, action: () => window.dispatchEvent(new CustomEvent('open-resume')), style: 'ghost' },
@@ -649,14 +895,48 @@ export default function PortfolioLayout() {
   const isCurrentModuleEnabled = !currentSectionDef?.moduleKey || isModuleEnabled(currentSectionDef.moduleKey);
   const ActiveComponent = currentSectionDef?.Component ?? Home;
 
-  const mobileTransition = {
-    type: 'tween',
-    ease: NAV_EASE,
-    duration: NAV_DURATION,
+  const revealEase = [0.22, 1, 0.36, 1];
+  const getRevealProps = (step) => {
+    if (reducedMotion || revealPhase === 'idle') {
+      return { initial: false, animate: { opacity: 1, y: 0 }, transition: { duration: 0 } };
+    }
+    if (revealPhase === 'hidden') {
+      return { initial: false, animate: { opacity: 0, y: 14 }, transition: { duration: 0 } };
+    }
+    return {
+      initial: false,
+      animate: { opacity: 1, y: 0 },
+      transition: { duration: 0.4, delay: step * 0.055, ease: revealEase },
+    };
   };
 
   return (
+    <ViewportContext.Provider value={viewportCtxValue}>
     <div className="layout">
+      <span
+        role="status"
+        aria-live="polite"
+        style={{
+          position: 'fixed',
+          width: 1,
+          height: 1,
+          padding: 0,
+          margin: -1,
+          overflow: 'hidden',
+          clip: 'rect(0, 0, 0, 0)',
+          whiteSpace: 'nowrap',
+          border: 0,
+        }}
+      >
+        {switchAnnouncement}
+      </span>
+      <ViewSwitchVeil
+        key={switchRunId}
+        target={viewSwitchTarget}
+        phase={switchPhase}
+        reducedMotion={reducedMotion}
+        startClosed={switchStartClosed}
+      />
       {/* Desktop Scroll Progress Bar */}
       {!isMobile && scrollProgress > 0 && (
         <div style={{
@@ -676,7 +956,10 @@ export default function PortfolioLayout() {
         </div>
       )}
 
-      <header className="mobile-top-header">
+      <m.header
+        className="mobile-top-header"
+        {...(isMobile ? getRevealProps(0) : {})}
+      >
         <div className="mh-left">
           <div className="mh-beacon-wrap">
             <m.button
@@ -821,7 +1104,7 @@ export default function PortfolioLayout() {
             </>
           )}
         </div>
-      </header>
+      </m.header>
 
       {/* GPU-composited status beacon pulse ring */}
       <style>{`
@@ -852,15 +1135,25 @@ export default function PortfolioLayout() {
       `}</style>
 
       {!isMobile && (
+        <m.div
+          style={{ gridColumn: 1, gridRow: 1, minHeight: 0, height: '100%' }}
+          {...getRevealProps(0)}
+        >
+          <Suspense fallback={<aside className="sidebar" aria-hidden="true" />}>
+            <Sidebar activeSection={routeSection} onNavClick={handleNavClick} />
+          </Suspense>
+        </m.div>
+      )}
+      {!isMobile && showParticles && (
         <Suspense fallback={null}>
           <ParticleCanvas />
-          <Sidebar activeSection={routeSection} onNavClick={handleNavClick} />
         </Suspense>
       )}
 
-      <main
+      <m.main
         className="main-content"
         ref={scrollRef}
+        {...getRevealProps(isMobile ? 1 : 2)}
         onTouchStart={(e) => {
           handlePullTouchStart(e);
         }}
@@ -979,7 +1272,7 @@ export default function PortfolioLayout() {
             </AnimatePresence>
           )}
         </div>
-      </main>
+      </m.main>
 
       {shouldLoadWelcome && (
         <Suspense fallback={null}>
@@ -998,7 +1291,8 @@ export default function PortfolioLayout() {
       )}
 
       {!isMobile && SECTION_HEADERS[activeSection] && (
-        <div
+        <m.div
+          {...getRevealProps(1)}
           style={{
             position: 'fixed',
             top: '14px',
@@ -1026,13 +1320,18 @@ export default function PortfolioLayout() {
               </span>
             </m.div>
           </AnimatePresence>
-        </div>
+        </m.div>
       )}
 
       {!isMobile && (
-        <Suspense fallback={null}>
-          <TimezoneStatus />
-        </Suspense>
+        <m.div
+          {...getRevealProps(3)}
+          style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 2000 }}
+        >
+          <Suspense fallback={null}>
+            <TimezoneStatus />
+          </Suspense>
+        </m.div>
       )}
 
       <LazyEventWidget
@@ -1119,5 +1418,6 @@ export default function PortfolioLayout() {
         )}
       </Suspense>
     </div>
+    </ViewportContext.Provider>
   );
 }

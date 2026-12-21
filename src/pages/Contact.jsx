@@ -13,6 +13,7 @@ import { getGlobalTracker } from '../utils/behaviorTracker';
 import { contactFormLimiter } from '../utils/rateLimiter';
 import { logSecurityEvent } from '../lib/auditLogger';
 import { fireContactSuccessConfetti } from '../utils/confetti';
+import { useIsMobile } from '../context/ViewportContext';
 import ContactFaqDrawer from '../components/ui/ContactFaqDrawer';
 import ContactMobile from './ContactMobile';
 
@@ -68,28 +69,9 @@ function getSessionToken() {
   return token;
 }
 
-function useIsMobile(max = 768) {
-  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(`(max-width:${max}px)`).matches);
-  useEffect(() => {
-    const q = window.matchMedia(`(max-width:${max}px)`);
-    const on = (e) => setM(e.matches);
-    q.addEventListener("change", on);
-    return () => q.removeEventListener("change", on);
-  }, [max]);
-  return m;
-}
-
 export default function Contact({ embedMode = false }) {
-  const isMobileScreen = useIsMobile(900);
-  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900);
-
-  useEffect(() => {
-    const handleResize = () => {
-      setIsMobile(window.innerWidth <= 900);
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  const isMobile = useIsMobile();
+  const isMobileScreen = isMobile;
 
   const [selectedDesk, setSelectedDesk] = useState(null);
   const [activeMobileDesk, setActiveMobileDesk] = useState('gen');

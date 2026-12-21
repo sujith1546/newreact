@@ -12,6 +12,7 @@
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion, m, AnimatePresence } from 'framer-motion';
+import { useIsMobile } from '../context/ViewportContext';
 import {
   Search,
   X,
@@ -428,19 +429,11 @@ export default function Moments({ embedMode = false }) {
   const [activeLightboxId, setActiveLightboxId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [gridExpanded, setGridExpanded] = useState(false);
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' && window.innerWidth <= 900
-  );
+  const isMobileViewport = useIsMobile();
 
   const containerRef = useRef(null);
   const thumbDockRef = useRef(null);
   const [containerWidth, setContainerWidth] = useState(1100);
-
-  useEffect(() => {
-    const onResize = () => setIsMobileViewport(window.innerWidth <= 900);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
 
   useEffect(() => {
     if (isMobileViewport) {

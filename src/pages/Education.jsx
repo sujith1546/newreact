@@ -9,6 +9,7 @@ import { RollingText } from '../components/ui/RollingText';
 import useRealtimeData from '../hooks/useRealtimeData';
 import MobileEducationJourney from '../components/mobile/MobileEducationJourney';
 import { useTheme } from '../context/ThemeContext';
+import { useIsMobile } from '../context/ViewportContext';
 
 const iconMap = {
   'School': School,
@@ -341,7 +342,7 @@ export default function Education({ embedMode = false, scrollContainerRef }) {
   const [timelineData, setTimelineData] = useState(DEFAULT_EDUCATION);
   const [activeIndex, setActiveIndex] = useState(0);
   const [flippedIndex, setFlippedIndex] = useState(null);
-  const [isMobile, setIsMobile] = useState(false);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (rawEducation && rawEducation.length > 0) {
@@ -357,16 +358,6 @@ export default function Education({ embedMode = false, scrollContainerRef }) {
       setTimelineData(mapped);
     }
   }, [rawEducation]);
-
-  useEffect(() => {
-    const handleResize = () => {
-      const mobile = window.innerWidth <= 900;
-      setIsMobile(mobile);
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   const handleCardClick = (idx) => {
     setActiveIndex(idx);
