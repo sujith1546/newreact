@@ -11,8 +11,8 @@ import SkillTooltip from '../components/ui/SkillTooltip';
 import { RollingText } from '../components/ui/RollingText';
 import { categoryIconMap } from '../components/ui/skillIcons';
 import SkillDetailDrawer from '../components/ui/SkillDetailDrawer';
-import CategorySheet from './CategorySheet';
-import SkillsMobile, { toMobileCategories } from './SkillsMobile';
+import SkillsConstellation from '../components/SkillsConstellation';
+import { toMobileCategories } from './SkillsMobile';
 import { useIsMobile } from '../context/ViewportContext';
 import useRealtimeData from '../hooks/useRealtimeData';
 
@@ -500,7 +500,40 @@ export default function Skills({ embedMode = false }) {
   const skillSheetRef = useRef(null);
 
   const { data: rawSkills, loading } = useRealtimeData('skills', { orderColumn: 'order_index', ascending: true });
+  const { data: rawProjects } = useRealtimeData('projects', { orderColumn: 'created_at', ascending: true, disableRealtime: true });
   const [skillCategories, setSkillCategories] = useState([]);
+
+  // Map real portfolio projects from Supabase to { name, url, skills } (zero dummy data)
+  const constellationProjects = useMemo(() => {
+    if (!Array.isArray(rawProjects) || rawProjects.length === 0) return [];
+    const pickUrl = (candidates) =>
+      candidates.find((u) => typeof u === 'string' && /^https?:\/\/\S+$/i.test(u.trim()))?.trim() || null;
+
+    return rawProjects
+      .map((p) => {
+        const name = p.title || p.name || '';
+        const url = pickUrl([
+          p.live_url,
+          p.liveUrl,
+          p.demo_url,
+          p.demoUrl,
+          p.links?.demo,
+          p.github_url,
+          p.githubUrl,
+          p.github,
+          p.links?.source,
+        ]);
+        const skills = Array.isArray(p.stack)
+          ? p.stack
+          : Array.isArray(p.tags)
+            ? p.tags
+            : typeof p.tags === 'string'
+              ? p.tags.split(',').map((t) => t.trim()).filter(Boolean)
+              : [];
+        return { name, url, skills };
+      })
+      .filter((p) => p.name && p.url && p.skills.length > 0);
+  }, [rawProjects]);
 
   useEffect(() => {
     if (rawSkills && rawSkills.length > 0) {
@@ -603,25 +636,16 @@ export default function Skills({ embedMode = false }) {
   const isSheetOpen = mobileCatIdx !== null;
   const nCats = mobileCategories.length;
 
-  // ── Mobile: donut + pills + slide-up category sheet ──
+  // ── Mobile: interactive Skills Constellation + detail drawer ──
   if (isMobile) {
     return (
       <>
-        <SkillsMobile
+        <SkillsConstellation
           categories={mobileCategories}
-          selectedKey={isSheetOpen ? mobileCategories[mobileCatIdx]?.key : null}
-          onSelectCategory={(cat, i) => setMobileCatIdx(i)}
-          showIntro={!embedMode}
-        />
-        <CategorySheet
-          category={isSheetOpen ? mobileCategories[mobileCatIdx] : null}
-          open={isSheetOpen}
-          onClose={() => setMobileCatIdx(null)}
-          onPrev={() => setMobileCatIdx((i) => (i + nCats - 1) % nCats)}
-          onNext={() => setMobileCatIdx((i) => (i + 1) % nCats)}
+          projects={constellationProjects}
           onSelectSkill={(skill, cat) => {
             const resolvedSkill = skill.raw || skill;
-            const categoryId = cat?.source?.id || cat?.key;
+            const categoryId = cat?.source?.id || cat?.key || cat?.id;
             setDesktopDrawer({ skill: resolvedSkill, categoryId });
           }}
         />

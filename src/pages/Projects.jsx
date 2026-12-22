@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import ScrollReveal from '../components/ui/ScrollReveal';
 import { RollingText } from '../components/ui/RollingText';
 import { ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
@@ -6,6 +6,7 @@ import { m, AnimatePresence } from 'framer-motion';
 import useRealtimeData from '../hooks/useRealtimeData';
 import { useReducedMotion } from '../styles/motion';
 import { useIsMobile } from '../context/ViewportContext';
+import MobileProjects from './MobileProjects';
 import haptic from '../lib/haptics';
 
 // Modular Sub-Components
@@ -346,6 +347,44 @@ export default function Projects({ embedMode = false }) {
   const { data: projectsData, loading } = useRealtimeData('projects', { orderColumn: 'created_at', ascending: true, disableRealtime: true });
   
   const [selectedProject, setSelectedProject] = useState(null);
+
+  const mobileProjects = useMemo(() => {
+    const ART_CYCLE = ['bars', 'line', 'globe'];
+    const pickArt = (project, idx) => {
+      const text = `${project?.title || ''} ${(Array.isArray(project?.tags) ? project.tags.join(' ') : '')}`.toLowerCase();
+      if (text.includes('sentiment') || text.includes('prediction') || text.includes('regression') || text.includes('forecast')) return 'line';
+      if (text.includes('web') || text.includes('react') || text.includes('portfolio') || text.includes('globe') || text.includes('map')) return 'globe';
+      if (text.includes('sms') || text.includes('finance') || text.includes('analytics')) return 'bars';
+      return ART_CYCLE[idx % ART_CYCLE.length];
+    };
+
+    return (projectsData || []).map((project, idx) => {
+      const primaryMetric = project?.stats?.[0] || project?.metrics?.[0];
+      const stat = primaryMetric && primaryMetric.value !== undefined && primaryMetric.value !== null && primaryMetric.value !== ''
+        ? `${primaryMetric.prefix || ''}${primaryMetric.value}${primaryMetric.suffix || ''}`.trim()
+        : '';
+      const unit = primaryMetric?.label || '';
+      const tags = Array.isArray(project?.stack)
+        ? project.stack
+        : Array.isArray(project?.tags)
+          ? project.tags
+          : typeof project?.tags === 'string'
+            ? project.tags.split(',').map((t) => t.trim()).filter(Boolean)
+            : [];
+
+      return {
+        id: project.id,
+        title: project.title || '',
+        category: getProjectCategory(project),
+        art: pickArt(project, idx),
+        stat,
+        unit,
+        description: project.description || project.tagline || '',
+        tags,
+        raw: project,
+      };
+    });
+  }, [projectsData]);
 
   return (
     <ScrollReveal className="wide-content">
@@ -1930,8 +1969,13 @@ export default function Projects({ embedMode = false }) {
               </div>
             </header>
           )}
-          {projectsData?.length > 0 ? (
-            <MobileProjectFeed projects={projectsData} onOpen={setSelectedProject} />
+          {mobileProjects.length > 0 ? (
+            <MobileProjects
+              projects={mobileProjects}
+              showHeader={false}
+              embedded={embedMode}
+              onViewDetails={(proj) => setSelectedProject(proj.raw || proj)}
+            />
           ) : (
             <div style={{
               textAlign: 'center', padding: '28px 16px',
