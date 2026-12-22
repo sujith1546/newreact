@@ -1,0 +1,267 @@
+.hc {
+  /* Map these to your tokens. The second value is a fallback. */
+  --hc-card: var(--mob-surface-1, var(--surface-1, #ffffff));
+  --hc-ink: var(--mob-ink, var(--text-primary, #111114));
+  --hc-sub: var(--mob-ink-2, var(--text-secondary, #5c5c66));
+  --hc-line: var(--border, #e4e4e7);
+  --hc-ok: var(--accent-secondary, var(--primary-emerald, #059669));
+  --hc-tint: color-mix(in srgb, var(--hc-ink) 3%, var(--hc-card));
+
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  background: var(--hc-card);
+  color: var(--hc-ink);
+}
+
+.hc *,
+.hc *::before,
+.hc *::after {
+  box-sizing: border-box;
+}
+
+.hc h1,
+.hc p,
+.hc ul,
+.hc dl,
+.hc dd {
+  margin: 0;
+  padding: 0;
+}
+
+.hc-cover {
+  position: relative;
+  height: 96px;
+  overflow: hidden;
+  background: var(--hc-tint);
+  border-bottom: 1px solid var(--hc-line);
+}
+
+.hc-cover svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+.hc-grid {
+  stroke: var(--hc-line);
+}
+
+.hc-line {
+  stroke: var(--hc-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.hc .hc-badge {
+  position: absolute;
+  top: 16px;
+  left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--hc-line);
+  border-radius: 999px;
+  background: var(--hc-card);
+  color: var(--hc-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--hc-ok);
+}
+
+.hc-identity {
+  padding: 0 24px 20px;
+}
+
+.hc-photo {
+  position: relative;
+  display: block;
+  width: 88px;
+  height: 88px;
+  margin-top: -44px;
+  border: 4px solid var(--hc-card);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.hc .hc-name {
+  margin-top: 12px;
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: inherit;
+}
+
+.hc .hc-role {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  color: inherit;
+}
+
+.hc .hc-place {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--hc-sub);
+}
+
+.hc .hc-bio {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--hc-sub);
+}
+
+.hc .hc-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  list-style: none;
+}
+
+.hc .hc-stack li {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid var(--hc-line);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: inherit;
+}
+
+.hc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--hc-line);
+}
+
+.hc-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+  padding: 16px 4px;
+}
+
+.hc-stats div + div {
+  border-left: 1px solid var(--hc-line);
+}
+
+.hc-stats dd {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.hc-stats dt {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--hc-sub);
+}
+
+.hc-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 24px;
+}
+
+.hc-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hc .hc-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 48px;
+  border: 1px solid var(--hc-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--hc-ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hc .hc-btn-primary {
+  border-color: var(--hc-ink);
+  background: var(--hc-ink);
+  color: var(--hc-card);
+}
+
+.hc-email {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--hc-line);
+  border-radius: 10px;
+}
+
+.hc-email > svg {
+  flex-shrink: 0;
+}
+
+.hc .hc-address {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--hc-sub);
+}
+
+.hc .hc-copy {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 70px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hc-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hc .hc-copy span {
+  color: inherit;
+}
+
+.hc a:focus-visible,
+.hc button:focus-visible {
+  outline: 2px solid var(--hc-ink);
+  outline-offset: 2px;
+}

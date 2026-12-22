@@ -1,14 +1,8 @@
 import React from 'react';
-import useRealtimeData from '../../hooks/useRealtimeData';
-import HeroStats from './HeroStats';
+import HeroCard from '../HeroCard/HeroCard';
 import CoreArchitectureStack from '../mobile/CoreArchitectureStack';
 
 export default function MobileDashboard({ onNavClick }) {
-  const { data: settings } = useRealtimeData('site_settings', {
-    single: true,
-    filter: { column: 'id', value: 1 },
-  });
-
   return (
     <>
       <style>{`
@@ -22,14 +16,7 @@ export default function MobileDashboard({ onNavClick }) {
       `}</style>
 
       <div className="hd-root">
-        <HeroStats
-          name={settings?.owner_name || 'Sujith Thota'}
-          role="Data Science & Full-Stack Engineer"
-          location="VIT University, Vellore"
-          available={settings === null || settings.is_available_for_hire}
-          avatarUrl="/IMG_0322.jpg"
-          onNavClick={onNavClick}
-        />
+        <HeroCard photo="/IMG_0322.jpg" projectsId="projects" />
 
         <CoreArchitectureStack onSelectSection={onNavClick} />
       </div>
