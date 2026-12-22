@@ -548,11 +548,11 @@ export default function MobileEducationJourney({
     return () => observer.disconnect();
   }, [measure]);
 
-  const { scrollYProgress } = useScroll({
-    container: scrollContainerRef,
-    target: railRef,
-    offset: ['start 41%', 'end 100%'],
-  });
+  const { scrollYProgress } = useScroll(
+    scrollContainerRef
+      ? { container: scrollContainerRef, target: railRef, offset: ['start 41%', 'end 100%'] }
+      : { target: railRef, offset: ['start 41%', 'end 100%'] }
+  );
   const smooth = useSpring(scrollYProgress, {
     stiffness: 150,
     damping: 28,

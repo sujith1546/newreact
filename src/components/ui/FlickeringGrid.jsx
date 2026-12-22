@@ -360,8 +360,10 @@ const FlickeringGrid = forwardRef(function FlickeringGrid(
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateCanvasSize) : null;
     resizeObserver?.observe(container);
 
+    const isMobileDocScroll =
+      typeof document !== 'undefined' && document.documentElement?.dataset?.view === 'mobile';
     const scrollRoot =
-      scrollRootSelector && typeof document !== 'undefined'
+      !isMobileDocScroll && scrollRootSelector && typeof document !== 'undefined'
         ? document.querySelector(scrollRootSelector)
         : null;
 

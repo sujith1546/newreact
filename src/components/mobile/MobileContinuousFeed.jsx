@@ -136,7 +136,7 @@ const MemoSectionBody = React.memo(function MemoSectionBody({
           onNavClick={onNavClick}
           embedMode
           isMobileFeed
-          scrollContainerRef={sectionId === 'education' ? scrollRef : undefined}
+          scrollContainerRef={undefined}
         />
       ) : (
         <DisabledModuleGate
@@ -209,6 +209,7 @@ function MobileContinuousFeed({
   const prefetchedSectionsRef = useRef(new Set());
   const lastSpyRef = useRef(initialTarget || 'home');
   const suppressTimerRef = useRef(null);
+  const cleanupScrollRef = useRef(null);
   const anchorLockRef = useRef(
     initialTarget && initialTarget !== 'home' ? initialTarget : null
   );
@@ -288,24 +289,46 @@ function MobileContinuousFeed({
     (id, mode) => {
       markMounted(id);
 
+      cleanupScrollRef.current?.();
+      clearTimeout(suppressTimerRef.current);
+
       suppressSpyRef.current = true;
       lastSpyRef.current = id;
 
-      clearTimeout(suppressTimerRef.current);
+      const useInstant = mode === 'initial' || mode === 'instant' || reducedMotion;
+      // Use 'auto' (not 'instant') for Safari < 16.4 compatibility; mobile html sets scroll-behavior: auto
+      const behavior = useInstant ? 'auto' : 'smooth';
+      let cancelledByUser = false;
+      let done = false;
 
-      const useAuto = mode === 'initial' || reducedMotion;
-      const behavior = useAuto ? 'auto' : 'smooth';
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          scrollToSectionId(id, behavior, mode !== 'initial');
+      const raf1 = requestAnimationFrame(() => {
+        if (cancelledByUser) return;
+        raf2 = requestAnimationFrame(() => {
+          if (cancelledByUser) return;
+          scrollToSectionId(id, behavior, mode !== 'initial' && mode !== 'instant');
         });
       });
+      let raf2 = null;
 
-      const releaseSpy = () => {
+      const cleanup = () => {
+        cancelAnimationFrame(raf1);
+        if (raf2 !== null) cancelAnimationFrame(raf2);
         clearTimeout(suppressTimerRef.current);
-        // Final alignment check in case lazy Suspense sections expanded during smooth glide
-        if (mode !== 'initial' && id !== 'home') {
+        window.removeEventListener('scrollend', onScrollEnd);
+        window.removeEventListener('touchstart', onUserTakeover);
+        window.removeEventListener('wheel', onUserTakeover);
+        window.removeEventListener('pointerdown', onUserTakeover);
+        if (cleanupScrollRef.current === cleanup) {
+          cleanupScrollRef.current = null;
+        }
+      };
+
+      const finish = (allowRealign) => {
+        if (done) return;
+        done = true;
+        cleanup();
+        // Final alignment check ONLY if the user did not take over scrolling
+        if (allowRealign && !cancelledByUser && mode !== 'initial' && mode !== 'instant' && id !== 'home') {
           const targetEl = sectionNodesRef.current.get(id) || document.getElementById(id);
           const headerEl = document.querySelector('.mobile-top-header');
           const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 48;
@@ -316,10 +339,21 @@ function MobileContinuousFeed({
         suppressSpyRef.current = false;
       };
 
-      if ('onscrollend' in window && !useAuto) {
-        window.addEventListener('scrollend', releaseSpy, { once: true });
+      const onScrollEnd = () => finish(true);
+      const onUserTakeover = () => {
+        cancelledByUser = true;
+        finish(false);
+      };
+
+      cleanupScrollRef.current = cleanup;
+      window.addEventListener('touchstart', onUserTakeover, { passive: true, once: true });
+      window.addEventListener('wheel', onUserTakeover, { passive: true, once: true });
+      window.addEventListener('pointerdown', onUserTakeover, { passive: true, once: true });
+
+      if ('onscrollend' in window && !useInstant) {
+        window.addEventListener('scrollend', onScrollEnd, { once: true });
       }
-      suppressTimerRef.current = setTimeout(releaseSpy, useAuto ? 220 : 950);
+      suppressTimerRef.current = setTimeout(() => finish(true), useInstant ? 220 : 950);
     },
     [markMounted, reducedMotion, scrollToSectionId, suppressSpyRef]
   );
@@ -374,8 +408,11 @@ function MobileContinuousFeed({
     };
   }, [initialTarget, beginProgrammaticScroll, scrollToSectionId]);
 
-  // Cleanup timer on unmount
-  useEffect(() => () => clearTimeout(suppressTimerRef.current), []);
+  // Cleanup scroll timers & listeners on unmount
+  useEffect(() => () => {
+    clearTimeout(suppressTimerRef.current);
+    cleanupScrollRef.current?.();
+  }, []);
 
   useEffect(() => {
     prefetchSectionOnce(initialTarget);
@@ -557,7 +594,7 @@ function MobileContinuousFeed({
                   title={meta.title}
                   subtitle={meta.subtitle}
                   headingId={headingId}
-                  scrollContainerRef={scrollRef}
+                  scrollContainerRef={undefined}
                   onAnchorClick={(targetId) => {
                     haptic.light();
                     onNavClick?.(targetId);

@@ -424,9 +424,13 @@ export default function PortfolioLayout() {
   const handlePullTouchStart = useCallback((e) => {
     if (!isMobile) return;
     const top = typeof window !== 'undefined' ? (window.scrollY || document.documentElement.scrollTop || 0) : 0;
-    if (top <= 2) {
+    if (top <= 2 && e.touches.length === 1) {
       touchStartY.current = e.touches[0].clientY;
+      pullDistRef.current = 0;
       isPullingRef.current = true;
+    } else {
+      isPullingRef.current = false;
+      pullDistRef.current = 0;
     }
   }, [isMobile]);
 
@@ -442,6 +446,11 @@ export default function PortfolioLayout() {
         setShowPullUi((prev) => (prev ? prev : true));
         updatePullDom(damped, false);
       }
+    } else if (pullDistRef.current > 0 || dy < -4) {
+      // User switched to normal scrolling — immediately abort pull-to-refresh state
+      pullDistRef.current = 0;
+      isPullingRef.current = false;
+      setShowPullUi(false);
     }
   }, [isMobile]);
 
@@ -455,6 +464,13 @@ export default function PortfolioLayout() {
       handleSoftRefresh();
     }
   }, [isMobile, handleSoftRefresh]);
+
+  const handlePullTouchCancel = useCallback(() => {
+    if (!isPullingRef.current && pullDistRef.current === 0) return;
+    pullDistRef.current = 0;
+    isPullingRef.current = false;
+    setShowPullUi(false);
+  }, []);
 
   // Cursor glow effect (desktop only with rAF throttling)
   useEffect(() => {
@@ -489,9 +505,12 @@ export default function PortfolioLayout() {
       handleWindowScroll();
       window.addEventListener('scroll', handleWindowScroll, { passive: true });
       window.addEventListener('resize', handleWindowScroll, { passive: true });
+      const vv = window.visualViewport;
+      vv?.addEventListener('resize', handleWindowScroll, { passive: true });
       return () => {
         window.removeEventListener('scroll', handleWindowScroll);
         window.removeEventListener('resize', handleWindowScroll);
+        vv?.removeEventListener('resize', handleWindowScroll);
       };
     }
 
@@ -1219,6 +1238,7 @@ export default function PortfolioLayout() {
         onTouchEnd={() => {
           handlePullTouchEnd();
         }}
+        onTouchCancel={handlePullTouchCancel}
       >
         {/* Zero-Re-Render Stretch-and-Rotate GPU Pull-To-Refresh Indicator */}
         {isMobile && (showPullUi || isRefreshing) && (

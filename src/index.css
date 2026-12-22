@@ -2340,14 +2340,23 @@ html {
    RESPONSIVE DESIGN (<= 900px)
    ============================================ */
 @media (max-width: 900px) {
-  /* Native document scrolling on mobile so iOS Safari / mobile Chrome toolbars collapse smoothly */
-  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)),
+  /* Native document scrolling on mobile so iOS Safari / mobile Chrome toolbars collapse smoothly.
+     Use 100svh (constant small viewport height) instead of 100dvh to avoid relayout thrash while
+     Safari's dynamic toolbar animates, and keep html/body unclipped without !important on overflow-y
+     so bottom-sheet scroll locks can toggle cleanly when open. */
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) {
+    height: auto;
+    min-height: 100%;
+    overflow-x: visible;
+    overflow-y: visible;
+    scroll-behavior: auto;
+  }
+
   html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) body {
-    height: auto !important;
-    min-height: 100% !important;
-    min-height: 100dvh !important;
-    overflow-x: clip !important;
-    overflow-y: visible !important;
+    height: auto;
+    min-height: 100%;
+    overflow-x: visible;
+    overflow-y: visible;
   }
 
   .layout {
@@ -2357,9 +2366,9 @@ html {
     inset: auto;
     height: auto;
     min-height: 100vh;
-    min-height: 100dvh;
+    min-height: 100svh;
     width: 100%;
-    max-width: 100vw;
+    max-width: 100%;
     overflow: visible;
     background: var(--mob-bg, var(--bg-primary));
   }
@@ -2373,7 +2382,7 @@ html {
     width: 100%;
     height: auto !important;
     min-height: 100vh !important;
-    min-height: 100dvh !important;
+    min-height: 100svh !important;
     padding-top: calc(50px + env(safe-area-inset-top, 0px)) !important;      /* clears the fixed top bar + safe area */
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important; /* reclaimed full viewport height (zero bottom dock) */
     padding-left: 0 !important;

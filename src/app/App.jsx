@@ -100,7 +100,7 @@ function AppContent() {
       if (mounted) {
         setAppReady(true);
         setShowContent(true);
-        document.body.style.overflow = 'unset';
+        document.body.style.overflow = '';
       }
     };
 

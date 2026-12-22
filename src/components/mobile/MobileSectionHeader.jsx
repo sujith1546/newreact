@@ -4,11 +4,11 @@ import { SPRINGS, VIEWPORT_ONCE, useReducedMotion } from '../../styles/motion';
 import { useDeviceTier } from '../../hooks/useDeviceTier';
 
 function ParallaxNumeral({ numeral, targetRef, scrollContainerRef }) {
-  const { scrollYProgress } = useScroll({
-    target: targetRef,
-    container: scrollContainerRef,
-    offset: ['start end', 'end start'],
-  });
+  const { scrollYProgress } = useScroll(
+    scrollContainerRef
+      ? { target: targetRef, container: scrollContainerRef, offset: ['start end', 'end start'] }
+      : { target: targetRef, offset: ['start end', 'end start'] }
+  );
   const y = useTransform(scrollYProgress, [0, 1], [-10, 10]);
 
   return (
@@ -55,10 +55,10 @@ export default function MobileSectionHeader({
   const headRef = useRef(null);
   const reduced = useReducedMotion();
   const tier = useDeviceTier();
-  const [containerReady, setContainerReady] = useState(() => Boolean(scrollContainerRef?.current));
+  const [containerReady, setContainerReady] = useState(() => !scrollContainerRef || Boolean(scrollContainerRef?.current));
 
   useEffect(() => {
-    if (scrollContainerRef?.current) {
+    if (!scrollContainerRef || scrollContainerRef?.current) {
       setContainerReady(true);
     }
   }, [scrollContainerRef]);
