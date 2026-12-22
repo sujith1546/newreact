@@ -149,7 +149,7 @@ function StackChip({ item, isSelected, onToggle, isClone = false }) {
       onClick={() => onToggle(item)}
     >
       <span className="cas-ico-box" aria-hidden="true">
-        <Icon size={12} />
+        <Icon size={12.5} />
       </span>
       <span className="cas-label">{name}</span>
     </button>
@@ -157,17 +157,55 @@ function StackChip({ item, isSelected, onToggle, isClone = false }) {
 }
 
 /**
- * Stripe-inspired normalized dual-track infinite architecture stack marquee.
- * Features compositor-only translate3d drift, optical monochrome normalization,
- * offscreen IntersectionObserver pause, WCAG pause toggle, tap-to-inspect readout,
- * and automatic static normalized grid fallback for reduced motion / low device tier.
+ * Lightweight pure-CSS GPU-composited seamless row used on low-power devices
+ * (so the 2-row marquee ALWAYS runs smoothly without falling back to a 4-row grid).
+ * Uses 3 identical groups translating by -33.3333% for zero-gap wrapping up to 1500px.
+ */
+function CssMarqueeRow({ items, direction = 1, durationSec = 28, selectedId, onToggle, ariaLabel }) {
+  const dirClass = direction >= 0 ? 'is-left' : 'is-right';
+  return (
+    <div className="cas-viewport" role="region" aria-label={ariaLabel}>
+      <div
+        className={`cas-css-track ${dirClass}`}
+        style={{ '--cas-duration': `${durationSec}s` }}
+      >
+        {[0, 1, 2].map((copyIdx) => {
+          const isClone = copyIdx !== 0;
+          return (
+            <div
+              key={copyIdx}
+              aria-hidden={isClone || undefined}
+              className="cas-group"
+            >
+              {items.map((item) => (
+                <StackChip
+                  key={isClone ? `${item.id}-c${copyIdx}` : item.id}
+                  item={item}
+                  isSelected={selectedId === item.id}
+                  onToggle={onToggle}
+                  isClone={isClone}
+                />
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Signature Obsidian Black & Champagne Gold dual-track infinite architecture marquee.
+ * - High tier: Scroll-velocity reactive Framer Motion dual-track marquee.
+ * - Low tier: Lightweight pure-CSS GPU translate3d 2-row infinite marquee (never a 4-row grid).
+ * - Reduced motion: Clean 2-row horizontally scrollable static layout.
  */
 export default function CoreArchitectureStack({ onSelectSection }) {
   const rootRef = useRef(null);
   const reduced = useReducedMotion();
   const tier = useDeviceTier();
   const sectionInView = useSectionInView();
-  const forceStatic = reduced || tier === 'low';
+  const useCssMarquee = !reduced && tier === 'low';
 
   const [isOffscreen, setIsOffscreen] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
@@ -176,7 +214,7 @@ export default function CoreArchitectureStack({ onSelectSection }) {
 
   useEffect(() => {
     const node = rootRef.current;
-    if (!node || forceStatic || typeof IntersectionObserver === 'undefined') {
+    if (!node || reduced || typeof IntersectionObserver === 'undefined') {
       return undefined;
     }
 
@@ -192,7 +230,7 @@ export default function CoreArchitectureStack({ onSelectSection }) {
     );
     io.observe(node);
     return () => io.disconnect();
-  }, [forceStatic]);
+  }, [reduced]);
 
   const handleToggleItem = (item) => {
     haptic.light();
@@ -232,7 +270,7 @@ export default function CoreArchitectureStack({ onSelectSection }) {
         </div>
 
         <div className="cas-controls">
-          {!forceStatic && (
+          {!reduced && (
             <button
               type="button"
               className="cas-pause-btn"
@@ -250,23 +288,55 @@ export default function CoreArchitectureStack({ onSelectSection }) {
         </div>
       </div>
 
-      {forceStatic ? (
-        <div className="cas-static-grid" role="list" aria-label="Architecture technologies">
-          {ALL_ITEMS.map((item) => (
-            <div key={item.id} role="listitem">
-              <StackChip
-                item={item}
-                isSelected={selectedId === item.id}
-                onToggle={handleToggleItem}
-              />
-            </div>
-          ))}
+      {reduced ? (
+        <div className="cas-ribbons cas-ribbons--static">
+          <div className="cas-scroll-row" role="list" aria-label="AI and machine learning stack">
+            {AI_ML_TRACK.map((item) => (
+              <div key={item.id} role="listitem" className="cas-scroll-item">
+                <StackChip
+                  item={item}
+                  isSelected={selectedId === item.id}
+                  onToggle={handleToggleItem}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="cas-scroll-row" role="list" aria-label="Full-stack and infrastructure technologies">
+            {STACK_INFRA_TRACK.map((item) => (
+              <div key={item.id} role="listitem" className="cas-scroll-item">
+                <StackChip
+                  item={item}
+                  isSelected={selectedId === item.id}
+                  onToggle={handleToggleItem}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : useCssMarquee ? (
+        <div className="cas-ribbons">
+          <CssMarqueeRow
+            items={AI_ML_TRACK}
+            direction={1}
+            durationSec={26}
+            selectedId={selectedId}
+            onToggle={handleToggleItem}
+            ariaLabel="AI and machine learning stack"
+          />
+          <CssMarqueeRow
+            items={STACK_INFRA_TRACK}
+            direction={-1}
+            durationSec={30}
+            selectedId={selectedId}
+            onToggle={handleToggleItem}
+            ariaLabel="Full-stack and infrastructure technologies"
+          />
         </div>
       ) : (
         <ScrollVelocityContainer className="cas-ribbons" maxBoost={2.8}>
           {/* Track 1: AI & ML drifting left with scroll velocity boost */}
           <ScrollVelocityRow
-            baseVelocity={3.8}
+            baseVelocity={4.2}
             direction={1}
             paused={isPausedState}
             className="cas-viewport"
@@ -289,7 +359,7 @@ export default function CoreArchitectureStack({ onSelectSection }) {
 
           {/* Track 2: Full-Stack & Infra drifting opposite with scroll velocity boost */}
           <ScrollVelocityRow
-            baseVelocity={3.3}
+            baseVelocity={3.6}
             direction={-1}
             paused={isPausedState}
             className="cas-viewport"

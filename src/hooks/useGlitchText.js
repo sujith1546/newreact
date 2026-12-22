@@ -5,11 +5,12 @@ export default function useGlitchText(text, delay = 0) {
   
   useEffect(() => {
     let timeout;
+    let interval;
     const chars = '!<>-_\\\\/[]{}—=+*^?#________';
     
     timeout = setTimeout(() => {
       let iteration = 0;
-      const interval = setInterval(() => {
+      interval = setInterval(() => {
         setDisplayText(
           text.split('')
             .map((letter, index) => {
@@ -27,11 +28,12 @@ export default function useGlitchText(text, delay = 0) {
         
         iteration += 1 / 3;
       }, 30);
-      
-      return () => clearInterval(interval);
     }, delay);
     
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(interval);
+    };
   }, [text, delay]);
   
   return displayText;

@@ -248,13 +248,14 @@ export default function PortfolioLayout() {
   viewSwitchTargetRef.current = viewSwitchTarget;
   const switchPhaseRef = useRef(switchPhase);
   switchPhaseRef.current = switchPhase;
-  const lastWidthRef = useRef(typeof window !== 'undefined' ? window.innerWidth : 1200);
+  const committedWidthRef = useRef(typeof window !== 'undefined' ? window.innerWidth : 1200);
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   const routeSectionRef = useRef(routeSection);
   routeSectionRef.current = routeSection;
   const switchDebounceRef = useRef(null);
   const switchTimersRef = useRef([]);
+  const analyticsResetTimerRef = useRef(null);
   const switchGenRef = useRef(0);
   const suppressAnalyticsRef = useRef(false);
   const initialMobileTargetRef = useRef(
@@ -512,6 +513,13 @@ export default function PortfolioLayout() {
       return id;
     };
 
+    const scheduleAnalyticsReset = (ms) => {
+      clearTimeout(analyticsResetTimerRef.current);
+      analyticsResetTimerRef.current = setTimeout(() => {
+        suppressAnalyticsRef.current = false;
+      }, ms);
+    };
+
     const closeOpenOverlays = () => {
       setIsStatusOpen(false);
       setIsNavDrawerOpen(false);
@@ -550,9 +558,21 @@ export default function PortfolioLayout() {
         const target = heading || scrollRef.current;
         if (target && typeof target.focus === 'function') {
           if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+          target.setAttribute('data-vs-focus', 'true');
+          const onBlur = () => target.removeAttribute('data-vs-focus');
+          target.addEventListener('blur', onBlur, { once: true });
           target.focus({ preventScroll: true });
         }
       });
+    };
+
+    const isAbruptViewportJump = (width, nextIsMobile) => {
+      const widthDelta = Math.abs(width - committedWidthRef.current);
+      return (
+        widthDelta > 160 ||
+        (nextIsMobile && width < 680) ||
+        (!nextIsMobile && width >= 1100)
+      );
     };
 
     const runSwitch = async (nextIsMobile, startClosed = false) => {
@@ -567,15 +587,17 @@ export default function PortfolioLayout() {
       if (reducedMotionRef.current) {
         suppressAnalyticsRef.current = true;
         syncSectionHandoff(nextIsMobile);
+        isMobileRef.current = nextIsMobile;
+        committedWidthRef.current = window.innerWidth;
+        viewSwitchTargetRef.current = null;
+        switchPhaseRef.current = 'idle';
         setIsMobile(nextIsMobile);
         setViewSwitchTarget(null);
         setRevealPhase('idle');
         setShowParticles(true);
         setSwitchAnnouncement(`Switched to ${targetMode} view`);
         restoreFocusAfterSwitch();
-        scheduleTimer(() => {
-          if (switchGenRef.current === gen) suppressAnalyticsRef.current = false;
-        }, AFTER_SWAP.analyticsReset);
+        scheduleAnalyticsReset(AFTER_SWAP.analyticsReset);
         return;
       }
 
@@ -590,14 +612,6 @@ export default function PortfolioLayout() {
       setSwitchPhase('closing');
       setViewSwitchTarget(targetMode);
 
-      // Warm up desktop Sidebar chunk in parallel behind the iris
-      const sidebarWarmup = !nextIsMobile
-        ? Promise.race([
-            loadSidebar().catch(() => {}),
-            new Promise((resolve) => setTimeout(resolve, 450)),
-          ])
-        : Promise.resolve();
-
       // Abrupt jump (startClosed): ring starts at 0.08s and finishes at 1.23s
       // Normal drag: iris closes by 0.65s, ring starts at 0.55s and finishes at 1.70s
       const swapDelay = startClosed ? 420 : SWITCH_SWAP_AT;
@@ -606,6 +620,19 @@ export default function PortfolioLayout() {
       const revealDelay = startClosed ? 1060 : AFTER_SWAP.reveal;
       const veilGoneDelay = startClosed ? 1510 : AFTER_SWAP.veilGone;
       const idleDelay = startClosed ? 1630 : AFTER_SWAP.idle;
+
+      // Warm up desktop Sidebar chunk in parallel behind the iris (bounded to swapDelay)
+      let warmupTimeoutId = null;
+      const sidebarWarmup = !nextIsMobile
+        ? Promise.race([
+            loadSidebar().catch(() => {}),
+            new Promise((resolve) => {
+              warmupTimeoutId = scheduleTimer(resolve, swapDelay);
+            }),
+          ]).finally(() => {
+            if (warmupTimeoutId !== null) clearTimeout(warmupTimeoutId);
+          })
+        : Promise.resolve();
 
       // Phase A: wait for iris cover + Sidebar warmup
       await Promise.all([
@@ -618,18 +645,23 @@ export default function PortfolioLayout() {
       // Phase B: swap behind the fully closed iris
       suppressAnalyticsRef.current = true;
       syncSectionHandoff(nextIsMobile);
+      isMobileRef.current = nextIsMobile;
+      committedWidthRef.current = window.innerWidth;
       setRevealPhase('hidden');
       setIsMobile(nextIsMobile);
       setSwitchAnnouncement(`Switched to ${targetMode} view`);
+      scheduleAnalyticsReset(startClosed ? 2150 : AFTER_SWAP.analyticsReset);
 
       // Phase C: ring completes -> iris opens -> staggered reveal -> overlay unmounts
       scheduleTimer(() => {
         if (switchGenRef.current !== gen) return;
+        switchPhaseRef.current = 'ready';
         setSwitchPhase('ready');
       }, readyDelay);
 
       scheduleTimer(() => {
         if (switchGenRef.current !== gen) return;
+        switchPhaseRef.current = 'opening';
         setSwitchPhase('opening');
       }, openDelay);
 
@@ -641,37 +673,39 @@ export default function PortfolioLayout() {
 
       scheduleTimer(() => {
         if (switchGenRef.current !== gen) return;
+        viewSwitchTargetRef.current = null;
+        switchPhaseRef.current = 'idle';
         setViewSwitchTarget(null);
       }, veilGoneDelay);
 
-      // Phase D: back to idle, mount particles, re-enable analytics
+      // Phase D: back to idle, mount particles
       scheduleTimer(() => {
         if (switchGenRef.current !== gen) return;
         setRevealPhase('idle');
         setShowParticles(true);
       }, idleDelay);
-
-      scheduleTimer(() => {
-        if (switchGenRef.current === gen) suppressAnalyticsRef.current = false;
-      }, AFTER_SWAP.analyticsReset);
     };
 
     const getNowIsMobile = () => mq.matches;
 
     const handleViewportCheck = () => {
       const width = window.innerWidth;
-      const widthDelta = Math.abs(width - lastWidthRef.current);
-      lastWidthRef.current = width;
       const nextIsMobile = getNowIsMobile();
-      clearTimeout(switchDebounceRef.current);
+      const targetIsMobile = viewSwitchTargetRef.current
+        ? viewSwitchTargetRef.current === 'mobile'
+        : isMobileRef.current;
 
-      if (nextIsMobile === isMobileRef.current && (!viewSwitchTargetRef.current || switchPhaseRef.current === 'opening')) {
+      // Viewport matches current idle mode (or in-flight switch target): keep state/transition intact
+      if (nextIsMobile === targetIsMobile) {
+        clearTimeout(switchDebounceRef.current);
+        if (!viewSwitchTargetRef.current) {
+          committedWidthRef.current = width;
+        }
         return;
       }
 
-      // On abrupt jumps (DevTools Device Toggle 1440px -> 393px, or narrow phone width),
-      // snap iris straight to dark cover (r=0) so the squished 300px sidebar never flashes
-      const isAbruptJump = widthDelta > 160 || (nextIsMobile && width < 680);
+      clearTimeout(switchDebounceRef.current);
+      const isAbruptJump = isAbruptViewportJump(width, nextIsMobile);
 
       // First crossing when idle: start immediately at 0ms
       if (!viewSwitchTargetRef.current && nextIsMobile !== isMobileRef.current) {
@@ -679,28 +713,35 @@ export default function PortfolioLayout() {
         return;
       }
 
-      // Mid-switch crossing/dragging: short 70ms debounce avoids jitter loops
+      // Mid-switch reversal/dragging: short 70ms debounce avoids jitter loops
       switchDebounceRef.current = setTimeout(() => {
+        const latestWidth = window.innerWidth;
         const latestIsMobile = getNowIsMobile();
         if (latestIsMobile === isMobileRef.current) {
+          committedWidthRef.current = latestWidth;
           if (viewSwitchTargetRef.current && switchPhaseRef.current !== 'opening') {
             const gen = ++switchGenRef.current;
             clearSwitchTimers();
+            switchPhaseRef.current = 'opening';
             setSwitchPhase('opening');
             setRevealPhase('revealing');
             scheduleTimer(() => {
               if (switchGenRef.current !== gen) return;
+              viewSwitchTargetRef.current = null;
               setViewSwitchTarget(null);
               setRevealPhase('idle');
               setShowParticles(true);
             }, 680);
+            if (suppressAnalyticsRef.current) {
+              scheduleAnalyticsReset(800);
+            }
           } else {
             setRevealPhase('idle');
             setShowParticles(true);
           }
           return;
         }
-        runSwitch(latestIsMobile, isAbruptJump);
+        runSwitch(latestIsMobile, isAbruptViewportJump(latestWidth, latestIsMobile));
       }, 70);
     };
 
@@ -710,6 +751,7 @@ export default function PortfolioLayout() {
       mq.removeEventListener('change', handleViewportCheck);
       window.removeEventListener('resize', handleViewportCheck);
       clearTimeout(switchDebounceRef.current);
+      clearTimeout(analyticsResetTimerRef.current);
       clearSwitchTimers();
       ++switchGenRef.current;
     };

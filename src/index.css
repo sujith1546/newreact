@@ -6506,13 +6506,51 @@ body:has(.admin-shell) {
 }
 
 /* ============================================
-   VIEW-SWITCH SHELL LOCK
+   VIEW-SWITCH SHELL LOCK & FRAME-0 SHIELD
    Prevents CSS @media rules from morphing the outgoing shell
-   during the 0-950ms window while the Iris is closing.
+   while the Iris is closing, and covers abrupt jumps on frame 0
+   before JS/React event handlers even run.
    Unlocks cleanly the instant html[data-view] swaps behind the closed iris.
    ============================================ */
+
+/* Suppress browser outline box on programmatically focused headings after view switch */
+[data-vs-focus="true"]:focus {
+  outline: none !important;
+}
+
+/* Keep the iris ring, icon, and label at constant 1:1 physical size across html zoom flip */
+html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .vs-iris-content {
+  zoom: 1.3888889;
+}
+
+/* Pure-CSS Frame-0 abrupt-jump shield (sits directly beneath ViewSwitchVeil z-index 20000000).
+   Never triggers during slow drags around 900px (681px–1099px), so the smooth closing iris stays intact. */
+@media (max-width: 680px) {
+  html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell))::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: var(--text-primary, #111111);
+    z-index: 19999999;
+    pointer-events: auto;
+    cursor: progress;
+  }
+}
+
+@media (min-width: 1100px) {
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell))::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: var(--text-primary, #111111);
+    z-index: 19999999;
+    pointer-events: auto;
+    cursor: progress;
+  }
+}
+
 @media (max-width: 900px) {
-  html[data-view="desktop"]:not(.admin-mode) .layout {
+  html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .layout {
     display: grid !important;
     grid-template-columns: 300px 1fr !important;
     grid-template-rows: minmax(0, 1fr) !important;
@@ -6522,39 +6560,169 @@ body:has(.admin-shell) {
     width: 100% !important;
     max-width: none !important;
   }
-  html[data-view="desktop"]:not(.admin-mode) .sidebar {
+  html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .sidebar {
     display: flex !important;
   }
-  html[data-view="desktop"]:not(.admin-mode) .mobile-top-header {
+  html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .mobile-top-header {
     display: none !important;
   }
-  html[data-view="desktop"]:not(.admin-mode) .main-content {
+  html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .main-content {
     height: 100% !important;
     padding: 0 !important;
   }
-  html[data-view="desktop"]:not(.admin-mode) .main-content::before {
+  html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .main-content::before {
     display: block !important;
   }
-  html[data-view="desktop"]:not(.admin-mode) .scroll-container {
+  html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .scroll-container {
     padding: 78px 20px 20px 20px !important;
   }
 }
 
 @media (min-width: 901px) {
-  html[data-view="mobile"]:not(.admin-mode) .layout {
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .layout {
     display: flex !important;
     flex-direction: column !important;
     height: 100vh !important;
     height: 100dvh !important;
     width: 100% !important;
   }
-  html[data-view="mobile"]:not(.admin-mode) .sidebar {
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .sidebar {
     display: none !important;
   }
-  html[data-view="mobile"]:not(.admin-mode) .mobile-top-header {
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mobile-top-header {
     display: flex !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: calc(50px + env(safe-area-inset-top, 0px)) !important;
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-left: calc(10px + env(safe-area-inset-left, 0px)) !important;
+    padding-right: calc(10px + env(safe-area-inset-right, 0px)) !important;
+    z-index: 9999 !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    border-bottom: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09)) !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
+    box-sizing: border-box !important;
   }
-  html[data-view="mobile"]:not(.admin-mode) .main-content {
+  html[data-theme="dark"][data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mobile-top-header {
+    background: rgba(12, 16, 26, 0.96) !important;
+    border-bottom: 1px solid var(--mob-line, rgba(255, 255, 255, 0.09)) !important;
+    box-shadow: 0 1px 10px rgba(0, 0, 0, 0.35) !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-left {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-title-wrap {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-breadcrumb-btn {
+    border: none !important;
+    background: transparent !important;
+    padding: 4px 6px 4px 2px !important;
+    margin: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    text-align: left !important;
+    min-height: 38px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-name {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1px !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-name-main {
+    font-size: 14.5px !important;
+    font-weight: 700 !important;
+    color: var(--text-primary) !important;
+    white-space: nowrap !important;
+    line-height: 1.1 !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-name-sub {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    font-size: 9.5px !important;
+    font-weight: 600 !important;
+    color: var(--text-muted) !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.07em !important;
+    line-height: 1 !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-section-label-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 4px 9px !important;
+    border-radius: 999px !important;
+    background: var(--mob-surface-2, #f1f4f9) !important;
+    border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.1)) !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-sec-idx {
+    font-family: var(--font-mono) !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    color: var(--accent-primary, #2563eb) !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-section-label {
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    color: var(--text-primary) !important;
+    white-space: nowrap !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-search-btn {
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.11)) !important;
+    background: var(--mob-surface-2, #f1f5f9) !important;
+    color: var(--mob-ink-2, #475569) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-menu-btn {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 10px !important;
+    border: 1px solid var(--mob-line, rgba(15, 23, 42, 0.11)) !important;
+    background: var(--mob-surface-2, #f1f5f9) !important;
+    color: var(--mob-ink, #0f172a) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+  }
+  html[data-theme="dark"][data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-search-btn,
+  html[data-theme="dark"][data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .mh-menu-btn {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.11) !important;
+    color: #f8fafc !important;
+  }
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .main-content {
     flex: 1 !important;
     width: 100% !important;
     height: 100dvh !important;
@@ -6563,10 +6731,10 @@ body:has(.admin-shell) {
     padding-left: 0 !important;
     padding-right: 0 !important;
   }
-  html[data-view="mobile"]:not(.admin-mode) .main-content::before {
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .main-content::before {
     display: none !important;
   }
-  html[data-view="mobile"]:not(.admin-mode) .scroll-container {
+  html[data-view="mobile"]:not(.admin-mode):not(:has(.admin-shell)) .scroll-container {
     padding: 0 !important;
   }
 }

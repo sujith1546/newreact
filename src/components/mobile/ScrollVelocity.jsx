@@ -122,8 +122,8 @@ function ScrollVelocityRowImpl({
     };
 
     const updateSizes = () => {
-      const cw = container.offsetWidth || 0;
-      const bw = block.scrollWidth || 0;
+      const cw = container.getBoundingClientRect().width || container.offsetWidth || 0;
+      const bw = block.getBoundingClientRect().width || block.scrollWidth || 0;
       unitWidth.set(bw);
       const nextCopies = bw > 0 ? Math.max(3, Math.ceil(cw / bw) + 2) : 3;
       setNumCopies((prev) => (prev === nextCopies ? prev : nextCopies));
@@ -161,7 +161,8 @@ function ScrollVelocityRowImpl({
   }, [unitWidth]);
 
   const x = useTransform([baseX, unitWidth], ([v, bw]) => {
-    const width = Number(bw) || 1;
+    const width = Number(bw) || 0;
+    if (width <= 0) return 0;
     const offset = Number(v) || 0;
     return -wrap(0, width, offset);
   });
@@ -182,9 +183,12 @@ function ScrollVelocityRowImpl({
     const absVf = Math.min(maxBoost, Math.abs(vf));
     const speedMultiplier = 1 + absVf;
 
-    if (absVf > 0.08) {
+    // React to scroll bursts transiently, then restore each row's intended drift direction
+    if (absVf > 0.14) {
       const scrollDirection = vf >= 0 ? 1 : -1;
       currentDirectionRef.current = baseDirectionRef.current * scrollDirection;
+    } else {
+      currentDirectionRef.current = baseDirectionRef.current;
     }
 
     const bw = unitWidth.get() || 0;

@@ -410,12 +410,6 @@ export default function About({ onNavClick, embedMode = false }) {
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [timelineExpanded, setTimelineExpanded] = useState(false);
   const [openSpecialty, setOpenSpecialty] = useState(null);
-  const [openAboutSections, setOpenAboutSections] = useState({
-    snapshot: false,
-    specialties: false,
-    journey: false,
-  });
-
   const countYears = useCountUp(3.5, 1000, 1, inView);
   const countProjects = Math.floor(useCountUp(10, 1000, 0, inView));
   const countDsa = Math.floor(useCountUp(200, 1000, 0, inView));
@@ -1046,33 +1040,56 @@ export default function About({ onNavClick, embedMode = false }) {
           cursor: pointer;
         }
 
+        .ab-mobile-about-sections {
+          --sec-accent: var(--primary-blue, #1d4ed8);
+          --sec-ink: var(--mob-ink, #020617);
+          --sec-muted: var(--mob-muted, #475569);
+          --sec-line: var(--mob-line, #e2e8f0);
+          --sec-bg: var(--mob-surface-1, #ffffff);
+          --sec-hover: var(--mob-surface-2, #f8fafc);
+
+          display: flex;
+          flex-direction: column;
+          gap: 0;
+          width: 100%;
+          max-width: 100%;
+          overflow-x: clip;
+          background: var(--sec-bg);
+          color: var(--sec-ink);
+          border-top: 1px solid var(--sec-line);
+          font-family: Inter, system-ui, sans-serif;
+        }
+
         .ab-mob-section {
           min-width: 0;
           width: 100%;
           margin: 0;
           border: 0;
-          border-top: 1px solid var(--mob-line);
+          border-bottom: 1px solid var(--sec-line);
           border-radius: 0;
           background: transparent;
         }
 
-        .ab-mob-section:last-child {
-          border-bottom: 1px solid var(--mob-line);
-          border-radius: 0;
+        .ab-mob-section > summary {
+          list-style: none;
         }
 
-        .ab-mob-section:first-child {
-          border-radius: 0;
+        .ab-mob-section > summary::-webkit-details-marker {
+          display: none;
         }
 
-        .ab-mob-section.is-open {
-          background: var(--mob-surface-1);
+        .ab-mob-section[open] {
+          background: var(--sec-bg);
         }
 
         .ab-mob-section-toggle {
+          display: flex;
+          align-items: center;
+          gap: 16px;
           width: 100%;
-          min-height: 74px;
-          padding: 12px 0;
+          min-height: 88px;
+          padding: 12px 24px;
+          box-sizing: border-box;
           border: 0;
           background: transparent;
           color: inherit;
@@ -1080,65 +1097,58 @@ export default function About({ onNavClick, embedMode = false }) {
           text-align: left;
           cursor: pointer;
           -webkit-tap-highlight-color: transparent;
+          transition: background-color 160ms ease;
         }
 
-        .ab-mob-section-toggle .ab-mob-section-head {
-          width: 100%;
-          margin: 0;
-          align-items: center;
+        .ab-mob-section-toggle:hover {
+          background: var(--sec-hover);
         }
 
         .ab-mob-section-toggle:focus-visible {
-          outline: 2px solid var(--primary-blue);
-          outline-offset: -3px;
-          border-radius: 12px;
+          outline: 2px solid var(--sec-accent);
+          outline-offset: -2px;
         }
 
-        .ab-mob-section-chevron {
+        .ab-mob-section-num {
           width: 28px;
-          height: 28px;
-          flex: 0 0 28px;
-          border: 1px solid var(--mob-line);
-          border-radius: 50%;
-          background: var(--mob-surface-2);
-          box-shadow: inset 0 0 0 8px transparent;
-          position: relative;
-          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+          flex-shrink: 0;
+          font: 500 12px/1.2 "JetBrains Mono", var(--font-mono, monospace);
+          color: var(--sec-accent);
         }
 
-        .ab-mob-section-chevron::before,
-        .ab-mob-section-chevron::after {
-          content: '';
-          position: absolute;
-          top: 13px;
-          width: 6px;
-          height: 1.5px;
-          border-radius: 2px;
-          background: var(--mob-muted);
-          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+        .ab-mob-section-copy {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
         }
 
-        .ab-mob-section-chevron::before {
-          left: 7px;
-          transform: rotate(45deg);
+        .ab-mob-section-copy h3 {
+          margin: 0;
+          color: var(--sec-ink);
+          font-size: 17px;
+          font-weight: 700;
+          line-height: 1.25;
+          letter-spacing: -0.2px;
+          overflow-wrap: break-word;
         }
 
-        .ab-mob-section-chevron::after {
-          right: 7px;
-          transform: rotate(-45deg);
+        .ab-mob-section-sub {
+          color: var(--sec-muted);
+          font-size: 13px;
+          line-height: 1.35;
+          overflow-wrap: break-word;
         }
 
-        .ab-mob-section.is-open .ab-mob-section-chevron {
-          background: color-mix(in srgb, var(--primary-blue) 8%, var(--mob-surface-2));
-          border-color: color-mix(in srgb, var(--primary-blue) 20%, var(--mob-line));
+        .ab-mob-section-arrow {
+          flex-shrink: 0;
+          color: var(--sec-muted);
+          transition: transform 0.2s ease;
         }
 
-        .ab-mob-section.is-open .ab-mob-section-chevron::before {
-          transform: rotate(-45deg);
-        }
-
-        .ab-mob-section.is-open .ab-mob-section-chevron::after {
-          transform: rotate(45deg);
+        .ab-mob-section[open] .ab-mob-section-arrow {
+          transform: rotate(180deg);
         }
 
         .ab-mob-section-panel {
@@ -1146,11 +1156,11 @@ export default function About({ onNavClick, embedMode = false }) {
           grid-template-rows: 0fr;
           opacity: 0;
           transition:
-            grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+            grid-template-rows 300ms cubic-bezier(0.22, 1, 0.36, 1),
             opacity 180ms ease;
         }
 
-        .ab-mob-section.is-open .ab-mob-section-panel {
+        .ab-mob-section[open] .ab-mob-section-panel {
           grid-template-rows: 1fr;
           opacity: 1;
         }
@@ -1158,55 +1168,286 @@ export default function About({ onNavClick, embedMode = false }) {
         .ab-mob-section-panel-inner {
           min-height: 0;
           overflow: hidden;
+          padding: 0 24px 0 68px;
+          transition: padding-bottom 300ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .ab-mob-section[open] .ab-mob-section-panel-inner {
+          padding-bottom: 24px;
+        }
+
+        #about-intro-panel > .ab-mob-section-panel-inner,
+        #about-snapshot-panel > .ab-mob-section-panel-inner,
+        #about-journey-panel > .ab-mob-section-panel-inner,
+        .ab-mob-section[open] #about-intro-panel > .ab-mob-section-panel-inner,
+        .ab-mob-section[open] #about-snapshot-panel > .ab-mob-section-panel-inner,
+        .ab-mob-section[open] #about-journey-panel > .ab-mob-section-panel-inner {
           padding: 0;
-          transition: padding-bottom 340ms cubic-bezier(0.22, 1, 0.36, 1);
         }
 
-        .ab-mob-section.is-open .ab-mob-section-panel-inner {
-          padding-bottom: 16px;
+        /* ── 1.2 At a glance — plain 2x2 hairline grid ── */
+        .ab-glance {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          margin: 0;
+          padding: 12px 20px;
+          width: 100%;
+          box-sizing: border-box;
+          background: var(--sec-bg, #ffffff);
+          font-family: Inter, system-ui, sans-serif;
         }
 
-        .ab-mob-section-head {
+        .ab-glance > div {
+          display: flex;
+          flex-direction: column-reverse;
+          justify-content: center;
+          gap: 6px;
+          min-height: 100px;
+          min-width: 0;
+        }
+
+        .ab-glance > div:nth-child(odd) {
+          border-right: 1px solid var(--sec-line, #e2e8f0);
+          padding-right: 12px;
+        }
+
+        .ab-glance > div:nth-child(even) {
+          padding-left: 20px;
+        }
+
+        .ab-glance > div:nth-child(-n+2) {
+          border-bottom: 1px solid var(--sec-line, #e2e8f0);
+        }
+
+        .ab-glance dt {
+          font-size: 12px;
+          color: var(--sec-muted, #475569);
+          overflow-wrap: break-word;
+        }
+
+        .ab-glance dd {
+          margin: 0;
+          font-size: 32px;
+          line-height: 1;
+          font-weight: 600;
+          letter-spacing: -1px;
+          color: var(--sec-ink, #020617);
+          font-variant-numeric: tabular-nums;
+        }
+
+        .ab-glance dd small {
+          font-size: 14px;
+          font-weight: 500;
+          letter-spacing: 0;
+          color: var(--sec-muted, #475569);
+        }
+
+        /* ── 1.4 Education & milestones — vertical timeline + flat journey row ── */
+        .ab-journey,
+        .ab-journey-more {
+          width: 100%;
+          box-sizing: border-box;
+          font-family: Inter, system-ui, sans-serif;
+          color: var(--sec-ink, #020617);
+          background: var(--sec-bg, #ffffff);
+        }
+
+        .ab-journey {
+          list-style: none;
+          margin: 0;
+          padding: 12px 20px 12px 64px;
+        }
+
+        .ab-journey li {
+          position: relative;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 8px;
-          margin: 0 0 8px;
+          gap: 12px;
+          min-height: 56px;
+          min-width: 0;
+          font-size: 15px;
+          font-weight: 500;
         }
 
-        .ab-mob-section-head p {
+        .ab-journey li > span:first-child {
+          min-width: 0;
+          overflow-wrap: break-word;
+        }
+
+        .ab-journey li::before {
+          content: "";
+          position: absolute;
+          left: -34px;
+          top: calc(50% - 4px);
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #94a3b8;
+          z-index: 1;
+        }
+
+        .ab-journey li:not(:last-child)::after {
+          content: "";
+          position: absolute;
+          left: -31px;
+          top: 50%;
+          height: 100%;
+          width: 1px;
+          background: #cbd5e1;
+        }
+
+        .ab-journey .when {
+          flex-shrink: 0;
+          font: 500 12px "JetBrains Mono", var(--font-mono, monospace);
+          color: var(--sec-muted, #475569);
+        }
+
+        .ab-journey .now {
+          font-weight: 700;
+        }
+
+        .ab-journey .now::before {
+          background: var(--sec-accent, #1d4ed8);
+        }
+
+        .ab-journey .now .when {
+          color: var(--sec-accent, #1d4ed8);
+        }
+
+        .ab-journey-more {
+          border-top: 1px solid var(--sec-line, #e2e8f0);
+        }
+
+        .ab-journey-more summary {
           display: flex;
           align-items: center;
-          gap: 7px;
-          margin: 0;
-          color: var(--mob-muted);
-          font-size: 9px;
-          font-weight: 800;
-          letter-spacing: 0.13em;
-          text-transform: uppercase;
+          gap: 12px;
+          min-height: 72px;
+          padding: 12px 20px 12px 64px;
+          box-sizing: border-box;
+          cursor: pointer;
+          list-style: none;
+          -webkit-tap-highlight-color: transparent;
         }
 
-        .ab-mob-section-head p::before {
-          content: "";
-          width: 13px;
-          height: 1px;
-          background: var(--primary-blue);
+        .ab-journey-more summary::-webkit-details-marker {
+          display: none;
         }
 
-        .ab-mob-section-head h3 {
-          margin: 6px 0 0;
-          color: var(--mob-ink);
-          font-size: 20px;
-          font-weight: 780;
-          letter-spacing: -0.038em;
+        .ab-journey-more summary:focus-visible {
+          outline: 2px solid var(--sec-accent, #1d4ed8);
+          outline-offset: -2px;
         }
 
-        .ab-mob-section-note {
-          color: var(--mob-muted);
-          font-size: 10px;
-          font-weight: 600;
+        .ab-journey-more .text {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .ab-journey-more strong {
+          font-size: 15px;
+          color: var(--sec-ink, #020617);
+        }
+
+        .ab-journey-more small {
+          font-size: 13px;
+          color: var(--sec-muted, #475569);
+        }
+
+        .ab-journey-more .arrow {
+          width: 7px;
+          height: 7px;
+          margin: 0 4px;
+          flex-shrink: 0;
+          border-right: 2px solid var(--sec-muted, #475569);
+          border-bottom: 2px solid var(--sec-muted, #475569);
+          transform: rotate(45deg);
+          transition: transform 0.2s ease;
+        }
+
+        .ab-journey-more[open] .arrow {
+          transform: rotate(225deg);
+        }
+
+        .ab-journey-more .body {
+          padding: 0 20px 0 64px;
+          font-size: 13px;
+          line-height: 1.6;
+          color: var(--sec-muted, #475569);
+        }
+
+        .ab-jm {
+          color: var(--sec-muted, #475569);
+          font-size: 13px;
+          line-height: 1.6;
+        }
+
+        .ab-jm section {
+          padding: 20px 0;
+          border-bottom: 1px solid var(--sec-line, #e2e8f0);
+        }
+
+        .ab-jm section:last-child {
+          border-bottom: 0;
+        }
+
+        .ab-jm p,
+        .ab-jm h3 {
+          margin: 0 0 4px;
+        }
+
+        .ab-jm h3 {
+          font-size: 15px;
+          font-weight: 700;
+          color: var(--sec-ink, #020617);
+        }
+
+        .ab-jm .label {
+          font-size: 12px;
+        }
+
+        .ab-jm strong {
+          color: var(--sec-ink, #020617);
+        }
+
+        .ab-jm .tools {
+          font: 500 12px/1.7 "JetBrains Mono", var(--font-mono, monospace);
+          color: var(--sec-ink, #020617);
+          overflow-wrap: break-word;
+        }
+
+        .ab-jm .next {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+
+        .ab-jm .next > div {
+          min-width: 0;
+        }
+
+        .ab-jm a {
+          display: inline-flex;
+          align-items: center;
+          height: 40px;
+          padding: 0 18px;
+          border-radius: 99px;
+          background: var(--mob-ink, #0f172a);
+          color: var(--mob-surface-1, #ffffff);
+          font-weight: 700;
+          text-decoration: none;
           white-space: nowrap;
-          margin-left: auto;
+        }
+
+        .ab-jm a:focus-visible {
+          outline: 2px solid var(--sec-accent, #1d4ed8);
+          outline-offset: 2px;
         }
 
         .ab-mob-ledger {
@@ -1292,17 +1533,6 @@ export default function About({ onNavClick, embedMode = false }) {
 
         .ab-mob-specialties {
           interpolate-size: allow-keywords;
-        }
-
-        .ab-mob-specialties .ab-mob-section-head {
-          margin: 0;
-          padding: 0 4px;
-        }
-
-        .ab-mob-specialties .ab-mob-section-head h3 {
-          margin-top: 8px;
-          font: 700 22px/1.15 var(--font-display, 'Space Grotesk', Inter, sans-serif);
-          letter-spacing: -0.035em;
         }
 
         .ab-mob-specialty-list {
@@ -1656,22 +1886,21 @@ export default function About({ onNavClick, embedMode = false }) {
           outline-offset: -2px;
         }
 
-        @media (max-width: 360px) {
+        @media (max-width: 519px) {
           .ab-mob-section-toggle {
-            min-height: 68px;
-            padding: 10px 0;
-          }
-
-          .ab-mob-section-head h3 {
-            font-size: 18px;
-          }
-
-          .ab-mob-section-note {
-            font-size: 9.5px;
+            min-height: 88px;
+            padding: 12px 16px;
           }
 
           .ab-mob-section-panel-inner {
-            padding-inline: 0;
+            padding-inline: 16px;
+          }
+        }
+
+        @media (max-width: 360px) {
+          .ab-mob-section-toggle {
+            min-height: 88px;
+            padding: 12px 16px;
           }
 
           .ab-mob-hero-head {
@@ -1705,10 +1934,6 @@ export default function About({ onNavClick, embedMode = false }) {
 
           .ab-about-copy {
             height: 40px;
-          }
-
-          .ab-mob-specialties .ab-mob-section-head h3 {
-            font-size: 20px;
           }
 
           .ab-mob-specialty-summary {
@@ -1807,9 +2032,11 @@ export default function About({ onNavClick, embedMode = false }) {
         @media (prefers-reduced-motion: reduce) {
           .ab-mob-tl-chevron,
           .ab-mob-timeline-content,
+          .ab-mob-section-toggle,
           .ab-mob-section-panel,
           .ab-mob-section-panel-inner,
-          .ab-mob-section-chevron,
+          .ab-mob-section-arrow,
+          .ab-journey-more .arrow,
           .ab-mob-specialty-panel,
           .ab-mob-specialty-toggle {
             transition: none;
@@ -1835,316 +2062,305 @@ export default function About({ onNavClick, embedMode = false }) {
             width: 100%;
             max-width: none;
             margin: 0;
-            padding: 24px 0 16px;
-            color: #0f172a;
+            padding: 0;
+            background: var(--mob-surface-1, #ffffff);
+            color: var(--mob-ink, #020617);
             font-family: Inter, system-ui, sans-serif;
+          }
+
+          .ab-about-intro {
+            width: 100%;
+            background: var(--mob-surface-1, #ffffff);
+            color: var(--mob-ink, #020617);
+            font-family: Inter, system-ui, sans-serif;
+          }
+
+          .ab-about-id {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--mob-line, #e2e8f0);
+          }
+
+          .ab-about-id img {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+          }
+
+          .ab-about-id > div {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+          }
+
+          .ab-about-id strong {
+            font-size: 15px;
+            color: var(--mob-ink, #020617);
+            overflow-wrap: break-word;
+          }
+
+          .ab-about-id small,
+          .ab-about-status {
+            font-size: 12px;
+            color: var(--mob-muted, #475569);
+          }
+
+          .ab-about-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            white-space: nowrap;
+          }
+
+          .ab-about-status::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+          }
+
+          .ab-about-main {
+            padding: 20px;
+            border-bottom: 1px solid var(--mob-line, #e2e8f0);
+          }
+
+          .ab-about-main h1 {
+            margin: 0;
+            font-size: 30px;
+            font-weight: 700;
+            line-height: 1.2;
+            letter-spacing: -0.8px;
+            color: var(--mob-ink, #020617);
+          }
+
+          .ab-about-main h1 + p {
+            margin: 12px 0 0;
+            font-size: 14px;
+            line-height: 1.65;
+            color: var(--mob-muted, #475569);
+          }
+
+          .ab-about-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-top: 20px;
+          }
+
+          .ab-about-actions a,
+          .ab-about-actions button {
+            display: inline-flex;
+            align-items: center;
+            height: 40px;
+            border-radius: 99px;
+            font: 600 13px Inter, system-ui, sans-serif;
+            text-decoration: none;
+            cursor: pointer;
+            white-space: nowrap;
+            -webkit-tap-highlight-color: transparent;
+          }
+
+          .ab-about-actions a {
+            padding: 0 18px;
+            border: 1px solid var(--mob-line-strong, #cbd5e1);
+            color: var(--mob-ink, #0f172a);
+          }
+
+          .ab-about-actions a.ab-about-primary {
+            background: var(--mob-ink, #0f172a);
+            border-color: var(--mob-ink, #0f172a);
+            color: var(--mob-surface-1, #ffffff);
+          }
+
+          .ab-about-actions button {
+            margin-left: auto;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: var(--mob-muted, #475569);
+            font-weight: 400;
+          }
+
+          .ab-about-actions a:focus-visible,
+          .ab-about-actions button:focus-visible {
+            outline: 2px solid var(--primary-blue, #1d4ed8);
+            outline-offset: 2px;
+          }
+
+          .ab-about-facts {
+            margin: 0;
+            padding: 0 20px;
+          }
+
+          .ab-about-facts dt {
+            font-size: 12px;
+            color: var(--mob-muted, #475569);
+          }
+
+          .ab-about-facts dd {
+            margin: 0;
+            color: var(--mob-ink, #020617);
+          }
+
+          .ab-about-tools {
+            padding: 16px 0;
+            border-bottom: 1px solid var(--mob-line, #e2e8f0);
+          }
+
+          .ab-about-tools dd {
+            margin-top: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.6;
+            overflow-wrap: break-word;
+          }
+
+          .ab-about-days {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 60px;
+          }
+
+          .ab-about-days dd {
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            font-variant-numeric: tabular-nums;
           }
 
           .ab-mobile-about-sections {
             display: flex;
             flex-direction: column;
             gap: 0;
-            margin-top: 20px;
-          }
-
-          .mcf-section .ab-mobile-about-sections {
-            width: calc(100% + 32px);
-            margin-inline: -16px;
-          }
-
-          .mcf-section .ab-mob-section-toggle {
-            padding-inline: 16px;
-          }
-
-          .mcf-section .ab-mob-section-panel-inner {
-            padding-inline: 16px;
-          }
-
-          .ab-about-header {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 28px;
-          }
-
-          .ab-about-person {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-          }
-
-          .ab-about-photo {
-            width: 56px;
-            height: 56px;
-            border-radius: 50%;
-            object-fit: cover;
-          }
-
-          .ab-about-name {
-            margin: 0 0 4px;
-            font-size: 17px;
-            font-weight: 700;
-          }
-
-          .ab-about-school {
-            margin: 0;
-            color: #556070;
-            font-size: 13px;
-          }
-
-          .ab-about-status {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin: 0;
-            color: #475569;
-            font-size: 13px;
-            font-weight: 500;
-          }
-
-          .ab-about-status::before {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #059669;
-            content: "";
-          }
-
-          .ab-about-label {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin: 0;
-            color: #556070;
-            font-size: 10.5px;
-            font-weight: 800;
-            letter-spacing: 0.12em;
-            line-height: 1.2;
-          }
-
-          .ab-about-label::before {
-            width: 16px;
-            height: 1px;
-            background: #556070;
-            content: "";
-          }
-
-          .ab-about-title {
-            max-width: 360px;
-            margin: 16px 0 0;
-            font-size: clamp(34px, 9vw, 40px);
-            font-weight: 720;
-            line-height: 1.08;
-            letter-spacing: -0.045em;
-          }
-
-          .ab-about-text {
-            max-width: 360px;
-            margin: 14px 0 0;
-            color: #475569;
-            font-size: 16px;
-            line-height: 1.48;
-          }
-
-          .ab-about-actions {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
             width: 100%;
-            max-width: 368px;
-            gap: 10px;
-            margin-top: 24px;
-          }
-
-          .ab-about-button {
-            display: inline-flex;
-            height: 48px;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            padding: 0 12px;
-            border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            color: #0f172a;
-            font-size: 13px;
-            font-weight: 600;
-            text-decoration: none;
-            white-space: nowrap;
-          }
-
-          .ab-about-button--primary {
-            border-color: #0f172a;
-            background: #0f172a;
-            color: #fff;
-          }
-
-          .ab-about-copy {
-            display: flex;
-            height: 40px;
-            align-items: center;
-            gap: 8px;
-            margin-top: 2px;
-            padding: 0;
-            border: 0;
-            background: none;
-            color: #556070;
-            font: 500 13px Inter, system-ui, sans-serif;
-            cursor: pointer;
-          }
-
-          .ab-about-copy:focus-visible,
-          .ab-about-button:focus-visible {
-            outline: 2px solid #0f172a;
-            outline-offset: 3px;
-          }
-
-          .ab-about-meta {
-            margin-top: 28px;
-            padding-top: 20px;
-            border-top: 1px solid #d5dde8;
-          }
-
-          .ab-about-stack {
-            margin: 0 0 8px;
-            font-size: 14px;
-            font-weight: 600;
-            line-height: 1.7;
-          }
-
-          .ab-about-days {
             margin: 0;
-            color: #556070;
-            font-size: 13px;
           }
 
-          .ab-about-days strong {
-            color: #0f172a;
+          .mcf-section[data-section-id="about"] .ab-mobile-about-sections {
+            width: 100%;
+            max-width: none;
+            margin-inline: 0;
           }
         }
       `}</style>
 
       {embedMode ? (
         <section className="ab-mobile-about" aria-label="About Sujith" ref={pageRef}>
-          <header className="ab-about-header">
-            <div className="ab-about-person">
-              <img
-                className="ab-about-photo"
-                src="/profile_photo.webp"
-                alt="Sujith Thota"
-                width="56"
-                height="56"
-                loading="lazy"
-                decoding="async"
-              />
-              <div>
-                <p className="ab-about-name">Sujith Thota</p>
-                <p className="ab-about-school">B.Tech CSE · VIT Vellore</p>
-              </div>
-            </div>
-            <p className="ab-about-status">Open to roles</p>
-          </header>
-
-          <p className="ab-about-label">01.1 · DATA SCIENCE &amp; FULL STACK</p>
-          <h1 className="ab-about-title">I build<br />intelligent products.</h1>
-          <p className="ab-about-text">
-            From applied machine learning to reliable APIs and polished mobile-first experiences, I turn complex ideas into useful products.
-          </p>
-
-          <div className="ab-about-actions">
-            <a className="ab-about-button ab-about-button--primary" href={`mailto:${PORTFOLIO_EMAIL}`}>
-              Let’s talk <ArrowRight size={16} aria-hidden="true" />
-            </a>
-            <a
-              className="ab-about-button"
-              href="/resume.pdf"
-              target="_blank"
-              rel="noopener"
-            >
-              View resume
-            </a>
-          </div>
-
-          <button className="ab-about-copy" type="button" onClick={handleCopyEmail}>
-            <Copy size={15} aria-hidden="true" />
-            <span aria-live="polite">{copiedEmail ? 'Email copied' : 'Copy email address'}</span>
-          </button>
-
-          <div className="ab-about-meta">
-            <p className="ab-about-stack">Python · TensorFlow · React · FastAPI · SQL</p>
-            <p className="ab-about-days"><strong>{daysCoding.toLocaleString()}+</strong> days coding</p>
-          </div>
           <div className="ab-mobile-about-sections">
-          <section className={`ab-mob-section${openAboutSections.snapshot ? ' is-open' : ''}`} aria-label="Profile statistics">
-            <button
-              type="button"
-              className="ab-mob-section-toggle"
-              aria-expanded={openAboutSections.snapshot}
-              aria-controls="about-snapshot-panel"
-              onClick={() => setOpenAboutSections((current) => ({ ...current, snapshot: !current.snapshot }))}
-            >
-              <span className="ab-mob-section-head">
-                <span>
-                  <p>01.2 · Snapshot</p>
-                  <h3>At a glance</h3>
-                </span>
-                <span className="ab-mob-section-note">Experience · work · study</span>
-                <span className="ab-mob-section-chevron" aria-hidden="true" />
+          <details className="ab-mob-section">
+            <summary className="ab-mob-section-toggle">
+              <span className="ab-mob-section-num">1.1</span>
+              <span className="ab-mob-section-copy">
+                <h3>I build intelligent products</h3>
+                <span className="ab-mob-section-sub">Data Science &amp; Full Stack</span>
               </span>
-            </button>
-            <div className="ab-mob-section-panel" id="about-snapshot-panel" aria-hidden={!openAboutSections.snapshot}>
+              <ChevronDown className="ab-mob-section-arrow" size={18} strokeWidth={2} aria-hidden="true" />
+            </summary>
+            <div className="ab-mob-section-panel" id="about-intro-panel">
               <div className="ab-mob-section-panel-inner">
-            <div className="ab-mob-ledger">
-              <div className="ab-mob-cell">
-                <div className="ab-mob-stat-top">
-                  <span className="ab-mob-stat-icon"><Clock size={15} aria-hidden="true" /></span>
-                  <strong>{countYears.toFixed(1)}<small>yrs</small></strong>
-                </div>
-                <span>Engineering experience</span>
-              </div>
-              <div className="ab-mob-cell ab-mob-cell--green">
-                <div className="ab-mob-stat-top">
-                  <span className="ab-mob-stat-icon"><Folder size={15} aria-hidden="true" /></span>
-                  <strong>{countProjects}<small>+</small></strong>
-                </div>
-                <span>Web &amp; AI projects</span>
-              </div>
-              <div className="ab-mob-cell">
-                <div className="ab-mob-stat-top">
-                  <span className="ab-mob-stat-icon"><Target size={15} aria-hidden="true" /></span>
-                  <strong>{countDsa}<small>+</small></strong>
-                </div>
-                <span>DSA problems solved</span>
-              </div>
-              <div className="ab-mob-cell ab-mob-cell--green">
-                <div className="ab-mob-stat-top">
-                  <span className="ab-mob-stat-icon"><GraduationCap size={16} aria-hidden="true" /></span>
-                  <strong>{countCgpa.toFixed(1)}</strong>
-                </div>
-                <span>Computer Science CGPA</span>
-              </div>
-            </div>
-              </div>
-            </div>
-          </section>
+                <div className="ab-about-intro">
+                  <div className="ab-about-id">
+                    <img
+                      src="/profile_photo.webp"
+                      alt="Portrait of Sujith Thota"
+                      width="44"
+                      height="44"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <div>
+                      <strong>Sujith Thota</strong>
+                      <small>B.Tech CSE · VIT Vellore</small>
+                    </div>
+                    <span className="ab-about-status">Open to roles</span>
+                  </div>
 
-          <section className={`ab-mob-section ab-mob-specialties${openAboutSections.specialties ? ' is-open' : ''}`} aria-label="Areas of expertise">
-            <button
-              type="button"
-              className="ab-mob-section-toggle"
-              aria-expanded={openAboutSections.specialties}
-              aria-controls="about-specialties-panel"
-              onClick={() => setOpenAboutSections((current) => ({ ...current, specialties: !current.specialties }))}
-            >
-              <span className="ab-mob-section-head">
-                <span>
-                  <p>01.3 · Specialties</p>
-                  <h3>What I work on</h3>
-                </span>
-                <span className="ab-mob-section-chevron" aria-hidden="true" />
+                  <div className="ab-about-main">
+                    <h1>I build intelligent products.</h1>
+                    <p>
+                      From applied machine learning to reliable APIs and polished mobile-first experiences, I turn complex ideas into useful products.
+                    </p>
+                    <div className="ab-about-actions">
+                      <a className="ab-about-primary" href={`mailto:${PORTFOLIO_EMAIL}`}>
+                        Let’s talk →
+                      </a>
+                      <a href="/resume.pdf" target="_blank" rel="noopener">
+                        View resume
+                      </a>
+                      <button type="button" onClick={handleCopyEmail} aria-live="polite">
+                        {copiedEmail ? 'Copied' : 'Copy email'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <dl className="ab-about-facts">
+                    <div className="ab-about-tools">
+                      <dt>Tools</dt>
+                      <dd>Python · TensorFlow · React · FastAPI · SQL</dd>
+                    </div>
+                    <div className="ab-about-days">
+                      <dt>Days coding</dt>
+                      <dd>{daysCoding.toLocaleString()}+</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </details>
+          <details className="ab-mob-section">
+            <summary className="ab-mob-section-toggle">
+              <span className="ab-mob-section-num">1.2</span>
+              <span className="ab-mob-section-copy">
+                <h3>At a glance</h3>
+                <span className="ab-mob-section-sub">Snapshot · Experience, work, study</span>
               </span>
-            </button>
-            <div className="ab-mob-section-panel" id="about-specialties-panel" aria-hidden={!openAboutSections.specialties}>
+              <ChevronDown className="ab-mob-section-arrow" size={18} strokeWidth={2} aria-hidden="true" />
+            </summary>
+            <div className="ab-mob-section-panel" id="about-snapshot-panel">
+              <div className="ab-mob-section-panel-inner">
+                <dl className="ab-glance">
+                  <div>
+                    <dt>Engineering experience</dt>
+                    <dd>{countYears.toFixed(1)}<small> yrs</small></dd>
+                  </div>
+                  <div>
+                    <dt>Web &amp; AI projects</dt>
+                    <dd>{countProjects}+</dd>
+                  </div>
+                  <div>
+                    <dt>DSA problems solved</dt>
+                    <dd>{countDsa}+</dd>
+                  </div>
+                  <div>
+                    <dt>Computer Science CGPA</dt>
+                    <dd>{countCgpa.toFixed(1)}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </details>
+
+          <details className="ab-mob-section ab-mob-specialties">
+            <summary className="ab-mob-section-toggle">
+              <span className="ab-mob-section-num">1.3</span>
+              <span className="ab-mob-section-copy">
+                <h3>What I work on</h3>
+                <span className="ab-mob-section-sub">Specialties</span>
+              </span>
+              <ChevronDown className="ab-mob-section-arrow" size={18} strokeWidth={2} aria-hidden="true" />
+            </summary>
+            <div className="ab-mob-section-panel" id="about-specialties-panel">
               <div className="ab-mob-section-panel-inner">
             <div className="ab-mob-specialty-list">
               <div className={`ab-mob-specialty${openSpecialty === 'data' ? ' is-open' : ''}`}>
@@ -2232,96 +2448,62 @@ export default function About({ onNavClick, embedMode = false }) {
             </div>
               </div>
             </div>
-          </section>
+          </details>
 
-          <section className={`ab-mob-section${openAboutSections.journey ? ' is-open' : ''}`} aria-label="Career timeline">
-            <button
-              type="button"
-              className="ab-mob-section-toggle"
-              aria-expanded={openAboutSections.journey}
-              aria-controls="about-journey-panel"
-              onClick={() => setOpenAboutSections((current) => ({ ...current, journey: !current.journey }))}
-            >
-              <span className="ab-mob-section-head">
-                <span>
-                  <p>01.4 · The journey</p>
-                  <h3>Education &amp; milestones</h3>
-                </span>
-                <span className="ab-mob-section-chevron" aria-hidden="true" />
+          <details className="ab-mob-section">
+            <summary className="ab-mob-section-toggle">
+              <span className="ab-mob-section-num">1.4</span>
+              <span className="ab-mob-section-copy">
+                <h3>Education &amp; milestones</h3>
+                <span className="ab-mob-section-sub">The journey</span>
               </span>
-            </button>
-            <div className="ab-mob-section-panel" id="about-journey-panel" aria-hidden={!openAboutSections.journey}>
+              <ChevronDown className="ab-mob-section-arrow" size={18} strokeWidth={2} aria-hidden="true" />
+            </summary>
+            <div className="ab-mob-section-panel" id="about-journey-panel">
               <div className="ab-mob-section-panel-inner">
-            <ol className="ab-mob-journey-strip" aria-label="Timeline overview">
-              <li className="ab-mob-journey-stop">
-                <span className="ab-mob-journey-dot" aria-hidden="true" />
-                <time>2017–21</time>
-                <span>Foundations</span>
-              </li>
-              <li className="ab-mob-journey-stop">
-                <span className="ab-mob-journey-dot" aria-hidden="true" />
-                <time>2021–25</time>
-                <span>VIT Vellore</span>
-              </li>
-              <li className="ab-mob-journey-stop">
-                <span className="ab-mob-journey-dot" aria-hidden="true" />
-                <time>NOW</time>
-                <span>AI &amp; product</span>
-              </li>
-            </ol>
-            <div className="ab-mob-timeline">
-              <button
-                type="button"
-                className="ab-mob-tl-toggle"
-                aria-expanded={timelineExpanded}
-                aria-controls="about-career-timeline"
-                onClick={() => setTimelineExpanded((value) => !value)}
-              >
-                <span className="ab-mob-tl-icon"><Calendar size={16} aria-hidden="true" /></span>
-                <span className="ab-mob-tl-copy">
-                  <strong>{timelineExpanded ? 'Hide timeline' : 'Explore my journey'}</strong>
-                  <span>Education, specialization &amp; what’s next</span>
-                </span>
-                <ChevronDown className="ab-mob-tl-chevron" size={17} aria-hidden="true" />
-              </button>
-              <div
-                className={`ab-mob-timeline-content${timelineExpanded ? ' is-open' : ''}`}
-                id="about-career-timeline"
-                aria-hidden={!timelineExpanded}
-              >
-                <div className="ab-mob-timeline-panel">
-                  <div className="ab-mob-milestones">
-                    <article className="ab-mob-milestone">
-                      <span className="ab-mob-milestone-index">01</span>
-                      <div className="ab-mob-milestone-copy">
-                        <time>2017 — 2021</time>
-                        <strong>Built strong foundations</strong>
-                        <p>Core study habits, problem solving, mathematics, and the first steps into software engineering.</p>
-                      </div>
-                    </article>
-                    <article className="ab-mob-milestone ab-mob-milestone--green">
-                      <span className="ab-mob-milestone-index">02</span>
-                      <div className="ab-mob-milestone-copy">
-                        <time>2021 — 2025</time>
-                        <strong>Computer Science at VIT Vellore</strong>
-                        <p>Specialized across data science, full-stack development, applied AI, and production-focused projects.</p>
-                      </div>
-                    </article>
-                    <article className="ab-mob-milestone">
-                      <span className="ab-mob-milestone-index">03</span>
-                      <div className="ab-mob-milestone-copy">
-                        <time>Now</time>
-                        <strong>Turning ideas into useful products</strong>
-                        <p>Building reliable AI systems and polished digital experiences while exploring impactful opportunities.</p>
-                      </div>
-                    </article>
+                <ol className="ab-journey" aria-label="Timeline overview">
+                  <li><span>Foundations</span><span className="when">2017–21</span></li>
+                  <li><span>VIT Vellore</span><span className="when">2021–25</span></li>
+                  <li className="now"><span>AI &amp; product</span><span className="when">Now</span></li>
+                </ol>
+
+                <details className="ab-journey-more">
+                  <summary>
+                    <span className="text">
+                      <strong>Explore my journey</strong>
+                      <small>Education, specialization &amp; what’s next</small>
+                    </span>
+                    <span className="arrow" aria-hidden="true" />
+                  </summary>
+                  <div className="body">
+                    <div className="ab-jm">
+                      <section>
+                        <p className="label">Education</p>
+                        <h3>B.Tech, Computer Science</h3>
+                        <p>VIT Vellore · 2021–25</p>
+                        <p>CGPA <strong>8.7</strong></p>
+                        <p>2017–21: Core study habits, problem solving, mathematics, and first steps into software engineering.</p>
+                      </section>
+                      <section>
+                        <p className="label">Specialization</p>
+                        <h3>Data Science &amp; Full Stack</h3>
+                        <p>Applied machine learning, reliable APIs, production-focused projects, and polished mobile-first experiences.</p>
+                        <p className="tools">Python · TensorFlow · React · FastAPI · SQL</p>
+                      </section>
+                      <section className="next">
+                        <div>
+                          <p className="label">What’s next</p>
+                          <h3>Open to roles</h3>
+                          <p>Building reliable AI systems while exploring impactful opportunities.</p>
+                        </div>
+                        <a href={`mailto:${PORTFOLIO_EMAIL}`}>Let’s talk →</a>
+                      </section>
+                    </div>
                   </div>
-                </div>
+                </details>
               </div>
             </div>
-              </div>
-            </div>
-          </section>
+          </details>
           </div>
         </section>
       ) : (

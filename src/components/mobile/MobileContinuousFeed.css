@@ -116,6 +116,15 @@
   scroll-margin-top: calc(52px + env(safe-area-inset-top, 0px));
 }
 
+/* Source-level full-bleed for the About accordion (zero negative margins / 100vw) */
+.mcf-section[data-section-id="about"] {
+  padding-inline: 0;
+}
+
+.mcf-section[data-section-id="about"] > .mcf-sec-head {
+  padding-inline: 16px;
+}
+
 .mcf-section--hero .cas-root {
   border-bottom: none;
 }

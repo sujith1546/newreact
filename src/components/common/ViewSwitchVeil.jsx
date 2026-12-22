@@ -46,11 +46,12 @@ export default function ViewSwitchVeil({
 
   return createPortal(
     <div
+      className="vs-iris-veil"
       aria-hidden="true"
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 20000000, // Above WelcomeModal (10000000) & CommandPalette (10000003)
+        zIndex: 20000000, // Above WelcomeModal (10000000), CommandPalette (10000003) & CSS shield (19999999)
         overflow: 'hidden',
         pointerEvents: 'auto',
         cursor: 'progress',
@@ -90,6 +91,7 @@ export default function ViewSwitchVeil({
 
       {/* Ring + icon + label, centered above the cover */}
       <m.div
+        className="vs-iris-content"
         initial={{ opacity: 0 }}
         animate={{ opacity: showContent ? 1 : 0 }}
         transition={
