@@ -21,6 +21,9 @@ const ScrollVelocityContext = createContext(null);
 
 function resolveScrollContainer(containerRef) {
   if (containerRef?.current) return containerRef.current;
+  if (typeof document !== 'undefined' && document.documentElement?.dataset?.view === 'mobile') {
+    return null; // Mobile uses native window scrolling so Safari/Chrome toolbars collapse
+  }
   if (typeof document !== 'undefined') {
     return document.querySelector('.main-content');
   }

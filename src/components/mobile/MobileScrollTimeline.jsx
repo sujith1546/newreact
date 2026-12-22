@@ -12,15 +12,23 @@ import './MobileScrollTimeline.css';
 
 function ScrollDrawnRail({ containerRef, targetRef }) {
   const [scrollElRef, setScrollElRef] = useState(null);
+  const [useWindowScroll, setUseWindowScroll] = useState(false);
 
   useEffect(() => {
+    const isMobileView = document.documentElement?.dataset?.view === 'mobile' || window.innerWidth <= 900;
+    if (isMobileView) {
+      setUseWindowScroll(true);
+      setScrollElRef(null);
+      return;
+    }
     const main = document.querySelector('.main-content');
     if (main) {
+      setUseWindowScroll(false);
       setScrollElRef({ current: main });
     }
   }, []);
 
-  if (!scrollElRef?.current || !targetRef?.current) {
+  if ((!useWindowScroll && !scrollElRef?.current) || !targetRef?.current) {
     return (
       <svg className="mst-rail-svg" viewBox="0 0 12 100" preserveAspectRatio="none" aria-hidden="true">
         <path
@@ -34,15 +42,21 @@ function ScrollDrawnRail({ containerRef, targetRef }) {
     );
   }
 
-  return <ScrollRailPath containerRef={containerRef} targetRef={targetRef} scrollElRef={scrollElRef} />;
+  return (
+    <ScrollRailPath
+      containerRef={containerRef}
+      targetRef={targetRef}
+      scrollElRef={useWindowScroll ? undefined : scrollElRef}
+    />
+  );
 }
 
 function ScrollRailPath({ targetRef, scrollElRef }) {
-  const { scrollYProgress } = useScroll({
-    target: targetRef,
-    container: scrollElRef,
-    offset: ['start 80%', 'end 35%'],
-  });
+  const { scrollYProgress } = useScroll(
+    scrollElRef
+      ? { target: targetRef, container: scrollElRef, offset: ['start 80%', 'end 35%'] }
+      : { target: targetRef, offset: ['start 80%', 'end 35%'] }
+  );
 
   return (
     <svg className="mst-rail-svg" viewBox="0 0 12 100" preserveAspectRatio="none" aria-hidden="true">
@@ -88,7 +102,6 @@ export default function MobileScrollTimeline({ items = [], onSelect, renderBadge
       return undefined;
     }
 
-    const scrollRoot = document.querySelector('.main-content');
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -103,7 +116,7 @@ export default function MobileScrollTimeline({ items = [], onSelect, renderBadge
         });
       },
       {
-        root: scrollRoot || null,
+        root: null,
         rootMargin: '-32% 0px -36% 0px',
         threshold: 0.1,
       }

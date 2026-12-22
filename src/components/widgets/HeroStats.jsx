@@ -128,10 +128,9 @@ export default function HeroStats({
     const node = heroRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') return undefined;
 
-    const scrollRoot = document.querySelector('.main-content');
     const observer = new IntersectionObserver(
       ([entry]) => setHeroInView(Boolean(entry?.isIntersecting)),
-      { root: scrollRoot || null, threshold: 0.05 }
+      { root: null, threshold: 0.05 }
     );
     observer.observe(node);
     return () => observer.disconnect();

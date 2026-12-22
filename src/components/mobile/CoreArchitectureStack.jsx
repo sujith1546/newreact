@@ -218,7 +218,6 @@ export default function CoreArchitectureStack({ onSelectSection }) {
       return undefined;
     }
 
-    const scrollRoot = document.querySelector('.main-content');
     const io = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
@@ -226,7 +225,7 @@ export default function CoreArchitectureStack({ onSelectSection }) {
           setIsOffscreen(!entry.isIntersecting);
         }
       },
-      { root: scrollRoot || null, threshold: 0.02 }
+      { root: null, threshold: 0.02 }
     );
     io.observe(node);
     return () => io.disconnect();

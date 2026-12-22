@@ -266,12 +266,11 @@ export function OrbitReel({
   useEffect(() => {
     const node = rootRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') return undefined;
-    const scrollRoot = typeof document !== 'undefined' ? document.querySelector('.main-content') : null;
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry) inViewRef.current = entry.isIntersecting;
       },
-      { root: scrollRoot || null, threshold: 0.02 }
+      { root: null, threshold: 0.02 }
     );
     io.observe(node);
     return () => io.disconnect();

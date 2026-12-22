@@ -27,14 +27,13 @@ function LazyReachMapBand({ scrollRef }) {
       setIsInView(true);
       return undefined;
     }
-    const root = scrollRef?.current || document.querySelector('.main-content');
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return;
         setIsInView(Boolean(entry.isIntersecting));
         if (entry.isIntersecting) setShouldLoad(true);
       },
-      { root: root || null, rootMargin: '420px 0px', threshold: 0.01 }
+      { root: null, rootMargin: '420px 0px', threshold: 0.01 }
     );
     io.observe(node);
     return () => io.disconnect();
@@ -253,22 +252,21 @@ function MobileContinuousFeed({
     });
   }, [prefetchSectionOnce]);
 
-  // Compute target scrollTop relative to .main-content container
+  // Compute target vertical position using native window scrolling (so iOS Safari toolbars collapse smoothly)
   const scrollToSectionId = useCallback(
     (id, behavior = 'smooth', moveFocus = false) => {
-      const container = scrollRef?.current;
       const targetEl = sectionNodesRef.current.get(id) || document.getElementById(id);
-      if (!container || !targetEl) return;
+      if (!targetEl) return;
 
       if (id === 'home' && sections[0]?.id === 'home') {
-        container.scrollTo({ top: 0, behavior });
+        window.scrollTo({ top: 0, behavior });
       } else {
         const headerEl = document.querySelector('.mobile-top-header');
         const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 48;
-        const containerRect = container.getBoundingClientRect();
         const targetRect = targetEl.getBoundingClientRect();
-        const top = Math.max(0, targetRect.top - containerRect.top + container.scrollTop - headerHeight - 4);
-        container.scrollTo({ top, behavior });
+        const currentY = window.scrollY || document.documentElement.scrollTop || 0;
+        const top = Math.max(0, targetRect.top + currentY - headerHeight - 4);
+        window.scrollTo({ top, behavior });
       }
 
       if (moveFocus) {
@@ -282,15 +280,12 @@ function MobileContinuousFeed({
         });
       }
     },
-    [scrollRef, sections]
+    [sections]
   );
 
   // Release suppress flag cleanly once smooth scroll settles or user takes over
   const beginProgrammaticScroll = useCallback(
     (id, mode) => {
-      const container = scrollRef?.current;
-      const feedEl = feedRef.current;
-
       markMounted(id);
 
       suppressSpyRef.current = true;
@@ -321,12 +316,12 @@ function MobileContinuousFeed({
         suppressSpyRef.current = false;
       };
 
-      if (container && 'onscrollend' in window && !useAuto) {
-        container.addEventListener('scrollend', releaseSpy, { once: true });
+      if ('onscrollend' in window && !useAuto) {
+        window.addEventListener('scrollend', releaseSpy, { once: true });
       }
       suppressTimerRef.current = setTimeout(releaseSpy, useAuto ? 220 : 950);
     },
-    [markMounted, reducedMotion, scrollRef, scrollToSectionId, suppressSpyRef]
+    [markMounted, reducedMotion, scrollToSectionId, suppressSpyRef]
   );
 
   // React to dock taps, navigate-section events, and popstate requests
@@ -341,9 +336,8 @@ function MobileContinuousFeed({
     const target = initialTarget;
     if (!target || target === 'home') return;
 
-    const container = scrollRef?.current;
     const feedEl = feedRef.current;
-    if (!container || !feedEl) return;
+    if (!feedEl) return;
 
     anchorLockRef.current = target;
     beginProgrammaticScroll(target, 'initial');
@@ -352,9 +346,9 @@ function MobileContinuousFeed({
       anchorLockRef.current = null;
     };
 
-    container.addEventListener('touchstart', cancelAnchorLock, { passive: true, once: true });
-    container.addEventListener('wheel', cancelAnchorLock, { passive: true, once: true });
-    container.addEventListener('pointerdown', cancelAnchorLock, { passive: true, once: true });
+    window.addEventListener('touchstart', cancelAnchorLock, { passive: true, once: true });
+    window.addEventListener('wheel', cancelAnchorLock, { passive: true, once: true });
+    window.addEventListener('pointerdown', cancelAnchorLock, { passive: true, once: true });
 
     let ro = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -374,11 +368,11 @@ function MobileContinuousFeed({
     return () => {
       clearTimeout(settleTimeout);
       ro?.disconnect();
-      container.removeEventListener('touchstart', cancelAnchorLock);
-      container.removeEventListener('wheel', cancelAnchorLock);
-      container.removeEventListener('pointerdown', cancelAnchorLock);
+      window.removeEventListener('touchstart', cancelAnchorLock);
+      window.removeEventListener('wheel', cancelAnchorLock);
+      window.removeEventListener('pointerdown', cancelAnchorLock);
     };
-  }, [initialTarget, scrollRef, beginProgrammaticScroll, scrollToSectionId]);
+  }, [initialTarget, beginProgrammaticScroll, scrollToSectionId]);
 
   // Cleanup timer on unmount
   useEffect(() => () => clearTimeout(suppressTimerRef.current), []);
@@ -389,8 +383,7 @@ function MobileContinuousFeed({
 
   // Mount near-viewport sections cleanly + pause offscreen sections automatically
   useEffect(() => {
-    const container = scrollRef?.current;
-    if (!container || typeof IntersectionObserver === 'undefined') {
+    if (typeof IntersectionObserver === 'undefined') {
       sections.forEach((s) => markMounted(s.id));
       return undefined;
     }
@@ -411,7 +404,7 @@ function MobileContinuousFeed({
           }
         });
       },
-      { root: container, rootMargin: '260px 0px', threshold: 0.01 }
+      { root: null, rootMargin: '260px 0px', threshold: 0.01 }
     );
 
     sectionNodesRef.current.forEach((node) => {
@@ -419,19 +412,20 @@ function MobileContinuousFeed({
     });
 
     return () => lazyObserver.disconnect();
-  }, [sections, scrollRef, markMounted]);
+  }, [sections, markMounted]);
 
-  // IntersectionObserver Scroll-Spy + Top/Bottom boundary safety
+  // IntersectionObserver Scroll-Spy + Top/Bottom boundary safety (viewport root)
   useEffect(() => {
-    const container = scrollRef?.current;
-    if (!container || typeof IntersectionObserver === 'undefined') return;
+    if (typeof IntersectionObserver === 'undefined') return undefined;
 
     const orderedIds = sections.map((s) => s.id);
 
     const evaluateSpy = () => {
       if (suppressSpyRef.current || anchorLockRef.current) return;
 
-      const { scrollTop, clientHeight, scrollHeight } = container;
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      const clientHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+      const scrollHeight = document.documentElement.scrollHeight || 0;
       if (scrollTop < 44 && orderedIds[0]) {
         const firstId = orderedIds[0];
         if (lastSpyRef.current !== firstId) {
@@ -477,24 +471,24 @@ function MobileContinuousFeed({
         evaluateSpy();
       },
       {
-        root: container,
+        root: null,
         rootMargin: '-28% 0px -54% 0px',
         threshold: [0, 0.15, 0.35, 0.6],
       }
     );
 
+    const onScrollBoundaryCheck = () => evaluateSpy();
+    window.addEventListener('scroll', onScrollBoundaryCheck, { passive: true });
+
     sectionNodesRef.current.forEach((node) => {
       if (node) spyObserver.observe(node);
     });
 
-    const onScrollBoundaryCheck = () => evaluateSpy();
-    container.addEventListener('scroll', onScrollBoundaryCheck, { passive: true });
-
     return () => {
       spyObserver.disconnect();
-      container.removeEventListener('scroll', onScrollBoundaryCheck);
+      window.removeEventListener('scroll', onScrollBoundaryCheck);
     };
-  }, [sections, scrollRef, suppressSpyRef, onSpyChange]);
+  }, [sections, suppressSpyRef, onSpyChange]);
 
   const editorialSections = useMemo(() => {
     let counter = 0;

@@ -39,13 +39,12 @@ export default function DottedMap({
     const node = wrapRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') return undefined;
 
-    const scrollRoot = document.querySelector('.main-content');
     const io = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (entry) setIsInView(Boolean(entry.isIntersecting));
       },
-      { root: scrollRoot || null, threshold: 0.02 }
+      { root: null, threshold: 0.02 }
     );
     io.observe(node);
     return () => io.disconnect();

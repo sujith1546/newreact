@@ -423,7 +423,8 @@ export default function PortfolioLayout() {
 
   const handlePullTouchStart = useCallback((e) => {
     if (!isMobile) return;
-    if (scrollRef.current && scrollRef.current.scrollTop <= 2) {
+    const top = typeof window !== 'undefined' ? (window.scrollY || document.documentElement.scrollTop || 0) : 0;
+    if (top <= 2) {
       touchStartY.current = e.touches[0].clientY;
       isPullingRef.current = true;
     }
@@ -433,7 +434,8 @@ export default function PortfolioLayout() {
     if (!isMobile || !isPullingRef.current) return;
     const currentY = e.touches[0].clientY;
     const dy = currentY - touchStartY.current;
-    if (dy > 0 && scrollRef.current && scrollRef.current.scrollTop <= 2) {
+    const top = typeof window !== 'undefined' ? (window.scrollY || document.documentElement.scrollTop || 0) : 0;
+    if (dy > 0 && top <= 2) {
       const damped = Math.min(80, dy * 0.45);
       pullDistRef.current = damped;
       if (damped > 2) {
@@ -473,19 +475,33 @@ export default function PortfolioLayout() {
     };
   }, [isMobile]);
 
-  // Scroll progress: desktop uses state; mobile drives transform: scaleX via MotionValue (zero scroll re-renders)
+  // Scroll progress: desktop tracks .main-content via state; mobile tracks native window scroll via MotionValue
   useEffect(() => {
+    if (isMobile) {
+      const handleWindowScroll = () => {
+        const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+        const scrollHeight = document.documentElement.scrollHeight || 0;
+        const clientHeight = window.innerHeight || 0;
+        const total = scrollHeight - clientHeight;
+        const ratio = total > 0 ? Math.max(0, Math.min(1, scrollTop / total)) : 0;
+        mobileScrollScale.set(ratio);
+      };
+      handleWindowScroll();
+      window.addEventListener('scroll', handleWindowScroll, { passive: true });
+      window.addEventListener('resize', handleWindowScroll, { passive: true });
+      return () => {
+        window.removeEventListener('scroll', handleWindowScroll);
+        window.removeEventListener('resize', handleWindowScroll);
+      };
+    }
+
     const el = scrollRef.current;
-    if (!el) return;
+    if (!el) return undefined;
     const handleScroll = () => {
       const { scrollTop, scrollHeight, clientHeight } = el;
       const total = scrollHeight - clientHeight;
       const ratio = total > 0 ? Math.max(0, Math.min(1, scrollTop / total)) : 0;
-      if (isMobile) {
-        mobileScrollScale.set(ratio);
-      } else {
-        setScrollProgress(ratio);
-      }
+      setScrollProgress(ratio);
     };
     handleScroll();
     el.addEventListener('scroll', handleScroll, { passive: true });
