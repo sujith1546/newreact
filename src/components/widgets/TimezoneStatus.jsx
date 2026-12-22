@@ -4,7 +4,8 @@ import DarkModeToggle from '../ui/DarkModeToggle';
 import SettingsDropdown from '../ui/SettingsDropdown';
 import GetInTouchDropdown from './GetInTouchDropdown';
 import NetworkSignalWidget from './NetworkSignalWidget';
-import NotificationCenter from '../ui/NotificationCenter';
+import UpdatesPanel from '../UpdatesPanel';
+import useUpdates from '../useUpdates';
 import { useSupabasePresence } from '../../hooks/useSupabasePresence';
 import { useTheme } from '../../context/ThemeContext';
 import { supabase } from '../../lib/supabaseClient';
@@ -12,6 +13,7 @@ import { subscribeToRealtimeSync } from '../../lib/broadcastSyncEngine';
 
 export default function TimezoneStatus() {
   const { visitorCount } = useSupabasePresence();
+  const { items: siteUpdates, live: updatesLive } = useUpdates();
   const { theme } = useTheme();
   const [visitorCity, setVisitorCity] = useState('');
   const [visitorTzAbbr, setVisitorTzAbbr] = useState('');
@@ -433,7 +435,7 @@ export default function TimezoneStatus() {
           </span>
         </div>
 
-        <NotificationCenter />
+        <UpdatesPanel items={siteUpdates} live={updatesLive} />
         <NetworkSignalWidget />
         <DarkModeToggle />
         <SettingsDropdown />

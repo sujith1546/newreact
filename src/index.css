@@ -6540,8 +6540,17 @@ body:has(.admin-shell) {
   outline: none !important;
 }
 
-/* Keep the iris ring, icon, and label at constant 1:1 physical size across html zoom flip */
-html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .vs-iris-content {
+/* Keep the iris ring, icon, label, and preloader at constant 1:1 physical size across html zoom flip */
+html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .vs-iris-content,
+html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) #preloader {
+  zoom: 1.3888889;
+}
+
+/* Keep RatingModal centered over the full viewport and above fixed shell chrome */
+.rt-back {
+  z-index: 99990 !important;
+}
+html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .rt-back {
   zoom: 1.3888889;
 }
 

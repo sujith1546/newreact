@@ -12,14 +12,20 @@ import useStickyOpen from '../hooks/useStickyOpen';
 import useMobilePortfolioUtilities from '../hooks/useMobilePortfolioUtilities';
 import ErrorBoundary from '../components/ui/ErrorBoundary';
 
-const loadSidebar = () => import('../components/layout/Sidebar');
-const Sidebar = lazy(loadSidebar);
-// Start fetching desktop sidebar chunk immediately without pulling it into the mobile bundle
+import { createPreloadable } from '../utils/preloadable';
+
+export const sidebarLoader = createPreloadable(() => import('../components/layout/Sidebar'));
+const Sidebar = sidebarLoader.Component;
+const loadSidebar = sidebarLoader.load;
+export const timezoneStatusLoader = createPreloadable(() => import('../components/widgets/TimezoneStatus'));
+const TimezoneStatus = timezoneStatusLoader.Component;
+const loadTimezoneStatus = timezoneStatusLoader.load;
+// Start fetching critical desktop shell chunks immediately without pulling them into the mobile bundle
 if (typeof window !== 'undefined' && window.innerWidth > 900) {
   loadSidebar();
+  loadTimezoneStatus();
 }
 const WelcomeModal = lazy(() => import('../components/widgets/WelcomeModal'));
-const TimezoneStatus = lazy(() => import('../components/widgets/TimezoneStatus'));
 const ParticleCanvas = lazy(() => import('../components/layout/ParticleCanvas'));
 const SectionSpotlight = lazy(() => import('../components/widgets/SectionSpotlight'));
 const MobileNavDrawer = lazy(() => import('../components/mobile/MobileNavDrawer'));
@@ -1216,7 +1222,22 @@ export default function PortfolioLayout() {
           style={{ gridColumn: 1, gridRow: 1, minHeight: 0, height: '100%' }}
           {...getRevealProps(0)}
         >
-          <Suspense fallback={<aside className="sidebar" aria-hidden="true" />}>
+          <Suspense
+            fallback={
+              <aside className="sidebar" aria-hidden="true">
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, paddingTop: 12 }}>
+                  <div style={{ width: 92, height: 92, borderRadius: '50%', background: 'var(--border-color)', opacity: 0.45 }} />
+                  <div style={{ width: 130, height: 16, borderRadius: 6, background: 'var(--border-color)', opacity: 0.45 }} />
+                  <div style={{ width: 160, height: 12, borderRadius: 6, background: 'var(--border-color)', opacity: 0.35 }} />
+                  <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
+                    {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                      <div key={i} style={{ width: '100%', height: 34, borderRadius: 10, background: 'var(--border-color)', opacity: 0.35 }} />
+                    ))}
+                  </div>
+                </div>
+              </aside>
+            }
+          >
             <Sidebar activeSection={routeSection} onNavClick={handleNavClick} />
           </Suspense>
         </m.div>
@@ -1328,7 +1349,7 @@ export default function PortfolioLayout() {
                   ${['contact', 'education', 'about', 'skills', 'experience', 'projects', 'certifications', 'moments'].includes(activeSection) ? ' wide-content' : ''}
                 `}
               >
-                <ErrorBoundary>
+                <ErrorBoundary resetKey={routeSection}>
                   <Suspense fallback={
                     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', width: '100%', flexDirection: 'column', gap: 16 }}>
                       <div className="spinner" />

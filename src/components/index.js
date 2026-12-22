@@ -6,7 +6,6 @@
 export { default as Sidebar } from './layout/Sidebar';
 export { default as AnnouncementBanner } from './layout/AnnouncementBanner';
 export { default as ParticleCanvas } from './layout/ParticleCanvas';
-export { default as SplashScreen } from './layout/SplashScreen';
 export { default as SEOHelmet } from './layout/SEOHelmet';
 export { default as DynamicIsland } from './layout/DynamicIsland';
 

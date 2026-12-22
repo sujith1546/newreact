@@ -8,6 +8,7 @@ import ScrollReveal from '../components/ui/ScrollReveal';
 import { RollingText } from '../components/ui/RollingText';
 import useRealtimeData from '../hooks/useRealtimeData';
 import MobileEducationJourney from '../components/mobile/MobileEducationJourney';
+import EducationCards from './EducationCards';
 import { useTheme } from '../context/ThemeContext';
 import { useIsMobile } from '../context/ViewportContext';
 
@@ -1824,26 +1825,38 @@ export default function Education({ embedMode = false, scrollContainerRef }) {
                   </div>
                 </div>
 
-                {/* Grid */}
-                <motion.div
-                  className="edu-grid"
-                  variants={containerVariants}
-                  initial="hidden"
-                  animate="visible"
-                >
-                  {timelineData.map((item, index) => (
-                    <EducationCard
-                      key={item.id}
-                      item={item}
-                      index={index}
-                      activeIndex={activeIndex}
-                      flippedIndex={flippedIndex}
-                      onCardClick={handleCardClick}
-                      onFlip={handleFlip}
-                      onClose={() => setFlippedIndex(null)}
-                    />
-                  ))}
-                </motion.div>
+                {/* Existing cards below 1024px, new EducationCards at 1024px and wider */}
+                <div className="ec-mobile">
+                  <motion.div
+                    className="edu-grid"
+                    variants={containerVariants}
+                    initial="hidden"
+                    animate="visible"
+                  >
+                    {timelineData.map((item, index) => (
+                      <EducationCard
+                        key={item.id}
+                        item={item}
+                        index={index}
+                        activeIndex={activeIndex}
+                        flippedIndex={flippedIndex}
+                        onCardClick={handleCardClick}
+                        onFlip={handleFlip}
+                        onClose={() => setFlippedIndex(null)}
+                      />
+                    ))}
+                  </motion.div>
+                </div>
+                <div className="ec-desktop">
+                  <EducationCards
+                    items={timelineData}
+                    activeIndex={activeIndex}
+                    flippedIndex={flippedIndex}
+                    onSelect={handleCardClick}
+                    onStats={handleFlip}
+                    onCloseStats={() => setFlippedIndex(null)}
+                  />
+                </div>
               </>
             )}
 

@@ -4,8 +4,54 @@ import useGlitchText from '../hooks/useGlitchText';
 import useRealtimeData from '../hooks/useRealtimeData';
 import { useIsMobile } from '../context/ViewportContext';
 import MobileDashboard from '../components/widgets/MobileDashboard';
+import RatingCard from '../components/RatingCard';
 
-const HeroSection = lazy(() => import('../components/HeroSection'));
+import { createPreloadable } from '../utils/preloadable';
+
+export const heroSectionLoader = createPreloadable(() => import('../components/HeroSection'));
+const HeroSection = heroSectionLoader.Component;
+// Preload desktop hero chunk immediately without pulling react-icons/si into the mobile bundle
+if (typeof window !== 'undefined' && window.innerWidth > 900) {
+  heroSectionLoader.load();
+}
+
+function HeroSectionSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '1.2fr 1fr',
+        gap: '40px',
+        alignItems: 'center',
+        width: '100%',
+        minHeight: 340,
+      }}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ width: 140, height: 14, borderRadius: 6, background: 'var(--border-color)', opacity: 0.5 }} />
+        <div style={{ width: '78%', height: 48, borderRadius: 10, background: 'var(--border-color)', opacity: 0.5 }} />
+        <div style={{ width: '56%', height: 34, borderRadius: 8, background: 'var(--border-color)', opacity: 0.45 }} />
+        <div style={{ width: '88%', height: 18, borderRadius: 6, background: 'var(--border-color)', opacity: 0.4, marginTop: 6 }} />
+        <div style={{ display: 'flex', gap: 12, marginTop: 10 }}>
+          <div style={{ width: 132, height: 42, borderRadius: 999, background: 'var(--border-color)', opacity: 0.5 }} />
+          <div style={{ width: 132, height: 42, borderRadius: 999, background: 'var(--border-color)', opacity: 0.4 }} />
+        </div>
+      </div>
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 340,
+          margin: '0 auto',
+          aspectRatio: '1',
+          borderRadius: 24,
+          background: 'var(--border-color)',
+          opacity: 0.4,
+        }}
+      />
+    </div>
+  );
+}
 
 function DesktopHomeContent({ onNavClick, settings }) {
   const nameText = useGlitchText(settings?.owner_name || "Sujith Thota", 100);
@@ -220,10 +266,24 @@ function DesktopHomeContent({ onNavClick, settings }) {
 
         .home-content .home-quick-actions {
           display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 14px;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
           margin-top: 0;
           width: 100%;
+        }
+
+        @media (min-width: 1024px) {
+          .home-content .home-cards {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+            width: 100%;
+          }
+          .home-content .home-cards > * {
+            width: 100%;
+            max-width: none;
+            min-width: 0;
+          }
         }
 
         .home-content .qa-card {
@@ -544,11 +604,11 @@ function DesktopHomeContent({ onNavClick, settings }) {
 
       {/* Desktop grid view */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', width: '100%' }}>
-        <Suspense fallback={<div style={{ minHeight: 280 }} />}>
+        <Suspense fallback={<HeroSectionSkeleton />}>
           <HeroSection name={nameText} photoUrl="/IMG_0322.jpg" onNavClick={onNavClick} settings={settings} />
         </Suspense>
 
-        <div className="home-quick-actions" style={{ marginTop: 0, width: '100%', maxWidth: '640px' }}>
+        <div className="home-quick-actions home-cards" style={{ marginTop: 0, width: '100%' }}>
           <button className="qa-card" onClick={() => onNavClick?.('skills')}>
             <div className="qa-card-header">
               <div className="qa-icon-wrap"><Code size={16} /></div>
@@ -579,6 +639,7 @@ function DesktopHomeContent({ onNavClick, settings }) {
               <div className="qa-subtext">Email &amp; Instant Call</div>
             </div>
           </button>
+          <RatingCard />
         </div>
 
         {/* Currently Working On Widget — only shown on desktop when set */}

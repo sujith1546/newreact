@@ -17,7 +17,8 @@ import { useDevSecurityShield } from '../hooks/useDevSecurityShield';
 import useSeoMeta from '../hooks/useSeoMeta';
 import ErrorBoundary from '../shared/feedback/ErrorBoundary';
 
-const SplashScreen = lazy(() => import('../components/layout/SplashScreen'));
+import { heroSectionLoader } from '../pages/Home';
+import { sidebarLoader, timezoneStatusLoader } from '../pages/PortfolioLayout';
 const PWAInstallPrompt = lazy(() => import('../components/widgets/PWAInstallPrompt'));
 const AdminLoginModal = lazy(() => import('../components/admin/AdminLoginModal'));
 
@@ -83,40 +84,41 @@ function AppContent() {
   const { reduceMotion } = useTheme();
   useDeviceTier();
   const isSim = typeof window !== 'undefined' && (
-    window.location.search.includes('preview=mobile') || 
+    window.location.search.includes('preview=mobile') ||
     window.location.search.includes('sim=1')
   );
   const isMobileInitial = typeof window !== 'undefined' && window.innerWidth <= 900;
-  const skipSplash = isSim || isMobileInitial;
-  const [appReady, setAppReady] = useState(skipSplash);
-  const [showContent, setShowContent] = useState(skipSplash);
   useDevSecurityShield();
   useSeoMeta();
 
   useEffect(() => {
     let mounted = true;
+    let signaled = false;
 
-    const forceUnlock = () => {
-      if (mounted) {
-        setAppReady(true);
-        setShowContent(true);
-        document.body.style.overflow = '';
-      }
+    const signalAppReady = () => {
+      if (signaled || !mounted) return;
+      signaled = true;
+      document.body.style.overflow = '';
+      // Wait 2 painted frames so Sidebar, HeroSection, and fonts are flushed behind #preloader
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          window.__markAppReady?.();
+        });
+      });
     };
 
-    if (skipSplash) {
-      forceUnlock();
+    if (isSim) {
+      window.__skipPreloader?.();
+      signalAppReady();
       prefetchTable('site_settings', { single: true, filter: { column: 'id', value: 1 } }).catch(() => {});
       return () => { mounted = false; };
     }
 
-    // Safety fallback timer: force show content after 1200ms max
-    const safetyTimer = setTimeout(forceUnlock, 1200);
+    // Safety fallback beneath #preloader's 8000ms hard cap so slow API calls never stall reveal
+    const safetyTimer = setTimeout(signalAppReady, 6000);
 
     async function prefetchData() {
       try {
-        document.body.style.overflow = 'hidden';
-
         const conn = typeof navigator !== 'undefined' ? (navigator.connection || navigator.mozConnection || navigator.webkitConnection) : null;
         const effectiveType = conn?.effectiveType || '4g';
         const saveData = conn?.saveData || false;
@@ -127,6 +129,26 @@ function AppContent() {
         const corePromises = [
           prefetchTable('site_settings', { single: true, filter: { column: 'id', value: 1 } })
         ];
+
+        // On desktop, warm critical above-the-fold UI chunks behind the preloader
+        // so Sidebar, HeroSection, and top-right controls render synchronously before reveal.
+        if (!isMobileViewport) {
+          corePromises.push(
+            sidebarLoader.load().catch(() => {}),
+            heroSectionLoader.load().catch(() => {}),
+            timezoneStatusLoader.load().catch(() => {})
+          );
+        }
+
+        // Wait briefly for web fonts without letting an unreachable CDN stall startup
+        if (typeof document !== 'undefined' && document.fonts?.ready) {
+          corePromises.push(
+            Promise.race([
+              document.fonts.ready.catch(() => {}),
+              new Promise((resolve) => setTimeout(resolve, 1500)),
+            ])
+          );
+        }
 
         if (isFastNetwork && !isMobileViewport) {
           corePromises.push(
@@ -156,7 +178,7 @@ function AppContent() {
         // Ignore prefetch failures
       } finally {
         clearTimeout(safetyTimer);
-        forceUnlock();
+        signalAppReady();
 
         if (window.innerWidth > 900) {
           setTimeout(async () => {
@@ -173,42 +195,34 @@ function AppContent() {
         }
       }
     }
-    
+
     prefetchData();
 
     return () => {
       mounted = false;
       clearTimeout(safetyTimer);
     };
-  }, [skipSplash]);
+  }, [isSim]);
 
   return (
     <LazyMotion features={domAnimation}>
       <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
-        {!skipSplash && (
-          <Suspense fallback={null}>
-            <SplashScreen isReady={appReady} />
-          </Suspense>
-        )}
-
-        {showContent && (
-          <BrowserRouter>
-            <SiteDisabledGate>
-              <AnnouncementBanner />
-              <DynamicIsland />
-              <DevToolsDetector />
-              {!isMobileInitial && (
-                <Suspense fallback={null}>
-                  <PWAInstallPrompt />
-                </Suspense>
-              )}
-              <ErrorBoundary>
-                <RoutedAppShell />
-              </ErrorBoundary>
-            </SiteDisabledGate>
-            <GlobalAdminModal />
-          </BrowserRouter>
-        )}
+        <BrowserRouter>
+          <SiteDisabledGate>
+            <AnnouncementBanner />
+            <DynamicIsland />
+            <DevToolsDetector />
+            {!isMobileInitial && (
+              <Suspense fallback={null}>
+                <PWAInstallPrompt />
+              </Suspense>
+            )}
+            <ErrorBoundary>
+              <RoutedAppShell />
+            </ErrorBoundary>
+          </SiteDisabledGate>
+          <GlobalAdminModal />
+        </BrowserRouter>
       </MotionConfig>
     </LazyMotion>
   );

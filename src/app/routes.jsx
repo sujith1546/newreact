@@ -3,8 +3,8 @@ import { Routes, Route, useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import PortfolioLayout from '../pages/PortfolioLayout';
 import ProtectedRoute from '../components/ProtectedRoute';
-import ErrorBoundary from '../shared/feedback/ErrorBoundary';
-import RouteErrorFallback from '../shared/feedback/RouteErrorFallback';
+import ErrorBoundary from '../components/error/ErrorBoundary';
+import ErrorPage from '../components/error/ErrorPage';
 
 // Lazy loaded page components
 const NotFound = React.lazy(() => import('../pages/NotFound'));
@@ -48,7 +48,7 @@ export default function AppRoutes({ location }) {
     : location.pathname;
 
   return (
-    <ErrorBoundary fallback={<RouteErrorFallback />}>
+    <ErrorBoundary resetKey={location.pathname} fallback={(props) => <ErrorPage {...props} />}>
       <AnimatePresence mode="wait">
         <Suspense fallback={<RouteLoader />}>
           <Routes location={location} key={routeKey}>

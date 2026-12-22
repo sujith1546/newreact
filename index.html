@@ -86,8 +86,107 @@
     <!-- PWA Icon & Manifest -->
     <link rel="apple-touch-icon" href="/profile_photo.webp" />
     <link rel="manifest" href="/manifest.json" />
+
+    <!-- ===== PRELOADER STYLES ===== -->
+    <style>
+      #preloader{
+        position:fixed; inset:0; z-index:999999;
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px;
+        background:#fff; color:#111827;
+        font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+        transition:opacity .6s ease, visibility .6s;
+        touch-action:none;
+      }
+      #preloader.done{opacity:0; visibility:hidden; pointer-events:none}
+      .pl-art{position:relative; width:72px; height:72px; display:grid; place-items:center}
+      .pl-art svg{position:absolute; inset:0; fill:none; stroke-width:1.5; animation:pl-spin 1.4s linear infinite}
+      .pl-art b{font-size:22px; font-weight:600; line-height:1; color:#111827}
+      .pl-name{display:flex; font-size:13px; font-weight:600; letter-spacing:.42em; padding-left:.42em; color:#111827}
+      .pl-name span{opacity:0; animation:pl-rise .6s ease forwards}
+      .pl-bar{width:120px; height:1px; background:#e5e7eb; overflow:hidden}
+      .pl-fill{height:100%; width:100%; background:#111827; transform-origin:left; transform:scaleX(0)}
+      @keyframes pl-spin{to{transform:rotate(360deg)}}
+      @keyframes pl-rise{to{opacity:1}}
+      @media (prefers-reduced-motion:reduce){
+        .pl-art svg{animation:none}
+        .pl-name span{animation:none; opacity:1}
+      }
+    </style>
+    <noscript><style>#preloader{display:none}</style></noscript>
   </head>
   <body>
+    <!-- ===== PRELOADER MARKUP ===== -->
+    <div id="preloader" role="status" aria-label="Loading">
+      <div class="pl-art" aria-hidden="true">
+        <svg viewBox="0 0 72 72">
+          <circle cx="36" cy="36" r="34" stroke="#e5e7eb"/>
+          <circle cx="36" cy="36" r="34" stroke="#111827" stroke-linecap="round" stroke-dasharray="53 161"/>
+        </svg>
+        <b>S</b>
+      </div>
+      <div class="pl-name" data-name="SUJITH THOTA" aria-hidden="true"></div>
+      <div class="pl-bar" aria-hidden="true"><div class="pl-fill"></div></div>
+    </div>
+    <script>
+    (function(){
+      var box = document.getElementById('preloader');
+      if (!box) return;
+      var search = window.location.search || '';
+      var skip = search.indexOf('preview=mobile') !== -1 || search.indexOf('sim=1') !== -1;
+      var removed = false;
+      function removeBox(){
+        if (removed) return;
+        removed = true;
+        box.remove();
+        window.__preloaderDone = true;
+        window.dispatchEvent(new CustomEvent('preloader-closed'));
+      }
+      window.__skipPreloader = removeBox;
+      if (skip) {
+        removeBox();
+        window.__markAppReady = function(){};
+        return;
+      }
+
+      var name = box.querySelector('.pl-name');
+      var fill = box.querySelector('.pl-fill');
+      name.dataset.name.split('').forEach(function(ch, i){
+        var s = document.createElement('span');
+        s.textContent = ch === ' ' ? '\u00a0' : ch;
+        s.style.animationDelay = (0.15 + i * 0.06) + 's';
+        name.appendChild(s);
+      });
+
+      var MIN_MS = 1200;   // shortest time on screen, avoids a flash
+      var MAX_MS = 8000;   // never trap visitors if a file hangs
+      var start = performance.now();
+      var loaded = document.readyState === 'complete';
+      var appReady = Boolean(window.__appReady);
+      var p = 0;
+
+      window.addEventListener('load', function(){ loaded = true; }, { once: true });
+      window.__markAppReady = function(){
+        appReady = true;
+        window.__appReady = true;
+      };
+
+      function tick(now){
+        if (removed) return;
+        var t = now - start;
+        var ready = (loaded && appReady && t >= MIN_MS) || t >= MAX_MS;
+        p += ((ready ? 100 : 90) - p) * (ready ? 0.15 : 0.025);
+        if (ready && p > 99.5) p = 100;
+        fill.style.transform = 'scaleX(' + p / 100 + ')';
+        if (p < 100) return requestAnimationFrame(tick);
+        setTimeout(function(){
+          if (removed) return;
+          box.classList.add('done');
+          setTimeout(removeBox, 800);
+        }, 250);
+      }
+      requestAnimationFrame(tick);
+    })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

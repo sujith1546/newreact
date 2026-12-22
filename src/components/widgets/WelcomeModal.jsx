@@ -80,15 +80,40 @@ export default function WelcomeModal({ onNavClick }) {
   useEffect(() => {
     if (localStorage.getItem("welcome_dismissed_forever") === "true") {
       window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
-      return;
+      return undefined;
     }
     // Only trigger on the Home page ('/' or '/home')
     if (location.pathname !== '/' && location.pathname !== '' && location.pathname !== '/home') {
       window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
-      return;
+      return undefined;
     }
 
-    setIsOpen(true);
+    const preloaderEl = typeof document !== 'undefined' ? document.getElementById('preloader') : null;
+    if (!preloaderEl || window.__preloaderDone) {
+      setIsOpen(true);
+      return undefined;
+    }
+
+    // Wait until #preloader finishes fading out and removes itself before opening WelcomeModal
+    let opened = false;
+    const onPreloaderClosed = () => {
+      if (opened) return;
+      opened = true;
+      setIsOpen(true);
+    };
+    window.addEventListener('preloader-closed', onPreloaderClosed, { once: true });
+
+    // Safety fallback matching preloader max lifetime in case of unusual teardown
+    const fallback = setTimeout(() => {
+      if (!document.getElementById('preloader') || window.__preloaderDone) {
+        onPreloaderClosed();
+      }
+    }, 9500);
+
+    return () => {
+      window.removeEventListener('preloader-closed', onPreloaderClosed);
+      clearTimeout(fallback);
+    };
   }, [location.pathname]);
 
   // Typewriter typing & erasing effect (matches home page logic)
