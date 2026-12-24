@@ -169,28 +169,95 @@
 /* Sync status banner */
 .mnd-sync-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 7px;
   padding: 9px 12px;
   border-radius: var(--r-12, 12px);
   background: var(--accent-primary-soft, rgba(37, 99, 235, 0.08));
   border: 1px solid color-mix(in srgb, var(--accent-primary, #2563eb) 20%, transparent);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.mnd-sync-bar.is-offline {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.28);
+}
+
+.mnd-sync-bar.is-error {
+  background: rgba(239, 68, 68, 0.09);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+
+.mnd-sync-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mnd-sync-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
 
 .mnd-sync-info {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-size: 11.5px;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--accent-primary, #2563eb);
+  white-space: nowrap;
+}
+
+.mnd-sync-bar.is-offline .mnd-sync-info {
+  color: #b45309;
+}
+
+[data-theme="dark"] .mnd-sync-bar.is-offline .mnd-sync-info {
+  color: #fbbf24;
+}
+
+.mnd-sync-bar.is-error .mnd-sync-info {
+  color: #dc2626;
+}
+
+[data-theme="dark"] .mnd-sync-bar.is-error .mnd-sync-info {
+  color: #f87171;
+}
+
+.mnd-status-dot.is-offline {
+  background: #f59e0b;
+}
+
+.mnd-status-dot.is-busy {
+  background: var(--accent-primary, #2563eb);
+}
+
+.mnd-status-dot.is-error {
+  background: #ef4444;
+}
+
+.mnd-sync-sub {
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--mob-muted, #64748b);
+  padding-left: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mnd-sync-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .mnd-sync-btn {
@@ -206,6 +273,76 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.mnd-sync-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.mnd-sync-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.mnd-sync-track {
+  width: 100%;
+  height: 2px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accent-primary, #2563eb) 18%, transparent);
+  overflow: hidden;
+}
+
+.mnd-sync-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-primary, #2563eb);
+  transform-origin: left center;
+  transition: transform 0.25s ease;
+}
+
+.mnd-sync-feedback.is-ok .mnd-sync-fill {
+  background: var(--accent-secondary, #059669);
+}
+
+.mnd-sync-msg {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--mob-ink-2, #475569);
+}
+
+.mnd-sync-feedback.is-warn .mnd-sync-msg {
+  color: #b45309;
+}
+
+[data-theme="dark"] .mnd-sync-feedback.is-warn .mnd-sync-msg {
+  color: #fbbf24;
+}
+
+.mnd-sync-feedback.is-error .mnd-sync-msg {
+  color: #dc2626;
+}
+
+[data-theme="dark"] .mnd-sync-feedback.is-error .mnd-sync-msg {
+  color: #f87171;
+}
+
+.mnd-sync-feedback.is-ok .mnd-sync-msg {
+  color: var(--accent-secondary, #059669);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mnd-sync-bar,
+  .mnd-sync-btn,
+  .mnd-sync-fill {
+    transition: none;
+  }
 }
 
 .mnd-group-label {

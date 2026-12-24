@@ -182,30 +182,62 @@ export default function MobileNavDrawer({
                 <span className="mnd-search-kbd">⌘K</span>
               </m.button>
 
-              <div className="mnd-sync-bar">
-                <span className="mnd-sync-info">
-                  <span className="mnd-status-dot" aria-hidden="true" />
-                  Live cloud sync
-                </span>
-                <div className="mnd-sync-actions">
-                  <button
-                    type="button"
-                    className="mnd-sync-btn"
-                    onClick={utilities.handleSoftSync}
-                    disabled={utilities.isSyncing}
-                  >
-                    <RefreshCw size={10} className={utilities.isSyncing ? 'mgh-spin' : ''} />
-                    {utilities.isSyncing ? 'Syncing' : 'Sync'}
-                  </button>
-                  <button
-                    type="button"
-                    className="mnd-sync-btn"
-                    onClick={utilities.handleFullWebsiteRefresh}
-                    disabled={utilities.isFullReloading}
-                  >
-                    {utilities.isFullReloading ? 'Reloading' : 'Hard reload'}
-                  </button>
+              <div
+                className={`mnd-sync-bar${!utilities.isOnline ? ' is-offline' : ''}${utilities.isFullReloading || utilities.isSyncing ? ' is-busy' : ''}${utilities.reloadTone === 'error' ? ' is-error' : ''}`}
+              >
+                <div className="mnd-sync-top">
+                  <div className="mnd-sync-meta">
+                    <span className="mnd-sync-info">
+                      <span
+                        className={`mnd-status-dot${!utilities.isOnline ? ' is-offline' : ''}${utilities.isSyncing || utilities.isFullReloading ? ' is-busy' : ''}${utilities.reloadTone === 'error' ? ' is-error' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{utilities.isOnline ? 'Live cloud sync' : 'Offline mode'}</span>
+                    </span>
+                    <span className="mnd-sync-sub">
+                      {utilities.isOnline
+                        ? `Updated ${utilities.lastSyncedLabel}`
+                        : 'Cached copy protected'}
+                    </span>
+                  </div>
+                  <div className="mnd-sync-actions">
+                    <button
+                      type="button"
+                      className="mnd-sync-btn"
+                      onClick={utilities.handleSoftSync}
+                      disabled={utilities.isSyncing || utilities.isFullReloading || !utilities.isOnline}
+                    >
+                      <RefreshCw size={10} className={utilities.isSyncing ? 'mgh-spin' : ''} aria-hidden="true" />
+                      {utilities.isSyncing ? 'Syncing' : 'Sync'}
+                    </button>
+                    <button
+                      type="button"
+                      className="mnd-sync-btn mnd-sync-btn--hard"
+                      onClick={utilities.handleFullWebsiteRefresh}
+                      disabled={utilities.isFullReloading || utilities.isSyncing || !utilities.isOnline}
+                      title={!utilities.isOnline ? 'Reconnect to reload safely without losing cached files' : 'Verify connection, clear PWA cache, and reload fresh copy'}
+                    >
+                      <RefreshCw size={10} className={utilities.isFullReloading ? 'mgh-spin' : ''} aria-hidden="true" />
+                      {utilities.isFullReloading ? 'Reloading' : 'Hard reload'}
+                    </button>
+                  </div>
                 </div>
+
+                {(utilities.reloadStatus || utilities.isFullReloading) && (
+                  <div className={`mnd-sync-feedback is-${utilities.reloadTone || 'info'}`} aria-live="polite">
+                    {utilities.reloadProgress > 0 && (
+                      <div className="mnd-sync-track" aria-hidden="true">
+                        <div
+                          className="mnd-sync-fill"
+                          style={{ transform: `scaleX(${Math.min(1, utilities.reloadProgress / 100)})` }}
+                        />
+                      </div>
+                    )}
+                    {utilities.reloadStatus && (
+                      <span className="mnd-sync-msg">{utilities.reloadStatus}</span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
