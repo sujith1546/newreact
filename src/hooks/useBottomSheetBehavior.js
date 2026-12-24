@@ -36,6 +36,7 @@ export default function useBottomSheetBehavior({
 }) {
   const returnFocusRef = useRef(null);
   const pushedHistoryRef = useRef(false);
+  const pendingBackTimerRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -93,15 +94,25 @@ export default function useBottomSheetBehavior({
 
     document.addEventListener('keydown', handleKeyDown, true);
 
-    const token = `${sheetKey}-${Date.now()}`;
+    clearTimeout(pendingBackTimerRef.current);
+    pendingBackTimerRef.current = null;
+
+    const existingSheet = window.history.state?.__sheet;
+    const token = (typeof existingSheet === 'string' && existingSheet.startsWith(`${sheetKey}-`))
+      ? existingSheet
+      : `${sheetKey}-${Date.now()}`;
     let handlePopState = null;
 
     if (enableBackGesture && typeof window !== 'undefined' && window.innerWidth <= 900) {
-      try {
-        window.history.pushState({ ...(window.history.state || {}), __sheet: token }, '', window.location.href);
+      if (existingSheet !== token) {
+        try {
+          window.history.pushState({ ...(window.history.state || {}), __sheet: token }, '', window.location.href);
+          pushedHistoryRef.current = true;
+        } catch {
+          pushedHistoryRef.current = false;
+        }
+      } else {
         pushedHistoryRef.current = true;
-      } catch {
-        pushedHistoryRef.current = false;
       }
 
       handlePopState = () => {
@@ -124,13 +135,21 @@ export default function useBottomSheetBehavior({
       }
 
       if (pushedHistoryRef.current && window.history.state?.__sheet === token) {
+        const savedToken = token;
         pushedHistoryRef.current = false;
-        window.__mcfIgnorePopUntil = Date.now() + 300;
-        try {
-          window.history.back();
-        } catch {
-          // Ignore sandbox history restrictions
-        }
+        clearTimeout(pendingBackTimerRef.current);
+        // Defer history.back() so React StrictMode remounts reuse the entry instead of self-closing via popstate
+        pendingBackTimerRef.current = setTimeout(() => {
+          pendingBackTimerRef.current = null;
+          if (window.history.state?.__sheet === savedToken) {
+            window.__mcfIgnorePopUntil = Date.now() + 300;
+            try {
+              window.history.back();
+            } catch {
+              // Ignore sandbox history restrictions
+            }
+          }
+        }, 60);
       }
 
       const targetToFocus = returnFocusRef.current;

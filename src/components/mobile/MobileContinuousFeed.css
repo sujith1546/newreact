@@ -116,12 +116,14 @@
   scroll-margin-top: calc(52px + env(safe-area-inset-top, 0px));
 }
 
-/* Source-level full-bleed for the About accordion (zero negative margins / 100vw) */
-.mcf-section[data-section-id="about"] {
+/* Source-level full-bleed for flush mobile sections (zero negative margins / 100vw) */
+.mcf-section[data-section-id="about"],
+.mcf-section[data-section-id="projects"] {
   padding-inline: 0;
 }
 
-.mcf-section[data-section-id="about"] > .mcf-sec-head {
+.mcf-section[data-section-id="about"] > .mcf-sec-head,
+.mcf-section[data-section-id="projects"] > .mcf-sec-head {
   padding-inline: 16px;
 }
 

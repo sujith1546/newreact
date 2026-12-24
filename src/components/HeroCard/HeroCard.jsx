@@ -89,7 +89,7 @@ export default function HeroCard({
         <h1 id="hc-name" className="hc-name">Sujith Thota</h1>
         <p className="hc-role">Data Science &amp; Full-Stack Engineer</p>
         <p className="hc-place">
-          <IconMapPin size={14} aria-hidden="true" />
+          <IconMapPin size={13} aria-hidden="true" />
           VIT University, Vellore · {DAYS_CODING} days coding
         </p>
         <p className="hc-bio">

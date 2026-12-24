@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence, useDragControls } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Briefcase, Users, CreditCard, MessageCircle,
-  Mail, CalendarDays, HelpCircle, Send, X, Plus,
-  Copy, Check, ChevronRight, ArrowRight, ShieldCheck,
+  Mail, CalendarDays, HelpCircle,
+  Copy, Check, ChevronRight, ArrowRight,
 } from "lucide-react";
-import EmailDomainSuggest from "../components/ui/EmailDomainSuggest";
-import CharacterCounter from "../components/ui/CharacterCounter";
-import useBottomSheetBehavior from "../hooks/useBottomSheetBehavior";
-import { PRESS_TAP, SPRINGS, useReducedMotion } from "../styles/motion";
+import ContactSheet from "../components/ContactSheet";
+import { PRESS_TAP, useReducedMotion } from "../styles/motion";
 import haptic from "../lib/haptics";
 import "./ContactMobile.css";
 
@@ -120,422 +118,12 @@ const TOPICS = [
   },
 ];
 
-const EMPTY = { name: "", email: "", extra: "", message: "" };
-const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
-
-function Field({ id, label, required, error, aside, children }) {
-  return (
-    <div className={`ms-field${error ? " bad" : ""}`}>
-      <label htmlFor={id}>
-        <span>{label}{required && <em className="ms-req"> *</em>}</span>
-        {aside}
-      </label>
-      {children}
-      <AnimatePresence initial={false}>
-        {error && (
-          <motion.small
-            key="err"
-            role="alert"
-            initial={{ opacity: 0, y: -3 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -3 }}
-            transition={{ duration: 0.14 }}
-          >
-            {error}
-          </motion.small>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/* ---------- compact animated floating mobile sheet ---------- */
-function MessageSheet({ topic, open, onClose, onSend }) {
-  const ref = useRef(null);
-  const dragControls = useDragControls();
-  const reduced = useReducedMotion();
-  const { dragY, backdropOpacity, handleDragEnd } = useBottomSheetBehavior({
-    open: Boolean(open && topic),
-    onClose,
-    sheetRef: ref,
-    sheetKey: `msg-${topic?.key || "sheet"}`,
-  });
-  const [form, setForm] = useState(EMPTY);
-  const [tried, setTried] = useState(false);
-  const [shaking, setShaking] = useState(false);
-  const [status, setStatus] = useState("idle"); // idle | sending | sent | error
-  const [errMsg, setErrMsg] = useState("");
-  const [kb, setKb] = useState(0);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    setTried(false);
-    setShaking(false);
-    setStatus("idle");
-    setErrMsg("");
-  }, [open, topic?.key]);
-
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv || !open) return;
-    const on = () => setKb(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
-    on();
-    vv.addEventListener("resize", on);
-    vv.addEventListener("scroll", on);
-    return () => {
-      vv.removeEventListener("resize", on);
-      vv.removeEventListener("scroll", on);
-      setKb(0);
-    };
-  }, [open]);
-
-  const errors = {
-    name: form.name.trim() ? "" : "Full name is required",
-    email: validEmail(form.email) ? "" : "Valid email required",
-    message: form.message.trim().length >= 10 ? "" : "At least 10 characters",
-  };
-
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const toggleStarter = (text) =>
-    setForm((f) => {
-      const cur = f.message.trim();
-      if (cur.includes(text)) {
-        return {
-          ...f,
-          message: cur.replace(text, "").replace(/\s{2,}/g, " ").trim(),
-        };
-      }
-      return {
-        ...f,
-        message: ((cur ? cur + " " : "") + text).slice(0, MAX),
-      };
-    });
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setTried(true);
-    if (errors.name || errors.email || errors.message) {
-      if (!reduced) {
-        setShaking(true);
-        setTimeout(() => setShaking(false), 320);
-      }
-      return;
-    }
-    setStatus("sending");
-    setErrMsg("");
-    const payload = {
-      topic: topic.key,
-      topicTitle: topic.title,
-      color: topic.color,
-      name: form.name.trim(),
-      email: form.email.trim(),
-      extraLabel: topic.extra?.label || "",
-      extraValue: form.extra.trim(),
-      message: form.message.trim(),
-    };
-    try {
-      if (onSend) {
-        await onSend(payload);
-      } else {
-        const body = [
-          payload.message,
-          "",
-          `Name: ${payload.name}`,
-          `Email: ${payload.email}`,
-          payload.extraValue ? `${payload.extraLabel}: ${payload.extraValue}` : "",
-        ].filter((l) => l !== "").join("\n");
-        window.location.href =
-          `mailto:${CONTACT.email}?subject=${encodeURIComponent(`${topic.subject} from ${payload.name}`)}&body=${encodeURIComponent(body)}`;
-      }
-      setStatus("sent");
-    } catch (err) {
-      setErrMsg(err?.message || "Couldn't send. Please try again or use Email.");
-      setStatus("error");
-    }
-  };
-
-  const resetForm = () => {
-    setForm(EMPTY);
-    setTried(false);
-    setShaking(false);
-    setStatus("idle");
-    setErrMsg("");
-  };
-
-  const sheetContent = (
-    <AnimatePresence>
-      {open && topic && (
-        <>
-          <motion.div
-            key="ms-scrim"
-            className="ms-scrim"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0.12 : 0.22, ease: "easeOut" }}
-            style={reduced ? undefined : { opacity: backdropOpacity }}
-            onClick={onClose}
-            aria-hidden="true"
-          />
-          <motion.section
-            key={`ms-${topic.key}`}
-            ref={ref}
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label={topic.title}
-            className="ms-sheet"
-            style={{
-              "--c": topic.color,
-              "--c-btn": topic.btnColor || topic.color,
-              ...(kb > 0 ? { bottom: kb } : {}),
-              ...(reduced ? {} : { y: dragY }),
-            }}
-            drag={reduced ? false : "y"}
-            dragListener={false}
-            dragControls={dragControls}
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0.05, bottom: 0.42 }}
-            onDragEnd={handleDragEnd}
-            initial={reduced ? { opacity: 0 } : { y: "100%" }}
-            animate={reduced ? { opacity: 1 } : { y: 0 }}
-            exit={reduced ? { opacity: 0 } : { y: "100%" }}
-            transition={reduced ? { duration: 0.14 } : SPRINGS.snappy}
-          >
-            <div
-              className="ms-drag"
-              onPointerDown={(e) => dragControls.start(e)}
-            >
-              <div className="ms-grab"><div className="ms-pill" /></div>
-              <div className="ms-head">
-                <span className="ms-ico">
-                  <topic.Icon size={16} aria-hidden="true" />
-                </span>
-                <div className="ms-ttl">
-                  <div className="ms-ttl-top">
-                    <h2>{topic.title}</h2>
-                    <span className="ms-tag">{topic.tag}</span>
-                  </div>
-                </div>
-                <span className="ms-live-pill" aria-label="Replies within 24 hours">
-                  <span className="cm-live" />
-                  <span>&lt;24h</span>
-                </span>
-                <motion.button
-                  whileHover={reduced ? undefined : { scale: 1.07 }}
-                  whileTap={reduced ? undefined : { scale: 0.9 }}
-                  type="button"
-                  className="ms-x"
-                  aria-label="Close"
-                  onClick={onClose}
-                  onPointerDown={(e) => e.stopPropagation()}
-                >
-                  <X size={14} aria-hidden="true" />
-                </motion.button>
-              </div>
-            </div>
-
-            <AnimatePresence mode="wait">
-              {status === "sent" ? (
-                <motion.div
-                  key="done"
-                  className="ms-done"
-                  role="status"
-                  initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 6 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.96 }}
-                  transition={{ type: "spring", stiffness: 390, damping: 28 }}
-                >
-                  <motion.div
-                    className="ms-done-icon"
-                    aria-hidden="true"
-                    initial={reduced ? false : { scale: 0.65, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 460, damping: 22, delay: 0.05 }}
-                  >
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                      <motion.path
-                        d="M5 13l4.5 4.5L19 7"
-                        initial={reduced ? false : { pathLength: 0 }}
-                        animate={{ pathLength: 1 }}
-                        transition={{ duration: 0.34, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-                      />
-                    </svg>
-                  </motion.div>
-                  <h3>Message delivered!</h3>
-                  <p>
-                    Thanks for reaching out regarding <strong>{topic.title}</strong>.
-                    I&apos;ll reply within 24 hours.
-                  </p>
-                  <div className="ms-done-actions">
-                    <motion.button
-                      whileTap={reduced ? undefined : { scale: 0.97 }}
-                      type="button"
-                      className="ms-btn-ghost"
-                      onClick={resetForm}
-                    >
-                      Send another
-                    </motion.button>
-                    <motion.button
-                      whileTap={reduced ? undefined : { scale: 0.97 }}
-                      type="button"
-                      className="ms-btn-primary"
-                      onClick={onClose}
-                    >
-                      Done
-                    </motion.button>
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.form
-                  key="form"
-                  className="ms-form"
-                  onSubmit={submit}
-                  noValidate
-                  initial={reduced ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.18, delay: 0.04, ease: "easeOut" }}
-                >
-                  <motion.div
-                    className="ms-body"
-                    animate={shaking ? { x: [0, -5, 5, -3, 3, 0] } : { x: 0 }}
-                    transition={{ duration: 0.28 }}
-                  >
-                    {topic.extra ? (
-                      <div className="ms-row">
-                        <Field id="ms-name" label="Your name" required error={tried && errors.name}>
-                          <input
-                            id="ms-name"
-                            value={form.name}
-                            onChange={set("name")}
-                            autoComplete="name"
-                            placeholder="Your name"
-                            aria-invalid={!!(tried && errors.name)}
-                          />
-                        </Field>
-
-                        <Field
-                          id="ms-extra"
-                          label={topic.extra.label}
-                          aside={<span className="ms-opt">Optional</span>}
-                        >
-                          <input
-                            id="ms-extra"
-                            value={form.extra}
-                            onChange={set("extra")}
-                            placeholder={topic.extra.placeholder}
-                          />
-                        </Field>
-                      </div>
-                    ) : (
-                      <Field id="ms-name" label="Your name" required error={tried && errors.name}>
-                        <input
-                          id="ms-name"
-                          value={form.name}
-                          onChange={set("name")}
-                          autoComplete="name"
-                          placeholder="Your name"
-                          aria-invalid={!!(tried && errors.name)}
-                        />
-                      </Field>
-                    )}
-
-                    <Field id="ms-email" label="Email address" required error={tried && errors.email}>
-                      <EmailDomainSuggest
-                        id="ms-email"
-                        name="email"
-                        value={form.email}
-                        onChange={set("email")}
-                        placeholder="you@example.com"
-                        className={tried && errors.email ? "ms-input-err" : ""}
-                        aria-invalid={!!(tried && errors.email)}
-                      />
-                    </Field>
-
-                    <Field
-                      id="ms-msg"
-                      label="Message"
-                      required
-                      aside={<CharacterCounter currentLength={form.message.length} maxLength={MAX} />}
-                      error={tried && errors.message}
-                    >
-                      <textarea
-                        id="ms-msg"
-                        rows={2}
-                        maxLength={MAX}
-                        value={form.message}
-                        onChange={set("message")}
-                        placeholder={topic.placeholder}
-                        aria-invalid={!!(tried && errors.message)}
-                      />
-                    </Field>
-
-                    <div className="ms-prompts" role="group" aria-label="Message starters">
-                      {topic.starters.map((s) => {
-                        const used = form.message.includes(s.text);
-                        return (
-                          <motion.button
-                            key={s.label}
-                            type="button"
-                            className={used ? "used" : ""}
-                            whileTap={reduced ? undefined : { scale: 0.94 }}
-                            onClick={() => toggleStarter(s.text)}
-                          >
-                            {used ? <Check size={10} aria-hidden="true" /> : <Plus size={10} aria-hidden="true" />}
-                            <span>{s.label}</span>
-                          </motion.button>
-                        );
-                      })}
-                    </div>
-                  </motion.div>
-
-                  <footer className="ms-foot">
-                    {status === "error" && <p className="ms-err" role="alert">{errMsg}</p>}
-                    <div className="ms-foot-bar">
-                      <span className="ms-foot-hint">
-                        <ShieldCheck size={12} aria-hidden="true" />
-                        <span>Direct &amp; private</span>
-                      </span>
-                      <motion.button
-                        whileHover={reduced || status === "sending" ? undefined : { scale: 1.02 }}
-                        whileTap={reduced || status === "sending" ? undefined : { scale: 0.96 }}
-                        type="submit"
-                        className="ms-send"
-                        disabled={status === "sending"}
-                      >
-                        {status === "sending" ? (
-                          <>
-                            <span className="ms-spin" aria-hidden="true" />
-                            <span>Sending...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Send size={12.5} aria-hidden="true" />
-                            <span>Send message</span>
-                            <ArrowRight size={12.5} className="ms-send-arr" aria-hidden="true" />
-                          </>
-                        )}
-                      </motion.button>
-                    </div>
-                  </footer>
-                </motion.form>
-              )}
-            </AnimatePresence>
-          </motion.section>
-        </>
-      )}
-    </AnimatePresence>
-  );
-
-  if (!mounted || typeof document === "undefined") return null;
-  return createPortal(sheetContent, document.body);
-}
+const SHEET_TYPE = {
+  hiring: "hiring",
+  collab: "collab",
+  freelance: "freelance",
+  hi: "hello",
+};
 
 function useIsCompactPhone(max = 767) {
   const [compact, setCompact] = useState(
@@ -558,8 +146,7 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
   const reduced = useReducedMotion();
   const isCompactPhone = useIsCompactPhone(767);
   const [selected, setSelected] = useState(null);
-  const [lastTopic, setLastTopic] = useState(null);
-  const [isMessageSheetOpen, setIsMessageSheetOpen] = useState(false);
+  const [sheetType, setSheetType] = useState(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copyToast, setCopyToast] = useState("");
   const copiedTimerRef = useRef(null);
@@ -578,8 +165,7 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
     const match = TOPICS.find((t) => t.deskId === requestedDesk || t.key === requestedDesk);
     if (match) {
       setSelected(match.key);
-      setLastTopic(match);
-      setIsMessageSheetOpen(true);
+      setSheetType(SHEET_TYPE[match.key] || "hello");
     }
     onRequestedDeskHandled?.();
   }, [requestedDesk, onRequestedDeskHandled]);
@@ -587,18 +173,32 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
   const openTopic = (t) => {
     haptic.light();
     setSelected(t.key);
-    setLastTopic(t);
-    setIsMessageSheetOpen(true);
+    setSheetType(SHEET_TYPE[t.key] || "hello");
   };
   const chooseTicket = (t) => {
     haptic.light();
     setSelected(t.key);
-    setLastTopic(t);
+    setSheetType(SHEET_TYPE[t.key] || "hello");
   };
-  const close = () => {
-    setIsMessageSheetOpen(false);
+  const close = useCallback(() => {
+    setSheetType(null);
     if (!isCompactPhone) setSelected(null);
-  };
+  }, [isCompactPhone]);
+
+  const handleSheetSend = useCallback(async ({ type, name, extra, email, message }) => {
+    if (!onSend) throw new Error("Sending isn't connected yet.");
+    const match = TOPICS.find((t) => SHEET_TYPE[t.key] === type) || TOPICS[0];
+    await onSend({
+      topic: match.key,
+      topicTitle: match.title,
+      color: match.color,
+      name: name.trim(),
+      email: email.trim(),
+      extraLabel: match.extra?.label || "",
+      extraValue: (extra || "").trim(),
+      message: message.trim(),
+    });
+  }, [onSend]);
 
   const showCopyToast = (message) => {
     setCopyToast(message);
@@ -669,6 +269,9 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
                   value={topic.key}
                   checked={selectedTopic.key === topic.key}
                   onChange={() => chooseTicket(topic)}
+                  onClick={() => {
+                    if (selectedTopic.key === topic.key) openTopic(topic);
+                  }}
                 />
                 <span className="mc-r-card">
                   <span className="mc-r-tile-top">
@@ -785,11 +388,10 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
           </button>
         </div>
 
-        <MessageSheet
-          topic={lastTopic}
-          open={isMessageSheetOpen}
+        <ContactSheet
+          type={sheetType}
           onClose={close}
-          onSend={onSend}
+          onSend={onSend ? handleSheetSend : undefined}
         />
 
         {typeof document !== "undefined" && createPortal(
@@ -956,11 +558,10 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
         <b>View FAQ →</b>
       </motion.button>
 
-      <MessageSheet
-        topic={lastTopic}
-        open={isMessageSheetOpen}
+      <ContactSheet
+        type={sheetType}
         onClose={close}
-        onSend={onSend}
+        onSend={onSend ? handleSheetSend : undefined}
       />
     </div>
   );

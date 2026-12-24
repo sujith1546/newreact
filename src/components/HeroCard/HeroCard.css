@@ -123,18 +123,33 @@
   letter-spacing: -0.02em;
   color: inherit;
 }
-.hc .hc-role { margin-top: 4px; font-size: 15px; line-height: 22px; font-weight: 500; color: inherit; }
+.hc .hc-role {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: inherit;
+}
 .hc .hc-place {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   margin-top: 4px;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
   color: var(--hc-sub);
 }
-.hc .hc-bio { margin-top: 12px; font-size: 15px; line-height: 24px; color: var(--hc-sub); }
-.hc .hc-stack { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; list-style: none; }
+.hc .hc-place svg { flex-shrink: 0; }
+.hc .hc-bio {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--hc-sub);
+  text-wrap: pretty;
+}
+.hc .hc-stack { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; list-style: none; }
 .hc .hc-stack li {
   display: flex;
   align-items: center;

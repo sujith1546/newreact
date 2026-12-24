@@ -7,6 +7,7 @@ import useRealtimeData from '../hooks/useRealtimeData';
 import { useReducedMotion } from '../styles/motion';
 import { useIsMobile } from '../context/ViewportContext';
 import MobileProjects from './MobileProjects';
+import { getProjectCaseStudy } from '../data/projectBlueprints';
 import haptic from '../lib/haptics';
 
 // Modular Sub-Components
@@ -372,6 +373,16 @@ export default function Projects({ embedMode = false }) {
             ? project.tags.split(',').map((t) => t.trim()).filter(Boolean)
             : [];
 
+      const caseStudy = getProjectCaseStudy(project);
+      const steps = Array.isArray(caseStudy?.pipeline) && caseStudy.pipeline.length > 0
+        ? caseStudy.pipeline
+        : Array.isArray(caseStudy?.architecture)
+          ? caseStudy.architecture.map((layer) => ({
+            name: layer.shortName || layer.title,
+            note: layer.body || '',
+          }))
+          : [];
+
       return {
         id: project.id,
         title: project.title || '',
@@ -381,6 +392,7 @@ export default function Projects({ embedMode = false }) {
         unit,
         description: project.description || project.tagline || '',
         tags,
+        steps,
         raw: project,
       };
     });
