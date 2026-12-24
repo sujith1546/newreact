@@ -1,0 +1,34 @@
+.stats-band {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-block: 1px solid var(--border, #e4e4e7);
+  background: var(--mob-surface-1, var(--surface-1, #ffffff));
+  color: var(--mob-ink, var(--text-primary, #111114));
+}
+
+.stats-band div {
+  display: flex;
+  flex-direction: column-reverse; /* number on top, label below */
+  align-items: center;
+  gap: 2px;
+  padding: 16px 4px;
+}
+
+.stats-band div + div {
+  border-left: 1px solid var(--border, #e4e4e7);
+}
+
+.stats-band dd {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.stats-band dt {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mob-ink-2, var(--text-secondary, #5c5c66));
+}

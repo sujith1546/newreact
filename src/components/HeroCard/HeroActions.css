@@ -1,0 +1,96 @@
+.ha {
+  --ha-card: var(--mob-surface-1, var(--surface-1, #ffffff));
+  --ha-ink: var(--mob-ink, var(--text-primary, #111114));
+  --ha-sub: var(--mob-ink-2, var(--text-secondary, #5c5c66));
+  --ha-line: var(--border, #e4e4e7);
+  --ha-tint: color-mix(in srgb, var(--ha-ink) 3%, var(--ha-card));
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 24px;
+  background: var(--ha-card);
+  color: var(--ha-ink);
+}
+.ha *, .ha *::before, .ha *::after { box-sizing: border-box; }
+.ha button, .ha a { font-family: inherit; cursor: pointer; }
+.ha a:focus-visible, .ha button:focus-visible {
+  outline: 2px solid var(--ha-ink);
+  outline-offset: 2px;
+}
+
+.ha-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 44px;
+  gap: 8px;
+}
+.ha .ha-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--ha-line);
+  border-radius: 10px;
+  background: var(--ha-card);
+  color: var(--ha-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.ha .ha-primary {
+  justify-content: space-between;
+  padding: 0 8px 0 14px;
+  border-color: var(--ha-ink);
+  background: var(--ha-ink);
+  color: var(--ha-card);
+}
+.ha .ha-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--ha-card);
+  color: var(--ha-ink);
+}
+.ha .ha-ai { border-color: var(--ha-ink); background: var(--ha-tint); }
+
+.ha-email {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ha-line);
+  border-radius: 10px;
+}
+.ha-email > svg { flex-shrink: 0; }
+.ha .ha-address {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ha-sub);
+}
+.ha .ha-copy {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 70px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ha-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ha .ha-copy span { color: inherit; }

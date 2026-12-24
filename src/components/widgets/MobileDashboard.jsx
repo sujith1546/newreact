@@ -16,7 +16,12 @@ export default function MobileDashboard({ onNavClick }) {
       `}</style>
 
       <div className="hd-root">
-        <HeroCard photo="/IMG_0322.jpg" projectsId="projects" />
+        <HeroCard
+          photo="/IMG_0322.jpg"
+          resumeUrl="/resume.pdf"
+          projectsId="projects"
+          onAskAI={() => window.dispatchEvent(new CustomEvent('open-chatbot'))}
+        />
 
         <CoreArchitectureStack onSelectSection={onNavClick} />
       </div>
