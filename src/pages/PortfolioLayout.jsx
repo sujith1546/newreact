@@ -35,6 +35,7 @@ const MobileLiveMetricsSheet = lazy(() => import('../components/mobile/MobileLiv
 const MobileAIRuntimeSheet = lazy(() => import('../components/mobile/MobileAIRuntimeSheet'));
 const AdvancedProfile = lazy(() => import('../components/widgets/AdvancedProfile'));
 const MobileStatusPanel = lazy(() => import('../components/widgets/MobileStatusPanel'));
+const ResumeQuickLook = lazy(() => import('../components/widgets/ResumeQuickLook'));
 
 import Home from './Home';
 const About = lazy(() => import('./About'));
@@ -51,6 +52,7 @@ import DisabledModuleGate from '../components/common/DisabledModuleGate';
 import useModuleStatus from '../hooks/useModuleStatus';
 import { useTheme } from '../context/ThemeContext';
 import { usePersona } from '../context/PersonaContext';
+import { useIsland } from '../context/IslandContext';
 import { trackPageView } from '../lib/analyticsTracker';
 import MobileContinuousFeed from '../components/mobile/MobileContinuousFeed';
 import ViewSwitchVeil from '../components/common/ViewSwitchVeil';
@@ -291,6 +293,7 @@ export default function PortfolioLayout() {
   const [isSecurityPostureOpen, setIsSecurityPostureOpen] = useState(false);
   const [isPlatformStackOpen, setIsPlatformStackOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isMobileResumeOpen, setIsMobileResumeOpen] = useState(false);
 
   const mountStatus = useStickyOpen(isStatusOpen);
   const mountNavDrawer = useStickyOpen(isNavDrawerOpen);
@@ -311,6 +314,7 @@ export default function PortfolioLayout() {
   });
 
   const mobileUtilities = useMobilePortfolioUtilities();
+  const { triggerIsland } = useIsland();
   const { playSound } = useTheme();
   const [slideDirection, setSlideDirection] = useState(0);
   const [isNavActive, setIsNavActive] = useState(false);
@@ -571,6 +575,7 @@ export default function PortfolioLayout() {
       setIsSecurityPostureOpen(false);
       setIsPlatformStackOpen(false);
       setIsProfileOpen(false);
+      setIsMobileResumeOpen(false);
       window.dispatchEvent(new CustomEvent('viewport-mode-switching'));
     };
 
@@ -925,6 +930,9 @@ export default function PortfolioLayout() {
     const onOpenSecurityPosture = () => setIsSecurityPostureOpen(true);
     const onOpenPlatformStack = () => setIsPlatformStackOpen(true);
     const onOpenProfile = () => setIsProfileOpen(true);
+    const onOpenResume = () => {
+      if (isMobileRef.current) setIsMobileResumeOpen(true);
+    };
 
     window.addEventListener('navigate-section', onNavigate);
     window.addEventListener('open-mobile-nav', onOpenNav);
@@ -935,6 +943,7 @@ export default function PortfolioLayout() {
     window.addEventListener('open-security-posture', onOpenSecurityPosture);
     window.addEventListener('open-platform-stack', onOpenPlatformStack);
     window.addEventListener('open-mobile-profile', onOpenProfile);
+    window.addEventListener('open-resume', onOpenResume);
     return () => {
       window.removeEventListener('navigate-section', onNavigate);
       window.removeEventListener('open-mobile-nav', onOpenNav);
@@ -945,6 +954,7 @@ export default function PortfolioLayout() {
       window.removeEventListener('open-security-posture', onOpenSecurityPosture);
       window.removeEventListener('open-platform-stack', onOpenPlatformStack);
       window.removeEventListener('open-mobile-profile', onOpenProfile);
+      window.removeEventListener('open-resume', onOpenResume);
     };
   }, []);
 
@@ -1512,6 +1522,42 @@ export default function PortfolioLayout() {
                 return;
               }
               handleNavClick(target);
+            }}
+          />
+        )}
+        {isMobile && isMobileResumeOpen && (
+          <ResumeQuickLook
+            fileUrl="/resume.pdf"
+            fileName="Thota_Sujith_Resume.pdf"
+            onClose={() => setIsMobileResumeOpen(false)}
+            onDownload={() => {
+              const link = document.createElement('a');
+              link.href = '/resume.pdf';
+              link.download = 'Thota_Sujith_Resume.pdf';
+              document.body.appendChild(link);
+              link.click();
+              link.parentNode?.removeChild(link);
+              triggerIsland?.({
+                title: 'Download Started',
+                subtitle: 'Thota_Sujith_Resume.pdf',
+                color: '#10b981',
+                duration: 2400,
+              });
+            }}
+            onShare={async () => {
+              try {
+                const res = await fetch('/resume.pdf');
+                const blob = await res.blob();
+                const file = new File([blob], 'Thota_Sujith_Resume.pdf', { type: 'application/pdf' });
+                if (navigator.canShare?.({ files: [file] })) {
+                  await navigator.share({ files: [file], title: 'Sujith Thota - Resume', text: "Hi! Here's my resume." });
+                  return;
+                }
+              } catch {
+                // Fall back to WhatsApp share URL
+              }
+              const resumeUrl = `${window.location.origin}/resume.pdf`;
+              window.open(`https://wa.me/?text=${encodeURIComponent(`Hi! Here's my resume: ${resumeUrl}`)}`, '_blank');
             }}
           />
         )}

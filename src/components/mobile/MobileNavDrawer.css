@@ -261,8 +261,8 @@
 }
 
 .mnd-sync-btn {
-  min-height: 28px;
-  padding: 0 9px;
+  min-height: 36px;
+  padding: 0 11px;
   border-radius: var(--r-pill, 9999px);
   border: 1px solid var(--mob-line-strong);
   background: var(--mob-surface-1);
@@ -510,12 +510,10 @@
   position: absolute;
   inset: 0;
   width: 55%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.34) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.34) 50%,
+      transparent 100%);
   transform: translate3d(-140%, 0, 0) skewX(-18deg);
   pointer-events: none;
 }
@@ -530,8 +528,13 @@
 }
 
 @keyframes mnd-cta-sheen {
-  from { transform: translate3d(-140%, 0, 0) skewX(-18deg); }
-  to { transform: translate3d(280%, 0, 0) skewX(-18deg); }
+  from {
+    transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  }
+
+  to {
+    transform: translate3d(280%, 0, 0) skewX(-18deg);
+  }
 }
 
 .mnd-cta-ico {
@@ -575,6 +578,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .mnd-drawer-cta,
   .mnd-cta-mail,
   .mnd-cta-send,
@@ -959,6 +963,18 @@
   color: var(--mob-ink);
 }
 
+@keyframes mgh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .mgh-spin {
-  animation: mcf-spin 0.8s linear infinite;
+  animation: mgh-spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mgh-spin {
+    animation: none;
+  }
 }

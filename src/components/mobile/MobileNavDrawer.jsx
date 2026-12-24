@@ -61,6 +61,7 @@ export default function MobileNavDrawer({
   const [liveSection, setLiveSection] = useState(activeSection);
   const [ctaLaunching, setCtaLaunching] = useState(false);
   const ctaTimerRef = useRef(null);
+  const eventTimerRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -69,7 +70,10 @@ export default function MobileNavDrawer({
     }
   }, [isOpen]);
 
-  useEffect(() => () => clearTimeout(ctaTimerRef.current), []);
+  useEffect(() => () => {
+    clearTimeout(ctaTimerRef.current);
+    clearTimeout(eventTimerRef.current);
+  }, []);
 
   useEffect(() => {
     setLiveSection(activeSection);
@@ -111,9 +115,28 @@ export default function MobileNavDrawer({
   const runCustomEvent = (eventName) => {
     haptic.light();
     onClose();
-    setTimeout(() => {
+    clearTimeout(eventTimerRef.current);
+    eventTimerRef.current = setTimeout(() => {
       window.dispatchEvent(new CustomEvent(eventName));
     }, 60);
+  };
+
+  const handleOpenGithub = () => {
+    haptic.light();
+    // Hand off the active drawer history entry to MobileGitHubSheet so Back doesn't need two presses
+    if (typeof window !== 'undefined' && window.history.state?.__sheet?.startsWith?.('mobile-nav-drawer-')) {
+      try {
+        window.history.replaceState(
+          { ...(window.history.state || {}), __sheet: `mobile-github-${Date.now()}` },
+          '',
+          window.location.href
+        );
+      } catch {
+        // Ignore restricted history environments
+      }
+    }
+    onClose();
+    onOpenGithub?.();
   };
 
   if (typeof document === 'undefined') return null;
@@ -157,8 +180,8 @@ export default function MobileNavDrawer({
                       src="/profile_photo.png"
                       alt="Sujith Thota"
                       className="mnd-avatar"
-                      width={40}
-                      height={40}
+                      width={34}
+                      height={34}
                       loading="eager"
                       decoding="sync"
                     />
@@ -209,7 +232,7 @@ export default function MobileNavDrawer({
                       <span className="mnd-sync-sub">
                         {utilities.isOnline
                           ? `Updated ${utilities.lastSyncedLabel}`
-                          : 'Cached copy protected'}
+                          : 'Read-only until reconnected'}
                       </span>
                     </div>
                     <div className="mnd-sync-actions">
@@ -312,11 +335,7 @@ export default function MobileNavDrawer({
                     <button
                       type="button"
                       className="mnd-tool-btn"
-                      onClick={() => {
-                        haptic.light();
-                        onClose();
-                        onOpenGithub?.();
-                      }}
+                      onClick={handleOpenGithub}
                     >
                       <FaGithub size={15} className="mnd-tool-ico" />
                       <span>GitHub Log</span>
@@ -418,9 +437,9 @@ export default function MobileNavDrawer({
                       return;
                     }
                     setCtaLaunching(true);
-                    window.__contactSpotlightUntil = Date.now() + 2800;
                     clearTimeout(ctaTimerRef.current);
                     ctaTimerRef.current = setTimeout(() => {
+                      window.__contactSpotlightUntil = Date.now() + 2800;
                       window.dispatchEvent(new CustomEvent('contact-spotlight'));
                       onClose();
                       onNavigate('contact');
@@ -439,8 +458,8 @@ export default function MobileNavDrawer({
           </m.aside>
           </React.Fragment>
         )}
-      </AnimatePresence>
-    </div>,
+    </AnimatePresence>
+    </div >,
     document.body
   );
 }
