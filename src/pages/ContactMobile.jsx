@@ -149,8 +149,11 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
   const [sheetType, setSheetType] = useState(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copyToast, setCopyToast] = useState("");
+  const [spotlighting, setSpotlighting] = useState(false);
   const copiedTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const spotlightDelayRef = useRef(null);
+  const spotlightEndRef = useRef(null);
   const selectedTopic = TOPICS.find((topic) => topic.key === selected)
     || TOPICS.find((topic) => topic.key === "collab")
     || TOPICS[0];
@@ -158,7 +161,34 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
   useEffect(() => () => {
     clearTimeout(copiedTimerRef.current);
     clearTimeout(toastTimerRef.current);
+    clearTimeout(spotlightDelayRef.current);
+    clearTimeout(spotlightEndRef.current);
   }, []);
+
+  useEffect(() => {
+    if (reduced || typeof window === "undefined") return undefined;
+
+    const triggerSpotlight = (delayMs = 520) => {
+      clearTimeout(spotlightDelayRef.current);
+      clearTimeout(spotlightEndRef.current);
+      spotlightDelayRef.current = setTimeout(() => {
+        window.__contactSpotlightUntil = 0;
+        setSpotlighting(true);
+        spotlightEndRef.current = setTimeout(() => setSpotlighting(false), 980);
+      }, delayMs);
+    };
+
+    if (window.__contactSpotlightUntil > Date.now()) {
+      triggerSpotlight(360);
+    }
+
+    const onSpotlight = () => triggerSpotlight(560);
+    window.addEventListener("contact-spotlight", onSpotlight);
+    return () => {
+      window.removeEventListener("contact-spotlight", onSpotlight);
+      clearTimeout(spotlightDelayRef.current);
+    };
+  }, [reduced]);
 
   useEffect(() => {
     if (!requestedDesk) return;
@@ -293,7 +323,7 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
           </div>
         </div>
 
-        <section className="mc-r-ticket" aria-label={`${selectedTopic.title} contact details`} aria-live="polite">
+        <section className={`mc-r-ticket${spotlighting ? " is-spotlight" : ""}`} aria-label={`${selectedTopic.title} contact details`} aria-live="polite">
           <div className="mc-r-meta">
             <span>{selectedTopic.tag}</span>
             <span className="mc-r-separator" aria-hidden="true" />
@@ -480,7 +510,7 @@ export default function ContactMobile({ onOpenFaq, onSend, requestedDesk, onRequ
               type="button"
               whileTap={reduced ? undefined : PRESS_TAP}
               aria-haspopup="dialog"
-              className={`cm-desk-primary${on ? " on" : ""}`}
+              className={`cm-desk-primary${on ? " on" : ""}${spotlighting ? " is-spotlight" : ""}`}
               style={{ "--c": primaryTopic.color }}
               onClick={() => openTopic(primaryTopic)}
             >

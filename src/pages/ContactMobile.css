@@ -2145,3 +2145,30 @@
     transition: none;
   }
 }
+
+.mc-r-ticket.is-spotlight,
+.cm-desk-primary.is-spotlight {
+  animation: mc-arrival-spotlight 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mc-arrival-spotlight {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16), 0 0 0 0 rgba(37, 99, 235, 0.5);
+  }
+  35% {
+    transform: scale(1.015);
+    box-shadow: 0 16px 36px rgba(37, 99, 235, 0.22), 0 0 0 5px rgba(37, 99, 235, 0.38);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16), 0 0 0 12px rgba(37, 99, 235, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-r-ticket.is-spotlight,
+  .cm-desk-primary.is-spotlight {
+    animation: none;
+  }
+}

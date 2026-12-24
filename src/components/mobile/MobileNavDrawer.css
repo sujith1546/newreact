@@ -338,6 +338,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .mnd-sync-bar,
   .mnd-sync-btn,
   .mnd-sync-fill {
@@ -483,6 +484,8 @@
 
 /* Primary conversion CTA inside drawer */
 .mnd-drawer-cta {
+  position: relative;
+  overflow: hidden;
   margin-top: 2px;
   width: 100%;
   min-height: 46px;
@@ -499,6 +502,89 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.24s ease, filter 0.2s ease;
+}
+
+.mnd-drawer-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  pointer-events: none;
+}
+
+.mnd-drawer-cta.is-launching {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary, #2563eb) 28%, transparent);
+  filter: brightness(1.06);
+}
+
+.mnd-drawer-cta.is-launching::after {
+  animation: mnd-cta-sheen 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes mnd-cta-sheen {
+  from { transform: translate3d(-140%, 0, 0) skewX(-18deg); }
+  to { transform: translate3d(280%, 0, 0) skewX(-18deg); }
+}
+
+.mnd-cta-ico {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mnd-cta-mail,
+.mnd-cta-send {
+  position: absolute;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.mnd-cta-mail {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.mnd-cta-send {
+  opacity: 0;
+  transform: translate3d(-6px, 4px, 0) scale(0.7);
+}
+
+.mnd-drawer-cta.is-launching .mnd-cta-mail {
+  opacity: 0;
+  transform: translate3d(-4px, -2px, 0) scale(0.65);
+}
+
+.mnd-drawer-cta.is-launching .mnd-cta-send {
+  opacity: 1;
+  transform: translate3d(1px, -1px, 0) scale(1.05);
+}
+
+.mnd-cta-label {
+  transition: opacity 0.16s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mnd-drawer-cta,
+  .mnd-cta-mail,
+  .mnd-cta-send,
+  .mnd-cta-label {
+    transition: none;
+  }
+
+  .mnd-drawer-cta.is-launching::after {
+    animation: none;
+  }
 }
 
 /* ── GitHub Sheet Styles ── */
@@ -712,10 +798,21 @@
   color: var(--mob-muted);
 }
 
-.mgh-ico-blue { color: #2563eb; }
-.mgh-ico-amber { color: #f59e0b; }
-.mgh-ico-violet { color: #7c3aed; }
-.mgh-ico-emerald { color: #059669; }
+.mgh-ico-blue {
+  color: #2563eb;
+}
+
+.mgh-ico-amber {
+  color: #f59e0b;
+}
+
+.mgh-ico-violet {
+  color: #7c3aed;
+}
+
+.mgh-ico-emerald {
+  color: #059669;
+}
 
 .mgh-commits-panel,
 .mgh-lang-panel {
