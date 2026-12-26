@@ -1,16 +1,25 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   animate,
   motion,
-  useMotionValueEvent,
-  useMotionValue,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
   useInView,
+  useMotionValue,
+  useMotionValueEvent,
+  useScroll,
+  useTransform,
 } from 'framer-motion';
-import { ArrowUp, Check, CheckCircle2, GraduationCap, MapPin } from 'lucide-react';
+import {
+  ArrowUp,
+  Atom,
+  BookOpen,
+  CheckCircle2,
+  Cpu,
+  Database,
+  FlaskConical,
+  MapPin,
+  Sigma,
+  Sparkles,
+} from 'lucide-react';
 import { useReducedMotion as useAppReducedMotion } from '../../styles/motion';
 import { useSectionInView } from '../../context/SectionVisibilityContext';
 import useDeviceTier from '../../hooks/useDeviceTier';
@@ -20,64 +29,6 @@ import './MobileEducationJourney.css';
 const cn = (...classes) => classes.filter(Boolean).join(' ');
 
 const EASE = [0.22, 1, 0.36, 1];
-const SPRING = { type: 'spring', stiffness: 420, damping: 30 };
-const stagger = { hide: {}, show: { transition: { staggerChildren: 0.06 } } };
-const rise = {
-  hide: { opacity: 0, y: 14 },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.42, ease: EASE },
-  },
-};
-const pop = {
-  hide: { opacity: 0, scale: 0.7 },
-  show: { opacity: 1, scale: 1, transition: SPRING },
-};
-const roll = {
-  hide: { y: '105%' },
-  show: { y: '0%', transition: { duration: 0.5, ease: EASE } },
-};
-
-function RollingText({ text = '' }) {
-  return (
-    <span className="ej-rolling-text">
-      <span className="ej-rolling-character">
-        <motion.span variants={roll} className="ej-rolling-character-inner">
-          {text}
-        </motion.span>
-      </span>
-    </span>
-  );
-}
-
-function CountUp({ value = '', still }) {
-  const ref = useRef(null);
-  const seen = useInView(ref, { once: true, amount: 0.8 });
-  const match = String(value).match(/^(\d+(?:\.(\d+))?)(.*)$/);
-  const target = match ? Number(match[1]) : 0;
-  const places = match?.[2]?.length ?? 0;
-  const count = useMotionValue(still ? target : 0);
-  const shown = useTransform(count, (number) => `${number.toFixed(places)}${match?.[3] ?? ''}`);
-
-  useEffect(() => {
-    if (!seen) return undefined;
-    if (still) {
-      count.set(target);
-      return undefined;
-    }
-
-    const animation = animate(count, target, { duration: 1.4, ease: EASE });
-    return () => animation.stop();
-  }, [seen, still, target, count]);
-
-  return (
-    <span ref={ref} className="ej-tabular-nums">
-      <span className="ej-sr-only">{value}</span>
-      <motion.span aria-hidden="true">{match ? shown : value}</motion.span>
-    </span>
-  );
-}
 
 export const DEFAULT_EDUCATION = [
   {
@@ -174,6 +125,14 @@ function cleanScore(value, type) {
   return score.replace(/\s*(?:GPA|CGPA)\s*$/i, '').replace(/^CGPA\s*:\s*/i, '').trim();
 }
 
+function getNavLabel(stage, graphicType) {
+  if (graphicType === 'foundation') return 'Primary';
+  if (graphicType === 'gpa') return 'Secondary';
+  if (graphicType === 'mpc') return 'Inter';
+  if (graphicType === 'neural') return 'B.Tech';
+  return String(stage || '').split(/\s+/)[0] || '';
+}
+
 function normalizeStage(item, index) {
   const id = String(item.id || '').toLowerCase();
   const stage = item.stage || item.title || `Education stage ${index + 1}`;
@@ -251,6 +210,7 @@ function normalizeStage(item, index) {
     shortYear,
     period: period || DEFAULT_EDUCATION[index]?.period || shortYear,
     stage,
+    navLabel: getNavLabel(stage, graphicType),
     institution: item.institution || '',
     location: item.location || '',
     result,
@@ -263,234 +223,258 @@ function normalizeStage(item, index) {
   };
 }
 
-function StageGraphic({ type, isDark, still, pauseAmbient = false }) {
-  const main = 'var(--ej-accent-strong)';
-  const muted = 'var(--ej-line-strong)';
-  const label = 'var(--ej-muted)';
-  const hole = 'var(--ej-surface)';
-  const text = (x, y, value, props = {}) => (
-    <text
-      x={x}
-      y={y}
-      fill={label}
-      fontSize="11"
-      fontFamily="ui-monospace, monospace"
-      {...props}
-    >
-      {value}
-    </text>
+function CountUp({ value = '', still }) {
+  const ref = useRef(null);
+  const seen = useInView(ref, { once: true, amount: 0.8 });
+  const match = String(value).match(/^(\d+(?:\.(\d+))?)(.*)$/);
+  const target = match ? Number(match[1]) : 0;
+  const places = match?.[2]?.length ?? 0;
+  const count = useMotionValue(still ? target : 0);
+  const shown = useTransform(count, (number) => `${number.toFixed(places)}${match?.[3] ?? ''}`);
+
+  useEffect(() => {
+    if (!seen) return undefined;
+    if (still) {
+      count.set(target);
+      return undefined;
+    }
+
+    const animation = animate(count, target, { duration: 1.2, ease: EASE });
+    return () => animation.stop();
+  }, [seen, still, target, count]);
+
+  return (
+    <span ref={ref}>
+      <span className="ej-sr-only">{value}</span>
+      <motion.span aria-hidden="true">{match ? shown : value}</motion.span>
+    </span>
   );
-  const draw = {
-    initial: still ? false : { pathLength: 0 },
-    whileInView: { pathLength: 1 },
-    viewport: { once: true },
-    transition: { duration: still ? 0 : 1.1, ease: EASE },
-  };
-  const land = (delay) => ({
-    initial: still ? false : { scale: 0, opacity: 0 },
-    whileInView: { scale: 1, opacity: 1 },
-    viewport: { once: true },
-    transition: still ? { duration: 0 } : { ...SPRING, delay },
-  });
-  let art = null;
+}
+
+const FOUNDATION_GRADES = [
+  { label: 'KG', h: 12 },
+  { label: '1', h: 17 },
+  { label: '2', h: 22 },
+  { label: '3', h: 27 },
+  { label: '4', h: 32 },
+  { label: '5', h: 38 },
+];
+
+const GPA_SUBJECTS = [
+  { label: 'Math', Icon: Sigma },
+  { label: 'Sci', Icon: FlaskConical },
+  { label: 'Eng', Icon: BookOpen },
+];
+
+const MPC_SUBJECTS = [
+  { label: 'Math', Icon: Sigma },
+  { label: 'Phys', Icon: Atom },
+  { label: 'Chem', Icon: FlaskConical },
+];
+
+const NEURAL_FLOW = [
+  { label: 'Data', Icon: Database },
+  { label: 'ML', Icon: Cpu },
+  { label: 'AI', Icon: Sparkles },
+];
+
+function StageVisual({ type, still, pauseAmbient }) {
+  const [flowStep, setFlowStep] = useState(2);
+
+  useEffect(() => {
+    if (type !== 'neural' || pauseAmbient) {
+      setFlowStep(2);
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      setFlowStep((prev) => (prev + 1) % NEURAL_FLOW.length);
+    }, 1400);
+    return () => window.clearInterval(timer);
+  }, [type, pauseAmbient]);
 
   if (type === 'foundation') {
-    art = (
-      <>
-        {['KG', '1', '2', '3', '4', '5'].map((grade, index) => (
-          <g key={grade}>
-            <motion.rect
-              x={14 + index * 50}
-              width="38"
-              rx="5"
-              fill={index === 5 ? main : 'transparent'}
-              stroke={index === 5 ? main : muted}
-              initial={still ? false : { height: 0, y: 70 }}
-              whileInView={{ height: 14 + index * 9, y: 56 - index * 9 }}
-              viewport={{ once: true }}
-              transition={{ duration: still ? 0 : 0.5, delay: index * 0.07 }}
+    return (
+      <ul className="ed-steps" aria-hidden="true">
+        {FOUNDATION_GRADES.map((grade, index) => (
+          <li key={grade.label} className="ed-step">
+            <motion.i
+              style={{ height: grade.h }}
+              initial={still ? false : { scaleY: 0 }}
+              whileInView={{ scaleY: 1 }}
+              viewport={{ once: true, amount: 0.4 }}
+              transition={still ? { duration: 0 } : { duration: 0.45, delay: index * 0.06, ease: EASE }}
             />
-            {text(33 + index * 50, 86, grade, { textAnchor: 'middle' })}
-          </g>
+            <span>{grade.label}</span>
+          </li>
         ))}
-      </>
-    );
-  } else if (type === 'gpa') {
-    art = (
-      <>
-        {[22, 48, 74].map((y) => (
-          <line key={y} x1="14" x2="302" y1={y} y2={y} stroke={muted} strokeDasharray="2 4" />
-        ))}
-        <motion.path
-          d="M14 74C80 72 130 56 188 38S265 22 298 22"
-          stroke={main}
-          strokeWidth="2"
-          strokeLinecap="round"
-          {...draw}
-        />
-        <motion.circle cx="298" cy="22" r="4.5" fill={main} {...land(1)} />
-        {text(14, 92, '2015')}
-        {text(302, 92, '2019 · 10.0', { textAnchor: 'end', fill: main })}
-      </>
-    );
-  } else if (type === 'mpc') {
-    art = (
-      <>
-        <line x1="14" x2="302" y1="74" y2="74" stroke={muted} />
-        <motion.path
-          d="M22 74Q150 -6 296 36"
-          stroke={main}
-          strokeWidth="2"
-          strokeLinecap="round"
-          {...draw}
-        />
-        <motion.circle cx="134" cy="28" r="4.5" fill={hole} stroke={main} strokeWidth="2" {...land(0.45)} />
-        <motion.circle cx="296" cy="36" r="4.5" fill={main} {...land(1)} />
-        {text(134, 92, '1st Year IPE', { textAnchor: 'middle' })}
-        {text(302, 92, '2nd Year', { textAnchor: 'end', fill: main })}
-      </>
-    );
-  } else if (type === 'neural') {
-    const layers = [[18, 44, 70], [14, 34, 54, 74], [26, 62], [44]];
-    const xs = [30, 112, 198, 286];
-    art = (
-      <>
-        {layers.slice(0, -1).map((layer, layerIndex) => (
-          <g key={`edges-${layerIndex}`}>
-            {layer.flatMap((y) => layers[layerIndex + 1].map((nextY) => (
-              <line
-                key={`${y}-${nextY}`}
-                x1={xs[layerIndex]}
-                y1={y}
-                x2={xs[layerIndex + 1]}
-                y2={nextY}
-                stroke={muted}
-                strokeWidth="0.8"
-              />
-            )))}
-          </g>
-        ))}
-        {layers.map((layer, layerIndex) => (
-          <g key={`nodes-${layerIndex}`}>
-            {layer.map((y) => (
-              <motion.circle
-                key={`${layerIndex}-${y}`}
-                cx={xs[layerIndex]}
-                cy={y}
-                r={layerIndex === 3 ? 7 : 4}
-                fill={layerIndex === 3 ? main : hole}
-                stroke={main}
-                strokeWidth="1.4"
-                animate={still || pauseAmbient ? undefined : { opacity: [0.4, 1, 0.4] }}
-                transition={{ duration: 2.2, delay: layerIndex * 0.3, repeat: Infinity }}
-              />
-            ))}
-          </g>
-        ))}
-        {!still && !pauseAmbient && (
-          [[18, 34, 26, 44], [44, 54, 62, 44], [70, 14, 26, 44]].map((path, index) => (
-            <motion.circle
-              key={`signal-${index}`}
-              r="2.5"
-              fill={main}
-              initial={{ cx: xs[0], cy: path[0], opacity: 0 }}
-              animate={{ cx: xs, cy: path, opacity: [0, 1, 1, 0] }}
-              transition={{ duration: 1.8, delay: index * 0.6, repeat: Infinity, ease: 'linear' }}
-            />
-          ))
-        )}
-        {text(30, 92, 'Data', { textAnchor: 'middle' })}
-        {text(155, 92, 'ML · Deep Learning', { textAnchor: 'middle' })}
-        {text(286, 92, 'AI', { textAnchor: 'middle' })}
-      </>
+      </ul>
     );
   }
 
-  if (!art) return null;
+  if (type === 'gpa' || type === 'mpc') {
+    const subjects = type === 'gpa' ? GPA_SUBJECTS : MPC_SUBJECTS;
+    return (
+      <ul className="ed-subjects" aria-hidden="true">
+        {subjects.map(({ label, Icon }) => (
+          <li key={label}>
+            <i>
+              <Icon size={16} strokeWidth={2} />
+            </i>
+            <span>{label}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (type === 'neural') {
+    return (
+      <ul className="ed-flow" aria-hidden="true">
+        {NEURAL_FLOW.map(({ label, Icon }, index) => {
+          const isLit = flowStep === index;
+          return (
+            <li key={label}>
+              <i>
+                <Icon size={16} strokeWidth={2} />
+                <motion.b
+                  initial={false}
+                  animate={{ opacity: isLit ? 1 : 0, scale: isLit ? 1 : 0.86 }}
+                  transition={still ? { duration: 0 } : { duration: 0.28, ease: EASE }}
+                >
+                  <Icon size={16} strokeWidth={2} />
+                </motion.b>
+              </i>
+              <span>{label}</span>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  return null;
+}
+
+function NavSegment({ item, index, total, active, progress, still, onJump }) {
+  const start = index / Math.max(1, total);
+  const end = (index + 1) / Math.max(1, total);
+  const segFill = useTransform(progress, [start, end], [0, 1], { clamp: true });
+
   return (
-    <div className={cn('ej-graphic', isDark ? 'is-dark' : 'is-light')}>
-      <svg viewBox="0 0 316 98" fill="none" aria-hidden="true">
-        {art}
-      </svg>
-    </div>
+    <button
+      type="button"
+      className={active === index ? 'is-active' : undefined}
+      aria-current={active === index ? 'step' : undefined}
+      aria-label={`Jump to ${item.stage}, ${item.shortYear}`}
+      onClick={() => onJump(index)}
+    >
+      <i aria-hidden="true">
+        <motion.em
+          style={still ? { scaleX: index <= active ? 1 : 0 } : { scaleX: segFill }}
+        />
+      </i>
+      <b>{item.shortYear}</b>
+      <span>{item.navLabel}</span>
+    </button>
   );
 }
 
-function MilestoneNode({ threshold, progress, isDark, still, nodeRef }) {
-  const on = useTransform(
+function StageCard({
+  item,
+  index,
+  total,
+  progress,
+  still,
+  pauseAmbient,
+  flatMode,
+}) {
+  const isLast = index >= total - 1;
+  const coverStart = (index + 0.15) / Math.max(1, total);
+  const coverEnd = (index + 1) / Math.max(1, total);
+  const targetScale = 1 - Math.min(0.06, (total - 1 - index) * 0.018);
+
+  const scale = useTransform(
     progress,
-    [Math.max(-0.02, threshold - 0.04), threshold + 0.005],
-    [0, 1]
+    [coverStart, coverEnd],
+    [1, isLast ? 1 : targetScale],
+    { clamp: true }
   );
-  const ringScale = useTransform(on, [0, 1], [1, 2.4]);
-  const ringOpacity = useTransform(on, [0, 0.5, 1], [0, 0.55, 0]);
-  const lineOpacity = useTransform(on, [0, 1], [0.2, 1]);
+  const veilOpacity = useTransform(
+    progress,
+    [coverStart, coverEnd],
+    [0, isLast ? 0 : 0.45],
+    { clamp: true }
+  );
+
+  const motionStyle = still || flatMode || isLast ? undefined : { scale };
 
   return (
-    <div ref={nodeRef} className={cn('ej-node', isDark ? 'is-dark' : 'is-light')} aria-hidden="true">
-      <motion.span
-        className="ej-node-connector"
-        style={still ? undefined : { opacity: lineOpacity }}
-      />
-      {!still && (
+    <motion.article
+      className="ed-card"
+      data-kind={item.graphicType}
+      style={{ '--i': index, ...motionStyle }}
+    >
+      <div className="ed-body">
+        <div className="ed-meta">
+          <span>{item.stage}</span>
+          <span>{item.period}</span>
+        </div>
+
+        <h3>{item.institution}</h3>
+
+        {item.location && (
+          <p className="ed-place">
+            <MapPin size={13} aria-hidden="true" />
+            <span>{item.location}</span>
+          </p>
+        )}
+
+        <div className="ed-score">
+          <div>
+            <div className="ed-result">
+              <CountUp value={item.result} still={still} />
+            </div>
+            {item.highlight && <p className="ed-highlight">{item.highlight}</p>}
+            {item.status && (
+              <p className="ed-status">
+                <CheckCircle2 size={13} aria-hidden="true" />
+                <span>{item.status}</span>
+              </p>
+            )}
+          </div>
+          <StageVisual type={item.graphicType} still={still} pauseAmbient={pauseAmbient} />
+        </div>
+
+        {item.description && <p className="ed-description">{item.description}</p>}
+
+        {item.checkpoints?.length > 0 && (
+          <ol className="ed-checkpoints">
+            {item.checkpoints.map((checkpoint, cpIndex) => (
+              <li key={checkpoint.label}>
+                <b>{cpIndex + 1}</b>
+                <span>{checkpoint.label}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {item.tags?.length > 0 && (
+          <ul className="ed-tags">
+            {item.tags.map((tag) => (
+              <li key={tag}>{tag}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {!isLast && !flatMode && (
         <motion.span
-          className="ej-node-pulse"
-          style={{ scale: ringScale, opacity: ringOpacity }}
+          className="ed-veil"
+          aria-hidden="true"
+          style={{ opacity: still ? 0 : veilOpacity }}
         />
       )}
-      <span className="ej-node-ring">
-        <motion.span
-          className="ej-node-core"
-          style={still ? undefined : { scale: on, opacity: on }}
-        />
-      </span>
-    </div>
-  );
-}
-
-function ProgressRing({ progress }) {
-  const still = useReducedMotion();
-  const fill = useTransform(progress, [0, 1], [0, 1]);
-  const [done, setDone] = useState(false);
-  useMotionValueEvent(progress, 'change', (value) => setDone(value >= 0.99));
-  const Icon = done ? Check : GraduationCap;
-
-  return (
-    <div aria-hidden="true" className="ej-progress-ring relative h-10 w-10 shrink-0">
-      <svg
-        viewBox="0 0 40 40"
-        className="ej-progress-ring-svg h-full w-full -rotate-90"
-        fill="none"
-        stroke="currentColor"
-      >
-        <circle cx="20" cy="20" r="17" strokeWidth="2.5" opacity="0.15" />
-        <motion.circle
-          cx="20"
-          cy="20"
-          r="17"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          style={{ pathLength: fill }}
-        />
-      </svg>
-      {done && !still && (
-        <motion.span
-          className="ej-progress-ring-pulse absolute inset-0 rounded-full border border-current"
-          initial={{ scale: 1, opacity: 0.7 }}
-          animate={{ scale: 1.35, opacity: 0 }}
-          transition={{ duration: 0.7, ease: 'easeOut' }}
-        />
-      )}
-      <motion.span
-        key={done ? 'done' : 'cap'}
-        className="ej-progress-ring-icon absolute inset-0 flex items-center justify-center"
-        initial={still ? false : { scale: 0.3, rotate: -45, opacity: 0 }}
-        animate={{ scale: 1, rotate: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 18 }}
-      >
-        <Icon className="ej-progress-ring-glyph h-[17px] w-[17px]" />
-      </motion.span>
-    </div>
+    </motion.article>
   );
 }
 
@@ -507,276 +491,125 @@ export default function MobileEducationJourney({
     [items]
   );
   const sectionRef = useRef(null);
-  const trackRef = useRef(null);
-  const railRef = useRef(null);
-  const nodeRefs = useRef([]);
-  const itemRefs = useRef([]);
+  const stackRef = useRef(null);
+  const markRefs = useRef([]);
   const still = useAppReducedMotion();
   const sectionVisible = useSectionInView();
   const tier = useDeviceTier();
   const pauseAmbient = still || !sectionVisible || tier === 'low';
-  const pillId = useId();
-  const [spine, setSpine] = useState({ top: 18, height: 1 });
-  const [thresholds, setThresholds] = useState([]);
   const [active, setActive] = useState(0);
-
-  const measure = useCallback(() => {
-    const track = trackRef.current;
-    const nodes = nodeRefs.current.slice(0, data.length).filter(Boolean);
-    if (!track || !nodes.length) return;
-
-    const base = track.getBoundingClientRect().top;
-    const centers = nodes.map((node) => {
-      const rect = node.getBoundingClientRect();
-      return rect.top + rect.height / 2 - base;
-    });
-    const lastStage = itemRefs.current[data.length - 1];
-    const end = lastStage
-      ? lastStage.getBoundingClientRect().bottom - base
-      : centers[centers.length - 1];
-    const height = Math.max(1, end - centers[0]);
-    setSpine({ top: centers[0], height });
-    setThresholds(centers.map((center) => (center - centers[0]) / height));
-  }, [data.length]);
+  const [flatMode, setFlatMode] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-height: 640px)').matches
+  );
 
   useEffect(() => {
-    measure();
-    const track = trackRef.current;
-    if (!track) return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(track);
-    return () => observer.disconnect();
-  }, [measure]);
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(max-height: 640px)');
+    const onChange = (event) => setFlatMode(event.matches);
+    setFlatMode(mq.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
 
   const { scrollYProgress } = useScroll(
     scrollContainerRef
-      ? { container: scrollContainerRef, target: railRef, offset: ['start 41%', 'end 100%'] }
-      : { target: railRef, offset: ['start 41%', 'end 100%'] }
+      ? { container: scrollContainerRef, target: stackRef, offset: ['start 25%', 'end 95%'] }
+      : { target: stackRef, offset: ['start 25%', 'end 95%'] }
   );
-  const smooth = useSpring(scrollYProgress, {
-    stiffness: 150,
-    damping: 28,
-    restDelta: 0.0005,
-  });
-  const progress = still ? scrollYProgress : smooth;
-  const cometY = useTransform(progress, [0, 1], [0, spine.height]);
 
-  useMotionValueEvent(progress, 'change', (value) => {
-    let next = 0;
-    thresholds.forEach((threshold, index) => {
-      if (value >= threshold - 0.04) next = index;
-    });
-    setActive((previous) => (previous === next ? previous : next));
+  useMotionValueEvent(scrollYProgress, 'change', (value) => {
+    const n = data.length;
+    const next = Math.max(0, Math.min(n - 1, Math.floor(value * n)));
+    setActive((prev) => (prev === next ? prev : next));
   });
 
   const behavior = still ? 'auto' : 'smooth';
-  const sub = isDark ? 'ej-sub-dark' : 'ej-sub-light';
-  const hair = isDark ? 'ej-hair-dark' : 'ej-hair-light';
+  const resolvedTop = typeof stickyTop === 'number' ? `${stickyTop}px` : stickyTop;
+
+  const handleJump = (index) => {
+    haptic.light();
+    setActive(index);
+    markRefs.current[index]?.scrollIntoView({ behavior, block: 'start' });
+  };
+
+  const startYear = data[0]?.period.split(/[–-]/)[0]?.trim();
+  const endYear = data[data.length - 1]?.period.split(/[–-]/).slice(-1)[0]?.trim();
 
   return (
     <section
       ref={sectionRef}
-      className={cn('ej-wrap', isDark ? 'is-dark' : 'is-light', className)}
+      className={cn('ed', isDark ? 'is-dark' : 'is-light', className)}
+      style={{ '--ed-top': resolvedTop }}
       aria-label="Education journey"
     >
       {!embedMode && (
-        <motion.header
-          variants={stagger}
-          initial={still ? 'show' : 'hide'}
-          animate="show"
-          className="ej-header"
-        >
-          <h2><RollingText text="Education Journey" /></h2>
-          <motion.p variants={rise} className={sub}>
-            {data[0]?.period.split(/[–-]/)[0]?.trim()} to {data[data.length - 1]?.period.split(/[–-]/).slice(-1)[0]?.trim()},
-            {' '}from Thummalapenta to a B.Tech in CSE at VIT University.
-          </motion.p>
-        </motion.header>
+        <header className="ed-header">
+          <h2>Education Journey</h2>
+          <p>
+            {startYear} to {endYear}, from Thummalapenta to a B.Tech in CSE at VIT University.
+          </p>
+        </header>
       )}
 
-      <motion.nav
-        layoutRoot
-        aria-label="Education stages"
-        style={{ top: typeof stickyTop === 'number' ? `${stickyTop}px` : stickyTop }}
-        className={cn('ej-nav', isDark ? 'is-dark' : 'is-light')}
-      >
-        <div
-          className="ej-nav-inner"
-          style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr)) 44px` }}
-        >
-          {data.map((item, index) => (
-            <motion.button
-              key={item.id}
-              type="button"
-              aria-current={active === index ? 'step' : undefined}
-              aria-label={`Jump to ${item.stage}, ${item.shortYear}`}
-              initial={still ? 'show' : 'hide'}
-              animate="show"
-              whileTap={still ? undefined : { scale: 0.9 }}
-              onClick={() => {
-                haptic.light();
-                itemRefs.current[index]?.scrollIntoView({ behavior, block: 'start' });
-              }}
-              className={cn('ej-year-button', active === index && 'is-active')}
-            >
-              <span className="ej-year-label">
-                {active === index && <span className="ej-year-pill" />}
-                <span className={cn('ej-year-text', active === index && 'is-active')}>
-                  {item.shortYear}
-                </span>
-              </span>
-            </motion.button>
-          ))}
-          <ProgressRing progress={progress} />
-        </div>
-        <div className={cn('ej-progress-track', hair)}>
-          <motion.div
-            style={{ scaleX: progress }}
-            className={cn('ej-progress-fill', isDark ? 'is-dark' : 'is-light')}
+      <nav className="ed-nav" aria-label="Education stages">
+        {data.map((item, index) => (
+          <NavSegment
+            key={item.id}
+            item={item}
+            index={index}
+            total={data.length}
+            active={active}
+            progress={scrollYProgress}
+            still={still}
+            onJump={handleJump}
           />
-        </div>
-      </motion.nav>
+        ))}
+      </nav>
 
-      <div className="ej-content">
-        <div ref={trackRef} className="ej-track">
-          <span
-            ref={railRef}
-            aria-hidden="true"
-            style={{ top: spine.top, height: spine.height }}
-            className={cn('ej-rail', isDark ? 'is-dark' : 'is-light')}
-          />
-          <motion.span
-            aria-hidden="true"
-            style={{ top: spine.top, height: spine.height, scaleY: progress }}
-            className={cn('ej-rail-glow', isDark ? 'is-dark' : 'is-light')}
-          />
-          <motion.span
-            aria-hidden="true"
-            style={{ top: spine.top, height: spine.height, scaleY: progress }}
-            className={cn('ej-rail-active', isDark ? 'is-dark' : 'is-light')}
-          />
-          {!still && (
-            <motion.span
+      <div ref={stackRef} className="ed-stack" style={{ '--n': data.length }}>
+        {data.map((item, index) => (
+          <React.Fragment key={item.id}>
+            <span
+              className="ed-mark"
+              ref={(el) => { markRefs.current[index] = el; }}
+              style={{ '--i': index }}
               aria-hidden="true"
-              style={{ top: spine.top, y: cometY }}
-              className={cn('ej-comet', isDark ? 'is-dark' : 'is-light')}
-            >
-              <span />
-            </motion.span>
-          )}
+            />
+            <StageCard
+              item={item}
+              index={index}
+              total={data.length}
+              progress={scrollYProgress}
+              still={still}
+              pauseAmbient={pauseAmbient}
+              flatMode={flatMode}
+            />
+          </React.Fragment>
+        ))}
+      </div>
 
-          <ol className="ej-stage-list">
-            {data.map((item, index) => {
-              return (
-                <li
-                  key={item.id}
-                  ref={(element) => { itemRefs.current[index] = element; }}
-                  style={{ scrollMarginTop: `${Number(stickyTop) + 112}px` }}
-                  className="ej-stage"
-                >
-                  <MilestoneNode
-                    threshold={thresholds[index] ?? index / Math.max(1, data.length - 1)}
-                    progress={progress}
-                    isDark={isDark}
-                    still={still}
-                    nodeRef={(element) => { nodeRefs.current[index] = element; }}
-                  />
-                  <motion.article
-                    variants={stagger}
-                    initial={still ? 'show' : 'hide'}
-                    whileInView="show"
-                    viewport={{ once: true, amount: 0.15 }}
-                    className="ej-article"
-                  >
-                    <motion.p variants={rise} className="ej-period">
-                      <RollingText text={item.period} />
-                    </motion.p>
-                    <motion.p variants={rise} className={cn('ej-stage-label', sub)}>{item.stage}</motion.p>
-                    <motion.h3 variants={rise} className="ej-institution">{item.institution}</motion.h3>
-                    <motion.p variants={rise} className={cn('ej-location', sub)}>
-                      <motion.span
-                        variants={{
-                          hide: { y: -10, opacity: 0 },
-                          show: {
-                            y: 0,
-                            opacity: 1,
-                            transition: { ...SPRING, damping: 12, delay: 0.2 },
-                          },
-                        }}
-                      >
-                        <MapPin size={14} aria-hidden="true" />
-                      </motion.span>
-                      {item.location}
-                    </motion.p>
-
-                    <motion.div variants={rise} className="ej-result-block">
-                      <p className="ej-result"><CountUp value={item.result} still={still} /></p>
-                      {item.highlight && <p className={cn('ej-highlight', sub)}>{item.highlight}</p>}
-                      {item.status && (
-                        <p className={cn('ej-status', hair)}>
-                          <CheckCircle2 size={14} aria-hidden="true" />
-                          {item.status}
-                        </p>
-                      )}
-                    </motion.div>
-
-                    <motion.div variants={rise}>
-                      <StageGraphic
-                        type={item.graphicType}
-                        isDark={isDark}
-                        still={still}
-                        pauseAmbient={pauseAmbient}
-                      />
-                    </motion.div>
-
-                    <motion.p variants={rise} className={cn('ej-description', sub)}>{item.description}</motion.p>
-
-                    {item.checkpoints?.length > 0 && (
-                      <motion.ol variants={stagger} className={cn('ej-checkpoints', hair)}>
-                        {item.checkpoints.map((checkpoint, checkpointIndex) => (
-                          <motion.li variants={rise} key={checkpoint.label} className="ej-checkpoint">
-                            <motion.span variants={pop} className={cn('ej-checkpoint-number', hair)}>
-                              {checkpointIndex + 1}
-                            </motion.span>
-                            <div>
-                              <p className="ej-checkpoint-label">{checkpoint.label}</p>
-                              <p className={cn('ej-checkpoint-detail', sub)}>{checkpoint.detail}</p>
-                            </div>
-                          </motion.li>
-                        ))}
-                      </motion.ol>
-                    )}
-
-                    {item.tags?.length > 0 && (
-                      <motion.ul variants={stagger} className="ej-tags">
-                        {item.tags.map((tag) => (
-                          <motion.li variants={pop} key={tag} className={cn(hair, sub)}>{tag}</motion.li>
-                        ))}
-                      </motion.ul>
-                    )}
-                  </motion.article>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-
-        <div className="ej-back-top">
-          <motion.button
-            type="button"
-            whileTap={still ? undefined : { scale: 0.94 }}
-            onClick={() => sectionRef.current?.scrollIntoView({ behavior })}
-            className={cn(hair, sub)}
-          >
-            <motion.span
-              animate={still || pauseAmbient ? undefined : { y: [0, -3, 0] }}
-              transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
-            >
-              <ArrowUp size={16} aria-hidden="true" />
-            </motion.span>
-            Back to top
-          </motion.button>
-        </div>
+      <div className="ed-back-wrap">
+        <motion.button
+          type="button"
+          className="ed-back"
+          whileTap={still ? undefined : { scale: 0.96 }}
+          transition={{ duration: 0.14 }}
+          onClick={() => {
+            haptic.light();
+            sectionRef.current?.scrollIntoView({ behavior });
+          }}
+        >
+          <span>Back to top</span>
+          <i aria-hidden="true">
+            <span>
+              <ArrowUp size={13} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+          </i>
+        </motion.button>
       </div>
     </section>
   );

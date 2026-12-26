@@ -178,7 +178,8 @@
 
 .mcf-section--hero > .mcf-section-body,
 .mcf-section[data-section-id="about"] > .mcf-section-body,
-.mcf-section[data-section-id="projects"] > .mcf-section-body {
+.mcf-section[data-section-id="projects"] > .mcf-section-body,
+.mcf-section[data-section-id="education"] > .mcf-section-body {
   padding: 0;
 }
 

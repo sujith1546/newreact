@@ -1864,7 +1864,7 @@ export default function Education({ embedMode = false, scrollContainerRef }) {
               <MobileEducationJourney
                 items={rawEducation?.length ? timelineData : undefined}
                 isDark={theme === 'dark'}
-                stickyTop={0}
+                stickyTop="calc(51px + env(safe-area-inset-top, 0px))"
                 embedMode={embedMode}
                 scrollContainerRef={scrollContainerRef}
               />
