@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "../../lib/supabaseClient";
 import { useTheme } from "../../context/ThemeContext";
 import { logSecurityEvent, logAuditEvent } from "../../lib/auditLogger";
+import { acquireBodyScrollLock } from "../../lib/bodyScrollLock";
 import {
   generateSessionNonce,
   touchLastActive,
@@ -86,13 +87,12 @@ export default function AdminLoginModal({ isOpen, onClose }) {
 
   // Focus trap & scroll lock
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) return undefined;
     const prev = document.activeElement;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScroll = acquireBodyScrollLock();
     setTimeout(() => emailInputRef.current?.focus(), 100);
     return () => {
-      document.body.style.overflow = overflow;
+      releaseScroll();
       prev?.focus?.();
     };
   }, [isOpen]);

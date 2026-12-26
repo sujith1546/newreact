@@ -776,6 +776,7 @@ export default function PortfolioLayout() {
             scheduleTimer(() => {
               if (switchGenRef.current !== gen) return;
               viewSwitchTargetRef.current = null;
+              switchPhaseRef.current = 'idle';
               setViewSwitchTarget(null);
               setRevealPhase('idle');
               setShowParticles(true);

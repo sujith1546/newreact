@@ -13,6 +13,7 @@ import ArchitectureDiagram from './ArchitectureDiagram';
 import SyntaxCodeBlock from './SyntaxCodeBlock';
 import useBottomSheetBehavior from '../../hooks/useBottomSheetBehavior';
 import { SPRINGS, useReducedMotion } from '../../styles/motion';
+import { acquireBodyScrollLock } from '../../lib/bodyScrollLock';
 
 const pipelineIconMap = {
   MessageSquare, Database, ShieldCheck, TrendingUp, Newspaper,
@@ -124,8 +125,7 @@ export default function ProjectModal({
   useEffect(() => {
     if (isMobile) return;
     triggerElementRef.current = document.activeElement;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScroll = acquireBodyScrollLock();
     const focusable = drawerRef.current?.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
     focusable?.focus();
     const handleKeyDown = (e) => {
@@ -133,7 +133,7 @@ export default function ProjectModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = originalOverflow;
+      releaseScroll();
       window.removeEventListener('keydown', handleKeyDown);
       triggerElementRef.current?.focus?.();
     };

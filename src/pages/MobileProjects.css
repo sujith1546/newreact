@@ -120,6 +120,7 @@
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -283,14 +284,30 @@
   animation: mp-grow 0.65s ease-out backwards;
 }
 
-.mp-chart.is-active rect:nth-of-type(2) { animation-delay: 0.08s; }
-.mp-chart.is-active rect:nth-of-type(3) { animation-delay: 0.16s; }
-.mp-chart.is-active rect:nth-of-type(4) { animation-delay: 0.24s; }
-.mp-chart.is-active rect:nth-of-type(5) { animation-delay: 0.32s; }
-.mp-chart.is-active rect:nth-of-type(6) { animation-delay: 0.4s; }
+.mp-chart.is-active rect:nth-of-type(2) {
+  animation-delay: 0.08s;
+}
+
+.mp-chart.is-active rect:nth-of-type(3) {
+  animation-delay: 0.16s;
+}
+
+.mp-chart.is-active rect:nth-of-type(4) {
+  animation-delay: 0.24s;
+}
+
+.mp-chart.is-active rect:nth-of-type(5) {
+  animation-delay: 0.32s;
+}
+
+.mp-chart.is-active rect:nth-of-type(6) {
+  animation-delay: 0.4s;
+}
 
 @keyframes mp-grow {
-  from { transform: scaleY(0); }
+  from {
+    transform: scaleY(0);
+  }
 }
 
 .mp-trend {
@@ -307,7 +324,9 @@
 }
 
 @keyframes mp-draw {
-  from { stroke-dashoffset: 110; }
+  from {
+    stroke-dashoffset: 110;
+  }
 }
 
 .mp-chart--line {
@@ -445,8 +464,15 @@
 }
 
 @keyframes mp-rise {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .mp-metric {
@@ -744,6 +770,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .mp-chart.is-active rect,
   .mp-chart.is-active .mp-trend,
   .mp-info {

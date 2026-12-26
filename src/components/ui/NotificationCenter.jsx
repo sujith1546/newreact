@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { acquireBodyScrollLock } from "../../lib/bodyScrollLock";
 import {
   Bell,
   X,
@@ -70,14 +71,14 @@ export default function NotificationCenter({
 
   // Close on Escape & lock body scroll
   useEffect(() => {
-    if (!open) return;
-    document.body.style.overflow = "hidden";
+    if (!open) return undefined;
+    const releaseScroll = acquireBodyScrollLock();
     function handleKey(e) {
       if (e.key === "Escape") setOpen(false);
     }
     document.addEventListener("keydown", handleKey);
     return () => {
-      document.body.style.overflow = "";
+      releaseScroll();
       document.removeEventListener("keydown", handleKey);
     };
   }, [open]);

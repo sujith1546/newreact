@@ -1,31 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { useMotionValue, useTransform } from 'framer-motion';
+import { acquireBodyScrollLock } from '../lib/bodyScrollLock';
 
 /**
  * Shared accessibility & drag physics controller for mobile bottom sheets.
  * Handles Escape key, Tab/Shift+Tab focus trap, return-focus restoration,
  * mobile back-gesture dismissal via popstate, and drag-distance backdrop fade.
  */
-/* Ref-counted body scroll lock so overlapping bottom sheets never leave scroll stuck */
-let activeSheetLockCount = 0;
-let savedBodyOverflow = '';
-
-function acquireBodyScrollLock() {
-  if (activeSheetLockCount === 0) {
-    savedBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-  }
-  activeSheetLockCount += 1;
-}
-
-function releaseBodyScrollLock() {
-  activeSheetLockCount = Math.max(0, activeSheetLockCount - 1);
-  if (activeSheetLockCount === 0) {
-    document.body.style.overflow = savedBodyOverflow;
-    savedBodyOverflow = '';
-  }
-}
-
 export default function useBottomSheetBehavior({
   open,
   onClose,
@@ -53,7 +34,7 @@ export default function useBottomSheetBehavior({
     if (!open) return undefined;
 
     returnFocusRef.current = document.activeElement;
-    acquireBodyScrollLock();
+    const releaseScroll = acquireBodyScrollLock();
 
     const focusTimer = setTimeout(() => {
       const container = sheetRef?.current;
@@ -128,7 +109,7 @@ export default function useBottomSheetBehavior({
     return () => {
       clearTimeout(focusTimer);
       document.removeEventListener('keydown', handleKeyDown, true);
-      releaseBodyScrollLock();
+      releaseScroll();
 
       if (handlePopState) {
         window.removeEventListener('popstate', handlePopState);

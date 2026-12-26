@@ -17,6 +17,7 @@ import SiteDisabledGate from '../components/SiteDisabledGate';
 import { useDevSecurityShield } from '../hooks/useDevSecurityShield';
 import useSeoMeta from '../hooks/useSeoMeta';
 import ErrorBoundary from '../shared/feedback/ErrorBoundary';
+import { clearBodyScrollLockIfIdle } from '../lib/bodyScrollLock';
 
 import { heroSectionLoader } from '../pages/Home';
 import { sidebarLoader, timezoneStatusLoader } from '../pages/PortfolioLayout';
@@ -102,7 +103,7 @@ function AppContent() {
     const signalAppReady = () => {
       if (signaled || !mounted) return;
       signaled = true;
-      document.body.style.overflow = '';
+      clearBodyScrollLockIfIdle();
       // Wait 2 painted frames so Sidebar, HeroSection, and fonts are flushed behind #preloader
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {

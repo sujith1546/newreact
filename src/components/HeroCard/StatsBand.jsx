@@ -8,6 +8,7 @@ import {
 } from "@tabler/icons-react";
 import usePortfolioRating from "../../hooks/usePortfolioRating";
 import RatingModal from "../RatingModal";
+import { acquireBodyScrollLock } from "../../lib/bodyScrollLock";
 import "./StatsBand.css";
 
 const STATS = [
@@ -31,11 +32,7 @@ export default function StatsBand() {
 
   useEffect(() => {
     if (!open) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
+    return acquireBodyScrollLock();
   }, [open]);
 
   const valueText = loadError || !total ? "–" : average.toFixed(1);

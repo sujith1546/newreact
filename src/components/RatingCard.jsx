@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import usePortfolioRating from "../hooks/usePortfolioRating";
 import RatingCardView from "./RatingCardView";
 import RatingModal from "./RatingModal";
+import { acquireBodyScrollLock } from "../lib/bodyScrollLock";
 
 export default function RatingCard() {
   const {
@@ -19,11 +20,7 @@ export default function RatingCard() {
 
   useEffect(() => {
     if (!open) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
+    return acquireBodyScrollLock();
   }, [open]);
 
   return (

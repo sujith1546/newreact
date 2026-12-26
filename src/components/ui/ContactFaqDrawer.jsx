@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import { ChevronDown, HelpCircle, X, ArrowUpRight } from 'lucide-react';
 import useBottomSheetBehavior from '../../hooks/useBottomSheetBehavior';
 import { SPRINGS, useReducedMotion } from '../../styles/motion';
+import { acquireBodyScrollLock } from '../../lib/bodyScrollLock';
 
 const DESK_COLORS = {
   rec: '#3b82f6',
@@ -97,11 +98,10 @@ export default function ContactFaqDrawer({ isOpen, onClose, onSelectDesk }) {
       if (e.key === 'Escape') onCloseRef.current?.();
     };
     window.addEventListener('keydown', handleKeyDown);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseScroll = acquireBodyScrollLock();
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevOverflow;
+      releaseScroll();
     };
   }, [isOpen, isMobile]);
 

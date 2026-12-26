@@ -7,6 +7,7 @@ import {
   IconArrowLeft,
   IconChevronDown,
 } from "@tabler/icons-react";
+import { acquireBodyScrollLock } from "../../lib/bodyScrollLock";
 import "./ErrorPage.css";
 
 function detectVariant(error, explicitVariant) {
@@ -101,11 +102,7 @@ export default function ErrorPage({
 
   useEffect(() => {
     if (!fullscreen || typeof document === "undefined") return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
+    return acquireBodyScrollLock();
   }, [fullscreen]);
 
   const rise = (delay) => ({

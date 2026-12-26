@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 import { FaEnvelope, FaLinkedin, FaInstagram } from "react-icons/fa";
+import { acquireBodyScrollLock } from "../../lib/bodyScrollLock";
 
 const DESKTOP_TIPS = [
   "Double-click my profile photo to view it large.",
@@ -67,6 +68,8 @@ export default function WelcomeModal({ onNavClick }) {
   const cardRef = useRef(null);
   const iframeRef = useRef(null);
   const hasClosedRef = useRef(false);
+  const onNavClickRef = useRef(onNavClick);
+  onNavClickRef.current = onNavClick;
   const { visitCount, isFirstVisit } = useVisitInfo();
   const location = useLocation();
 
@@ -167,11 +170,23 @@ export default function WelcomeModal({ onNavClick }) {
     return () => clearInterval(interval);
   }, [isOpen, tipsPaused, activeTips.length]);
 
+  const closeMobileModal = useCallback((action) => {
+    hasClosedRef.current = true;
+    setIsOpen(false);
+    window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
+    if (action === "projects") {
+      if (onNavClickRef.current) {
+        onNavClickRef.current("projects");
+      } else {
+        document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" });
+      }
+    }
+  }, []);
+
   // Mobile iframe close bridge (matches Code 2's postMessage listener)
   useEffect(() => {
     if (!isOpen || !isMobile) return undefined;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScroll = acquireBodyScrollLock();
 
     const onMessage = (e) => {
       const frame = iframeRef.current;
@@ -181,37 +196,28 @@ export default function WelcomeModal({ onNavClick }) {
         e.origin === window.location.origin &&
         e.data?.type === "welcome-closed"
       ) {
-        hasClosedRef.current = true;
-        setIsOpen(false);
-        window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
-        if (e.data.action === "projects") {
-          if (onNavClick) {
-            onNavClick("projects");
-          } else {
-            document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" });
-          }
-        }
+        closeMobileModal(e.data.action);
       }
     };
 
     window.addEventListener("message", onMessage);
     return () => {
       window.removeEventListener("message", onMessage);
-      document.body.style.overflow = prevOverflow;
+      releaseScroll();
     };
-  }, [isOpen, isMobile, onNavClick]);
+  }, [isOpen, isMobile, closeMobileModal]);
 
   // Escape to close, lock scroll, basic focus trap (desktop modal only)
   useEffect(() => {
-    if (!isOpen || isMobile) return;
-    document.body.style.overflow = "hidden";
+    if (!isOpen || isMobile) return undefined;
+    const releaseScroll = acquireBodyScrollLock();
     cardRef.current?.focus();
 
     const onKey = (e) => {
       if (e.key === "Escape") handleClose();
       if (e.key === "Enter" && document.activeElement === cardRef.current) {
         handleClose();
-        onNavClick?.("projects");
+        onNavClickRef.current?.("projects");
       }
       if (e.key === "Tab" && cardRef.current) {
         const focusables = cardRef.current.querySelectorAll(
@@ -232,7 +238,7 @@ export default function WelcomeModal({ onNavClick }) {
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      releaseScroll();
     };
   }, [isOpen, isMobile]);
 
@@ -254,6 +260,19 @@ export default function WelcomeModal({ onNavClick }) {
         id="welcome"
         src="/welcome.html?embed"
         title="Welcome"
+        onLoad={() => {
+          // Guard against an invisible full-screen iframe if welcome.html self-closed
+          // before the message listener attached.
+          try {
+            const modalEl = iframeRef.current?.contentDocument?.getElementById("modal");
+            if (!modalEl || modalEl.hidden) {
+              closeMobileModal();
+            }
+          } catch {
+            // Ignore cross-origin access errors if ever served from another origin
+          }
+        }}
+        onError={() => closeMobileModal()}
         style={{
           position: "fixed",
           inset: 0,
