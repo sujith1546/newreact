@@ -243,8 +243,36 @@ export default function SkillsConstellation({ categories = [], projects = [], on
 
   return (
     <div ref={root} className={`skc${picked ? " has-sheet" : ""}`}>
-      <p className="skc-hint" aria-live="polite">
-        {focus < 0 ? "Tap a cluster to explore it" : `${cats[focus].label}: tap a skill, swipe for more`}
+      <p
+        className={`skc-hint${focus >= 0 ? " is-focused" : ""}`}
+        style={focus >= 0 ? tint(cats[focus], focus) : undefined}
+        aria-live="polite"
+      >
+        <span className="skc-hint-dot" aria-hidden="true" />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={focus < 0 ? "overview" : cats[focus].label}
+            className="skc-hint-text"
+            initial={still ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={still ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={{ duration: still ? 0 : 0.18, ease: "easeOut" }}
+          >
+            {focus < 0 ? (
+              <>
+                <span className="skc-hint-strong">Tap a cluster</span>
+                <span className="skc-hint-sep" aria-hidden="true">·</span>
+                <span>explore {n > 0 ? `${n} groups` : "skills"}</span>
+              </>
+            ) : (
+              <>
+                <span className="skc-hint-strong">{cats[focus].label}</span>
+                <span className="skc-hint-sep" aria-hidden="true">·</span>
+                <span>tap a skill or swipe</span>
+              </>
+            )}
+          </motion.span>
+        </AnimatePresence>
       </p>
 
       {/* Swipe left or right to move between categories */}
