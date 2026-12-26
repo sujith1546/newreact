@@ -66,6 +66,7 @@ export default function WelcomeModal({ onNavClick }) {
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900);
   const cardRef = useRef(null);
   const iframeRef = useRef(null);
+  const hasClosedRef = useRef(false);
   const { visitCount, isFirstVisit } = useVisitInfo();
   const location = useLocation();
 
@@ -79,6 +80,7 @@ export default function WelcomeModal({ onNavClick }) {
   const shortcutHint = isMobile ? "Tap anywhere outside to close" : "Esc to close • Enter to view projects";
 
   useEffect(() => {
+    if (hasClosedRef.current) return undefined;
     try {
       const dismissed = localStorage.getItem("welcome_dismissed_forever");
       if (dismissed === "true" || dismissed === "1") {
@@ -88,8 +90,14 @@ export default function WelcomeModal({ onNavClick }) {
     } catch {
       // Ignore storage access errors
     }
-    // Only trigger on the Home page ('/' or '/home')
-    if (location.pathname !== '/' && location.pathname !== '' && location.pathname !== '/home') {
+    // Desktop triggers only on Home ('/' or '/home'); mobile renders all sections
+    // inside one continuous feed whose URL updates to /education, /skills, etc.
+    if (
+      !isMobile &&
+      location.pathname !== '/' &&
+      location.pathname !== '' &&
+      location.pathname !== '/home'
+    ) {
       window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
       return undefined;
     }
@@ -103,7 +111,7 @@ export default function WelcomeModal({ onNavClick }) {
     // Wait until #preloader finishes fading out and removes itself before opening WelcomeModal
     let opened = false;
     const onPreloaderClosed = () => {
-      if (opened) return;
+      if (opened || hasClosedRef.current) return;
       opened = true;
       setIsOpen(true);
     };
@@ -120,7 +128,7 @@ export default function WelcomeModal({ onNavClick }) {
       window.removeEventListener('preloader-closed', onPreloaderClosed);
       clearTimeout(fallback);
     };
-  }, [location.pathname]);
+  }, [location.pathname, isMobile]);
 
   // Typewriter typing & erasing effect (desktop modal only)
   useEffect(() => {
@@ -173,6 +181,7 @@ export default function WelcomeModal({ onNavClick }) {
         e.origin === window.location.origin &&
         e.data?.type === "welcome-closed"
       ) {
+        hasClosedRef.current = true;
         setIsOpen(false);
         window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
         if (e.data.action === "projects") {
@@ -228,6 +237,7 @@ export default function WelcomeModal({ onNavClick }) {
   }, [isOpen, isMobile]);
 
   const handleClose = () => {
+    hasClosedRef.current = true;
     if (dontShowAgain) {
       localStorage.setItem("welcome_dismissed_forever", "true");
     }

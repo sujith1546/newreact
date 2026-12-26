@@ -253,6 +253,6 @@ addEventListener('keydown',e=>{
 if(matchMedia('(prefers-reduced-motion:reduce)').matches)document.querySelectorAll('.art svg').forEach(v=>v.pauseAnimations());
 new ResizeObserver(()=>{if(art.clientWidth)art.style.setProperty('--s',art.clientWidth/305)}).observe(art);
 go(0);
-try{if(localStorage.getItem(KEY)){$('never').checked=true;close()}}catch{}
+try{const v=localStorage.getItem(KEY);if(v==='true'||v==='1'){$('never').checked=true;close()}}catch{}
 })();
 </script>
