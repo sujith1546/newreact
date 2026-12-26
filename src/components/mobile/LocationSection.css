@@ -7,7 +7,9 @@
   border-top-color: rgba(255, 255, 255, 0.18);
   border-bottom-color: rgba(255, 255, 255, 0.18); }
 .loc-head-wrap { flex: none; width: 100%; box-sizing: border-box; margin: 0 0 16px; padding: 16px 16px 14px;
-  background: var(--mob-band-paper, #f3f6fb); }
+  background: var(--mob-band-paper, #f3f6fb); border-bottom: 1px dotted rgba(15, 23, 42, .26); }
+[data-theme="dark"] .loc-head-wrap, .dark .loc-head-wrap {
+  border-bottom-color: rgba(255, 255, 255, .26); }
 .loc-head { --loc-accent: #1d4ed8; --loc-tint: rgba(29, 78, 216, .09);
   width: 100%; margin: 0; text-align: left; }
 [data-theme="dark"] .loc-head, .dark .loc-head {
