@@ -144,8 +144,86 @@
   will-change: height;
 }
 
-.mp-box.is-pipe-open .mp-card {
+.mp-box.is-pipe-open .mp-card:not(.mp-card--story) {
   height: clamp(122px, 16.5svh, 142px);
+}
+
+/* Light editorial animated story top box */
+.mp-card.mp-card--story {
+  height: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px 6px;
+  background: var(--mp-bg);
+  color: var(--mp-ink);
+  border-bottom: 1px solid var(--mp-line);
+  transition: none;
+  will-change: auto;
+}
+
+.mp-box.is-pipe-open .mp-card.mp-card--story {
+  height: auto;
+  min-height: 0;
+}
+
+.mp-story-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 2px;
+}
+
+.mp-story-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mp-story-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3.5px 9px;
+  border-radius: 999px;
+  background: var(--mp-soft);
+  border: 1px solid var(--mp-line);
+  color: var(--mp-sub);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+
+.mp-story-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--mp-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.mp .mp-card.mp-card--story h2.mp-story-title {
+  position: static;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--mp-ink);
+  transition: none;
+}
+
+.mp-story-frame {
+  width: 100%;
+}
+
+/* Keep controls hairline tidy right below story tabs */
+.mp-box:has(.mp-card--story) .mp-ctrl {
+  border-top: 0;
 }
 
 .mp-card-grid {

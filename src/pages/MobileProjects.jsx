@@ -15,7 +15,17 @@ import {
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
+import SmsStory from '../components/SmsStory';
+import { SentimentStory, RetailStory } from '../components/ProjectStories';
 import './MobileProjects.css';
+
+function pickStoryComponent(item) {
+  const text = `${item?.title || ''} ${(Array.isArray(item?.tags) ? item.tags.join(' ') : '')}`.toLowerCase();
+  if (text.includes('sms') || text.includes('finance analyzer')) return SmsStory;
+  if (text.includes('sentiment') || text.includes('finbert')) return SentimentStory;
+  if (text.includes('retail') || text.includes('spend prediction') || text.includes('rfm')) return RetailStory;
+  return null;
+}
 
 const QUERY = '(max-width: 900px)';
 
@@ -335,6 +345,7 @@ export default function MobileProjects({
 
   const i = Math.min(index, count - 1);
   const project = projects[i];
+  const activeHasStory = Boolean(pickStoryComponent(project));
   const tags = Array.isArray(project.tags) ? project.tags : [];
   const steps = Array.isArray(project.steps) ? project.steps : [];
   const isCompact = pipeOpen && steps.length > 0;
@@ -356,24 +367,53 @@ export default function MobileProjects({
       )}
 
       <div className={`mp-box${isCompact ? ' is-pipe-open' : ''}`}>
-        <div className="mp-count" aria-live="polite">
-          {i + 1} of {count}
-        </div>
+        {!activeHasStory && (
+          <div className="mp-count" aria-live="polite">
+            {i + 1} of {count}
+          </div>
+        )}
 
         <div
           ref={sliderRef}
           className="mp-slider"
           onScroll={handleScroll}
         >
-          {projects.map((item, idx) => (
-            <article className="mp-slide" key={item.id || item.title || idx}>
-              <div className="mp-card">
-                <CoverArt type={item.art} active={idx === i} />
-                {item.category && <span className="mp-badge">{item.category}</span>}
-                <h2>{item.title}</h2>
-              </div>
-            </article>
-          ))}
+          {projects.map((item, idx) => {
+            const Story = pickStoryComponent(item);
+            if (Story) {
+              return (
+                <article className="mp-slide" key={item.id || item.title || idx}>
+                  <div className="mp-card mp-card--story">
+                    <div className="mp-story-head">
+                      <div className="mp-story-meta">
+                        {item.category ? (
+                          <span className="mp-story-badge">{item.category}</span>
+                        ) : (
+                          <span />
+                        )}
+                        <span className="mp-story-count" aria-live={idx === i ? 'polite' : 'off'}>
+                          {idx + 1} of {count}
+                        </span>
+                      </div>
+                      <h2 className="mp-story-title">{item.title}</h2>
+                    </div>
+                    <div className="mp-story-frame">
+                      <Story isActive={idx === i} embedded />
+                    </div>
+                  </div>
+                </article>
+              );
+            }
+            return (
+              <article className="mp-slide" key={item.id || item.title || idx}>
+                <div className="mp-card">
+                  <CoverArt type={item.art} active={idx === i} />
+                  {item.category && <span className="mp-badge">{item.category}</span>}
+                  <h2>{item.title}</h2>
+                </div>
+              </article>
+            );
+          })}
         </div>
 
         {count > 1 && (
