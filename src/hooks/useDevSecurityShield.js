@@ -208,6 +208,7 @@ export function useDevSecurityShield() {
     }
 
     const handleCopy = (e) => {
+      if (typeof window !== 'undefined' && window.__devInspectorCopying) return;
       if (securityState.disableCopy) {
         e.preventDefault();
         showSecurityIsland('Content Protected', 'Text copying is disabled by Admin Security', React.createElement(Lock, { size: 15, color: '#EF4444' }));

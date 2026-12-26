@@ -1,0 +1,54 @@
+.loc { display: flex; flex-direction: column; box-sizing: border-box; height: auto; min-height: 685px;
+  scroll-margin-top: calc(50px + env(safe-area-inset-top, 0px));
+  border-top: 2px solid var(--mob-line-strong, rgba(15, 23, 42, 0.16));
+  border-bottom: 2px solid var(--mob-line-strong, rgba(15, 23, 42, 0.16));
+  padding: 0 0 14px; background: var(--surface-1); color: var(--text-primary); }
+[data-theme="dark"] .loc, .dark .loc {
+  border-top-color: rgba(255, 255, 255, 0.18);
+  border-bottom-color: rgba(255, 255, 255, 0.18); }
+.loc-head-wrap { flex: none; width: 100%; box-sizing: border-box; margin: 0 0 16px; padding: 16px 16px 14px;
+  background: var(--mob-band-paper, #f3f6fb); }
+.loc-head { --loc-accent: #1d4ed8; --loc-tint: rgba(29, 78, 216, .09);
+  width: 100%; margin: 0; text-align: left; }
+[data-theme="dark"] .loc-head, .dark .loc-head {
+  --loc-accent: #6ea8ff; --loc-tint: rgba(110, 168, 255, .14); }
+.loc-head-row { display: flex; align-items: center; gap: 12px; }
+.loc-head .loc-head-title { margin: 0; padding: 0; min-width: 0; font-size: 26px; line-height: 1.25;
+  font-weight: 700; letter-spacing: -.025em; color: inherit; }
+.loc-head-rule { position: relative; flex: 1; height: 1px; transform-origin: left; }
+.loc-head-rule::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: .16; }
+.loc-head-rule::after { content: ""; position: absolute; left: 0; top: -1px; width: 28px; max-width: 100%;
+  height: 3px; background: var(--loc-accent); }
+.loc-badge-wrap { position: relative; flex: none; width: 40px; height: 40px; display: block; color: var(--loc-accent); }
+.loc-badge-ring { display: block; overflow: visible; color: var(--loc-accent); }
+.loc-badge-dot { position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; box-sizing: border-box;
+  border: 2px solid var(--mob-band-paper, #f3f6fb); border-radius: 50%; background: #1d9e75; }
+.loc-head .loc-head-sub { margin: 4px 0 0; padding: 0; font-size: 13px; line-height: 1.45; opacity: .68; }
+.loc-map { margin: 0 0 8px; flex: 1; min-height: 0; }
+.loc-map svg { display: block; width: 100%; height: 100%; }
+.loc-dots { stroke: var(--text-primary); stroke-width: 2.4; stroke-linecap: round; opacity: .25; }
+.loc-arc { fill: none; stroke: var(--text-primary); stroke-width: .8; opacity: .2; }
+.loc-arc.is-active { stroke-width: 1.6; opacity: 1; stroke-dasharray: 4 5; animation: loc-flow .9s linear infinite; }
+.loc-pulse { transform-origin: center; transform-box: fill-box; animation: loc-pulse 2s ease-out infinite; }
+.loc-call { flex: none; margin: 0 16px 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; text-align: center; }
+.loc-call b { font-weight: 600; }
+.loc-grid { flex: none; margin: 0 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.loc-row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 14px 10px;
+  border: 1px solid var(--border); border-radius: 12px; background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.loc-row[aria-pressed="true"] { border-color: var(--text-primary); box-shadow: inset 0 0 0 .5px var(--text-primary); }
+.loc-name { display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+.loc-time { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.loc-row small { font-size: 10px; opacity: .6; white-space: nowrap; }
+@media (max-width: 359px) {
+  .loc-head-wrap { padding: 16px 12px 14px; }
+  .loc-grid { gap: 6px; margin: 0 12px; }
+  .loc-call { margin: 0 12px 8px; font-size: 12px; }
+  .loc-row { padding: 12px 6px; }
+  .loc-name { font-size: 11px; gap: 3px; }
+  .loc-time { font-size: 14.5px; }
+  .loc-row small { font-size: 9.5px; }
+}
+@keyframes loc-flow { to { stroke-dashoffset: -9; } }
+@keyframes loc-pulse { from { opacity: .45; } to { opacity: 0; transform: scale(3); } }
+@media (prefers-reduced-motion: reduce) { .loc-arc.is-active, .loc-pulse, .loc-head { animation: none; } }

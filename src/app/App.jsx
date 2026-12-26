@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import { LazyMotion, domAnimation, MotionConfig } from 'framer-motion';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import useDeviceTier from '../hooks/useDeviceTier';
 import useStickyOpen from '../hooks/useStickyOpen';
 import AppProviders from './AppProviders';
@@ -21,6 +22,7 @@ import { heroSectionLoader } from '../pages/Home';
 import { sidebarLoader, timezoneStatusLoader } from '../pages/PortfolioLayout';
 const PWAInstallPrompt = lazy(() => import('../components/widgets/PWAInstallPrompt'));
 const AdminLoginModal = lazy(() => import('../components/admin/AdminLoginModal'));
+const DevInspector = lazy(() => import('../components/dev/DevInspector'));
 
 function GlobalAdminModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -81,7 +83,9 @@ function RoutedAppShell() {
 }
 
 function AppContent() {
-  const { reduceMotion } = useTheme();
+  const { reduceMotion, devMode } = useTheme();
+  const auth = useAuth();
+  const canUseDevInspector = Boolean(import.meta.env.DEV || auth?.session || auth?.user);
   useDeviceTier();
   const isSim = typeof window !== 'undefined' && (
     window.location.search.includes('preview=mobile') ||
@@ -222,6 +226,11 @@ function AppContent() {
             </ErrorBoundary>
           </SiteDisabledGate>
           <GlobalAdminModal />
+          {canUseDevInspector && devMode && (
+            <Suspense fallback={null}>
+              <DevInspector />
+            </Suspense>
+          )}
         </BrowserRouter>
       </MotionConfig>
     </LazyMotion>

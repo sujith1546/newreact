@@ -55,6 +55,7 @@ import { usePersona } from '../context/PersonaContext';
 import { useIsland } from '../context/IslandContext';
 import { trackPageView } from '../lib/analyticsTracker';
 import MobileContinuousFeed from '../components/mobile/MobileContinuousFeed';
+import HeaderActions from '../components/mobile/HeaderActions';
 import ViewSwitchVeil from '../components/common/ViewSwitchVeil';
 import { ViewportContext, MOBILE_QUERY } from '../context/ViewportContext';
 import { SPRINGS, DURATIONS, useReducedMotion } from '../styles/motion';
@@ -315,7 +316,7 @@ export default function PortfolioLayout() {
 
   const mobileUtilities = useMobilePortfolioUtilities();
   const { triggerIsland } = useIsland();
-  const { playSound } = useTheme();
+  const { playSound, theme, toggleTheme } = useTheme();
   const [slideDirection, setSlideDirection] = useState(0);
   const [isNavActive, setIsNavActive] = useState(false);
   const [emailCopied, setEmailCopied] = useState(false);
@@ -1073,52 +1074,7 @@ export default function PortfolioLayout() {
                 justifyContent: 'center',
               }}
             >
-              {/* Static Black and White ST Monogram Badge */}
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: '50%',
-                  background: 'linear-gradient(145deg, #18181b 0%, #09090b 100%)',
-                  border: '1.5px solid rgba(255, 255, 255, 0.22)',
-                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  position: 'relative',
-                  overflow: 'hidden',
-                }}
-              >
-                {/* Subtle glass gloss highlight */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: '46%',
-                    borderRadius: '50% 50% 0 0',
-                    background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 100%)',
-                    pointerEvents: 'none',
-                  }}
-                />
-                <span
-                  style={{
-                    color: '#ffffff',
-                    fontWeight: 800,
-                    fontSize: 12.5,
-                    letterSpacing: '0.06em',
-                    fontFamily: "'Space Grotesk', 'Inter', -apple-system, sans-serif",
-                    lineHeight: 1,
-                    textShadow: '0 1px 2px rgba(0, 0, 0, 0.8)',
-                    userSelect: 'none',
-                    position: 'relative',
-                    zIndex: 1,
-                  }}
-                >
-                  ST
-                </span>
-              </div>
+              <div className="mh-avatar">ST</div>
 
               {/* Status beacon dot with GPU composited ring */}
               <span
@@ -1168,33 +1124,22 @@ export default function PortfolioLayout() {
             </AnimatePresence>
           )}
           {isMobile && (
-            <>
-              <button
-                type="button"
-                className="mh-search-btn"
-                onClick={() => {
-                  haptic.light();
-                  window.dispatchEvent(new CustomEvent('toggle-command-palette'));
-                }}
-                aria-label="Search portfolio"
-              >
-                <Search size={15} aria-hidden="true" />
-              </button>
-              <DarkModeToggle />
-              <button
-                type="button"
-                className={`mh-menu-btn${isNavDrawerOpen ? ' is-open' : ''}`}
-                onClick={() => {
-                  haptic.light();
-                  setIsNavDrawerOpen((prev) => !prev);
-                }}
-                aria-label={isNavDrawerOpen ? 'Close menu' : 'Open menu'}
-                aria-expanded={isNavDrawerOpen}
-                aria-controls="mobile-nav-drawer"
-              >
-                {isNavDrawerOpen ? <CloseIcon size={18} /> : <Menu size={18} />}
-              </button>
-            </>
+            <HeaderActions
+              theme={theme}
+              menuOpen={isNavDrawerOpen}
+              onSearch={() => {
+                haptic.light();
+                window.dispatchEvent(new CustomEvent('toggle-command-palette'));
+              }}
+              onToggleTheme={() => {
+                haptic.light();
+                toggleTheme();
+              }}
+              onMenu={() => {
+                haptic.light();
+                setIsNavDrawerOpen((prev) => !prev);
+              }}
+            />
           )}
         </div>
       </m.header>

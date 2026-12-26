@@ -20,7 +20,6 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { FaGithub } from 'react-icons/fa';
 import useBottomSheetBehavior from '../../hooks/useBottomSheetBehavior';
 import useModuleStatus from '../../hooks/useModuleStatus';
 import { usePersona } from '../../context/PersonaContext';
@@ -275,185 +274,237 @@ export default function MobileNavDrawer({
                   )}
                 </div>
 
-                <div>
-                  <span className="mnd-group-label">Directory</span>
-                  <nav className="mnd-dir-list" aria-label="Portfolio sections">
+                <nav className="mnd-dir-section" aria-labelledby="mnd-dir-title">
+                  <h2 id="mnd-dir-title" className="mnd-tools-title">Directory</h2>
+                  <div className="mnd-dir-list">
                     {directoryItems.map((item) => {
                       const isActive = liveSection === item.id;
                       const locked = item.moduleKey && !isModuleEnabled(item.moduleKey);
 
                       return (
-                        <button
+                        <a
                           key={item.id}
-                          type="button"
+                          href={`/${item.id}`}
                           className={`mnd-dir-row${isActive ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
                           aria-current={isActive ? 'page' : undefined}
-                          onClick={() => handleSelectSection(item)}
+                          aria-disabled={locked || undefined}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleSelectSection(item);
+                          }}
                         >
-                          {isActive && (
-                            <m.span
-                              layoutId="mnd-active-indicator"
-                              className="mnd-dir-active-bar"
-                              transition={reducedMotion ? { duration: 0.01 } : SPRINGS.snappy}
-                              aria-hidden="true"
-                            />
-                          )}
                           <span className="mnd-dir-num tnum">{item.num}</span>
                           <span className="mnd-dir-title">{item.title}</span>
                           {locked ? (
-                            <Lock size={14} className="mnd-dir-chevron" aria-hidden="true" />
+                            <Lock size={14} strokeWidth={2} className="mnd-dir-chevron" aria-hidden="true" />
                           ) : (
-                            <ChevronRight size={16} className="mnd-dir-chevron" aria-hidden="true" />
+                            <ChevronRight size={14} strokeWidth={2} className="mnd-dir-chevron" aria-hidden="true" />
                           )}
-                        </button>
+                        </a>
                       );
                     })}
-                  </nav>
-                </div>
+                  </div>
+                </nav>
 
-                <div>
-                  <span className="mnd-group-label">Tools &amp; Actions</span>
+                <section className="mnd-tools-panel" aria-labelledby="mnd-tools-title">
+                  <h2 id="mnd-tools-title" className="mnd-tools-title">Tools &amp; actions</h2>
+
                   <div className="mnd-tools-grid">
                     <button
                       type="button"
                       className="mnd-tool-btn"
+                      data-action="resume"
                       onClick={() => runCustomEvent('open-resume')}
                     >
-                      <FileText size={15} className="mnd-tool-ico" />
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        <FileText size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                      </span>
                       <span>Resume</span>
                     </button>
 
                     <button
                       type="button"
                       className="mnd-tool-btn"
+                      data-action="ask-ai"
+                      aria-label="Ask Atom AI"
                       onClick={() => runCustomEvent('open-chatbot')}
                     >
-                      <Atom size={15} className="mnd-tool-ico" />
-                      <span>Ask Atom AI</span>
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        <Atom size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                      </span>
+                      <span>Atom AI</span>
                     </button>
 
                     <button
                       type="button"
                       className="mnd-tool-btn"
+                      data-action="github"
+                      aria-label="GitHub log"
                       onClick={handleOpenGithub}
                     >
-                      <FaGithub size={15} className="mnd-tool-ico" />
-                      <span>GitHub Log</span>
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="mnd-tool-ico"
+                          aria-hidden="true"
+                        >
+                          <path d="M9 19c-4.5 1.5-4.5-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 3.8 5.4 4.1 5.4 4.1a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 10.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22" />
+                        </svg>
+                      </span>
+                      <span>GitHub</span>
                     </button>
 
                     <button
                       type="button"
                       className={`mnd-tool-btn${utilities.copiedEmail ? ' is-confirmed' : ''}`}
+                      data-action="copy-email"
+                      aria-label={utilities.copiedEmail ? 'Email copied' : 'Copy email'}
                       onClick={utilities.handleCopyEmail}
                     >
-                      {utilities.copiedEmail ? (
-                        <Check size={15} className="mnd-tool-ico" />
-                      ) : (
-                        <Copy size={15} className="mnd-tool-ico" />
-                      )}
-                      <span>{utilities.copiedEmail ? 'Email Copied' : 'Copy Email'}</span>
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        {utilities.copiedEmail ? (
+                          <Check size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        ) : (
+                          <Copy size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        )}
+                      </span>
+                      <span>{utilities.copiedEmail ? 'Copied' : 'Email'}</span>
                     </button>
 
                     <button
                       type="button"
                       className="mnd-tool-btn"
+                      data-action="save-vcard"
+                      aria-label="Save vCard"
                       onClick={() => {
                         onClose();
                         utilities.handleDownloadVCard();
                       }}
                     >
-                      <UserPlus size={15} className="mnd-tool-ico" />
-                      <span>Save vCard</span>
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        <UserPlus size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                      </span>
+                      <span>vCard</span>
                     </button>
 
                     <button
                       type="button"
                       className="mnd-tool-btn"
+                      data-action="share"
+                      aria-label="Share link"
                       onClick={() => {
                         onClose();
                         utilities.handleShare();
                       }}
                     >
-                      <Share2 size={15} className="mnd-tool-ico" />
-                      <span>Share Link</span>
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        <Share2 size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                      </span>
+                      <span>Share</span>
                     </button>
 
                     <button
                       type="button"
                       className="mnd-tool-btn"
+                      data-action="profile"
+                      aria-label="Profile card"
                       onClick={() => {
                         haptic.light();
                         onClose();
                         onOpenProfile?.();
                       }}
                     >
-                      <User size={15} className="mnd-tool-ico" />
-                      <span>Profile Card</span>
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        <User size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                      </span>
+                      <span>Profile</span>
                     </button>
 
                     <button
                       type="button"
                       className="mnd-tool-btn"
+                      data-action="preferences"
+                      aria-label="Settings and preferences"
                       onClick={() => runCustomEvent('open-all-settings')}
                     >
-                      <Settings size={15} className="mnd-tool-ico" />
-                      <span>Preferences</span>
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        <Settings size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                      </span>
+                      <span>Settings</span>
                     </button>
 
                     <button
                       type="button"
                       className="mnd-tool-btn"
+                      data-action="install"
+                      aria-label="Install app"
                       onClick={() => {
                         onClose();
                         utilities.handleInstallClick();
                       }}
                     >
-                      <Download size={15} className="mnd-tool-ico" />
-                      <span>Install App</span>
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        <Download size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                      </span>
+                      <span>Install</span>
                     </button>
 
                     <button
                       type="button"
                       className="mnd-tool-btn"
+                      data-action="admin"
+                      aria-label="Admin console"
                       onClick={() => runCustomEvent('open-admin-login')}
                     >
-                      <Shield size={15} className="mnd-tool-ico" />
-                      <span>Admin Console</span>
+                      <span className="mnd-tool-ico-box" aria-hidden="true">
+                        <Shield size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                      </span>
+                      <span>Admin</span>
                     </button>
                   </div>
-                </div>
 
-                <m.button
-                  type="button"
-                  className={`mnd-drawer-cta${ctaLaunching ? ' is-launching' : ''}`}
-                  disabled={ctaLaunching}
-                  whileTap={reducedMotion || ctaLaunching ? undefined : PRESS_TAP}
-                  onClick={() => {
-                    if (ctaLaunching) return;
-                    haptic.medium();
-                    if (reducedMotion) {
-                      onClose();
-                      onNavigate('contact');
-                      return;
-                    }
-                    setCtaLaunching(true);
-                    clearTimeout(ctaTimerRef.current);
-                    ctaTimerRef.current = setTimeout(() => {
-                      window.__contactSpotlightUntil = Date.now() + 2800;
-                      window.dispatchEvent(new CustomEvent('contact-spotlight'));
-                      onClose();
-                      onNavigate('contact');
-                    }, 170);
-                  }}
-                >
-                  <span className="mnd-cta-ico" aria-hidden="true">
-                    <Mail size={16} className="mnd-cta-mail" />
-                    <Send size={15} className="mnd-cta-send" />
-                  </span>
-                  <span className="mnd-cta-label">
-                    {ctaLaunching ? 'Opening Contact…' : 'Start a Conversation'}
-                  </span>
-                </m.button>
+                  <div className="mnd-tools-footer">
+                    <m.button
+                      type="button"
+                      className={`mnd-drawer-cta${ctaLaunching ? ' is-launching' : ''}`}
+                      data-action="contact"
+                      disabled={ctaLaunching}
+                      whileTap={reducedMotion || ctaLaunching ? undefined : PRESS_TAP}
+                      onClick={() => {
+                        if (ctaLaunching) return;
+                        haptic.medium();
+                        if (reducedMotion) {
+                          onClose();
+                          onNavigate('contact');
+                          return;
+                        }
+                        setCtaLaunching(true);
+                        clearTimeout(ctaTimerRef.current);
+                        ctaTimerRef.current = setTimeout(() => {
+                          window.__contactSpotlightUntil = Date.now() + 2800;
+                          window.dispatchEvent(new CustomEvent('contact-spotlight'));
+                          onClose();
+                          onNavigate('contact');
+                        }, 170);
+                      }}
+                    >
+                      <span className="mnd-cta-ico" aria-hidden="true">
+                        <Mail size={15} strokeWidth={1.75} className="mnd-cta-mail" />
+                        <Send size={14} strokeWidth={1.75} className="mnd-cta-send" />
+                      </span>
+                      <span className="mnd-cta-label">
+                        {ctaLaunching ? 'Opening Contact…' : 'Start a Conversation'}
+                      </span>
+                    </m.button>
+                  </div>
+                </section>
               </div>
           </m.aside>
           </React.Fragment>

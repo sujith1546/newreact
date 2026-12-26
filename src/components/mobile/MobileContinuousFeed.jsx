@@ -4,8 +4,8 @@ import { ArrowUp, Mail } from 'lucide-react';
 import { FaGithub, FaInstagram, FaLinkedinIn } from 'react-icons/fa';
 import ErrorBoundary from '../ui/ErrorBoundary';
 import DisabledModuleGate from '../common/DisabledModuleGate';
-import MobileSectionHeader from './MobileSectionHeader';
-import MobileProfileStatsStrip from './MobileProfileStatsStrip';
+import SectionHeader from './SectionHeader';
+import { SECTIONS } from './sections';
 import ThankYouStrip from './ThankYouStrip';
 import { SectionVisibilityProvider } from '../../context/SectionVisibilityContext';
 import { PRESS_TAP, useReducedMotion } from '../../styles/motion';
@@ -13,7 +13,7 @@ import haptic from '../../lib/haptics';
 import { prefetchTable } from '../../hooks/useRealtimeData';
 import './MobileContinuousFeed.css';
 
-const MobileReachMapCard = lazy(() => import('./MobileReachMapCard'));
+const LocationSection = lazy(() => import('./LocationSection'));
 
 function LazyReachMapBand({ scrollRef }) {
   const bandRef = useRef(null);
@@ -42,14 +42,14 @@ function LazyReachMapBand({ scrollRef }) {
   return (
     <div
       ref={bandRef}
-      style={!shouldLoad ? { minHeight: 460 } : undefined}
+      style={!shouldLoad ? { minHeight: 560 } : undefined}
       className={isInView ? undefined : 'mcf-band-offscreen'}
     >
       {shouldLoad ? (
         <SectionVisibilityProvider isInView={isInView}>
           <ErrorBoundary>
-            <Suspense fallback={<div style={{ minHeight: 460 }} />}>
-              <MobileReachMapCard />
+            <Suspense fallback={<div style={{ minHeight: 560 }} />}>
+              <LocationSection />
             </Suspense>
           </ErrorBoundary>
         </SectionVisibilityProvider>
@@ -587,19 +587,17 @@ function MobileContinuousFeed({
               style={{ '--mcf-intrinsic-h': `${intrinsicHeight}px` }}
             >
               {!isHero && sec.numeral && (
-                <MobileSectionHeader
-                  sectionId={sec.id}
-                  numeral={sec.numeral}
-                  totalChapters={totalChapters}
-                  title={meta.title}
-                  subtitle={meta.subtitle}
-                  headingId={headingId}
-                  scrollContainerRef={undefined}
-                  onAnchorClick={(targetId) => {
-                    haptic.light();
-                    onNavClick?.(targetId);
-                  }}
-                />
+                <div className="mcf-sec-head">
+                  <SectionHeader
+                    {...(SECTIONS[sec.id] || {
+                      index: Number(sec.numeral) || 1,
+                      title: meta.title,
+                      subtitle: meta.subtitle,
+                    })}
+                    total={totalChapters}
+                    headingId={headingId}
+                  />
+                </div>
               )}
 
               <div className="mcf-section-body">
@@ -624,7 +622,6 @@ function MobileContinuousFeed({
                 </FeedSectionVisibilityBoundary>
               </div>
             </section>
-            {sec.id === 'about' && <MobileProfileStatsStrip onNavClick={onNavClick} />}
           </React.Fragment>
         );
       })}

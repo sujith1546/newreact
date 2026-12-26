@@ -123,10 +123,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 /* Search quick jump bar (Groww pattern) */
@@ -356,57 +356,73 @@
   color: var(--mob-muted);
 }
 
-/* Stripe architectural section directory list */
+/* Compact Directory (matches flat 393 x 685 menu spec) */
+.mnd-dir-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-family: Inter, system-ui, sans-serif;
+}
+
 .mnd-dir-list {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--mob-line);
-  border-bottom: 1px solid var(--mob-line);
+  gap: 2px;
 }
 
 .mnd-dir-row {
   position: relative;
   width: 100%;
-  min-height: 46px;
-  padding: 10px 6px;
+  height: 36px;
+  padding: 0 10px 0 6px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 0;
   background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--mob-line);
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--mob-ink);
+  gap: 12px;
+  color: #273142;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-.mnd-dir-row:last-child {
-  border-bottom: none;
+[data-theme="dark"] .mnd-dir-row {
+  color: #e2e8f0;
+}
+
+.mnd-dir-row:hover {
+  background: #f3f7fc;
+  color: #0b63ce;
+}
+
+[data-theme="dark"] .mnd-dir-row:hover {
+  background: rgba(59, 130, 246, 0.12);
+  color: #93c5fd;
 }
 
 .mnd-dir-row:focus-visible {
-  outline: 2px solid var(--accent-primary, #2563eb);
+  outline: 2px solid #0b63ce;
   outline-offset: -2px;
-  border-radius: var(--r-8, 8px);
 }
 
-.mnd-dir-active-bar {
-  position: absolute;
-  left: 0;
-  top: 9px;
-  bottom: 9px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--accent-primary, #2563eb);
+.mnd-dir-row.is-active,
+.mnd-dir-row[aria-current="page"] {
+  background: #eaf2fd;
+  color: #0a55ad;
+  font-weight: 600;
 }
 
-.mnd-dir-row.is-active {
-  color: var(--accent-primary, #2563eb);
-  padding-left: 11px;
+[data-theme="dark"] .mnd-dir-row.is-active,
+[data-theme="dark"] .mnd-dir-row[aria-current="page"] {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
 }
 
 .mnd-dir-row.is-locked {
@@ -414,95 +430,237 @@
 }
 
 .mnd-dir-num {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--mob-muted);
-  width: 20px;
+  width: 26px;
+  height: 26px;
+  box-sizing: border-box;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eef3fa;
+  border: 1px solid #dfe8f4;
+  border-radius: 8px;
+  color: #2f5f9e;
+  font: 600 10.5px ui-monospace, Menlo, Consolas, monospace;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.mnd-dir-row.is-active .mnd-dir-num {
-  color: var(--accent-primary, #2563eb);
+[data-theme="dark"] .mnd-dir-num {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(96, 165, 250, 0.24);
+  color: #93c5fd;
+}
+
+.mnd-dir-row.is-active .mnd-dir-num,
+.mnd-dir-row[aria-current="page"] .mnd-dir-num {
+  background: #0b63ce;
+  border-color: #0b63ce;
+  color: #ffffff;
 }
 
 .mnd-dir-title {
   flex: 1;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mnd-dir-chevron {
-  color: var(--mob-muted);
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: #7b8596;
   transition: transform 0.16s ease, color 0.16s ease;
   flex-shrink: 0;
 }
 
-.mnd-dir-row:active .mnd-dir-chevron,
-.mnd-dir-row.is-active .mnd-dir-chevron {
-  transform: translate3d(3px, 0, 0);
-  color: var(--accent-primary, #2563eb);
+.mnd-dir-row:active .mnd-dir-chevron {
+  transform: translate3d(2px, 0, 0);
 }
 
-/* Tools & utilities 2-col crisp grid */
+.mnd-dir-row.is-active .mnd-dir-chevron,
+.mnd-dir-row[aria-current="page"] .mnd-dir-chevron {
+  color: #0a55ad;
+}
+
+[data-theme="dark"] .mnd-dir-row.is-active .mnd-dir-chevron,
+[data-theme="dark"] .mnd-dir-row[aria-current="page"] .mnd-dir-chevron {
+  color: #93c5fd;
+}
+
+/* Flat Tools & Actions 5x2 section (no outer card border/box) */
+.mnd-tools-panel {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid #e5e9f0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: transparent;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+[data-theme="dark"] .mnd-tools-panel {
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+.mnd-tools-title {
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5b6677;
+}
+
+[data-theme="dark"] .mnd-tools-title {
+  color: #94a3b8;
+}
+
 .mnd-tools-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .mnd-tool-btn {
-  min-height: 44px;
-  padding: 8px 11px;
-  border-radius: var(--r-12, 12px);
-  border: 1px solid var(--mob-line);
-  background: var(--mob-surface-2, #f8fafc);
-  color: var(--mob-ink);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  color: #3d4859;
+  white-space: nowrap;
   cursor: pointer;
-  text-align: left;
+  transition: color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-.mnd-tool-btn.is-confirmed {
-  border-color: var(--accent-secondary, #059669);
-  color: var(--accent-secondary, #059669);
+[data-theme="dark"] .mnd-tool-btn {
+  color: #cbd5e1;
+}
+
+.mnd-tool-ico-box {
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: #eef3fa;
+  border: 1px solid #dfe8f4;
+  border-radius: 10px;
+  color: #2f5f9e;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+[data-theme="dark"] .mnd-tool-ico-box {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(96, 165, 250, 0.24);
+  color: #93c5fd;
 }
 
 .mnd-tool-ico {
-  color: var(--accent-primary, #2563eb);
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
+  color: currentColor;
 }
 
-.mnd-tool-btn.is-confirmed .mnd-tool-ico {
+.mnd-tool-btn:hover {
+  color: #0b63ce;
+}
+
+.mnd-tool-btn:hover .mnd-tool-ico-box {
+  background: #e0ecfb;
+  border-color: #c6dbf5;
+  color: #0b63ce;
+}
+
+[data-theme="dark"] .mnd-tool-btn:hover {
+  color: #60a5fa;
+}
+
+[data-theme="dark"] .mnd-tool-btn:hover .mnd-tool-ico-box {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.42);
+  color: #93c5fd;
+}
+
+.mnd-tool-btn.is-confirmed {
   color: var(--accent-secondary, #059669);
 }
 
-/* Primary conversion CTA inside drawer */
+.mnd-tool-btn.is-confirmed .mnd-tool-ico-box {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.34);
+  color: var(--accent-secondary, #059669);
+}
+
+.mnd-tools-panel button:focus-visible {
+  outline: 2px solid #0b63ce;
+  outline-offset: 1px;
+}
+
+.mnd-tools-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 10px;
+  border-top: 1px solid #e5e9f0;
+}
+
+[data-theme="dark"] .mnd-tools-footer {
+  border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Primary conversion CTA inside Tools & Actions panel */
 .mnd-drawer-cta {
   position: relative;
   overflow: hidden;
-  margin-top: 2px;
-  width: 100%;
-  min-height: 46px;
+  height: 34px;
   padding: 0 16px;
-  border-radius: var(--r-12, 12px);
-  border: none;
-  background: var(--accent-primary, #2563eb);
-  color: #ffffff;
+  border: 0;
+  border-radius: 8px;
+  background: #eaf2fd;
+  color: #0a55ad;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  display: flex;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.24s ease, filter 0.2s ease;
+  transition: background-color 0.15s ease, transform 0.16s ease, box-shadow 0.24s ease;
+}
+
+.mnd-drawer-cta:hover {
+  background: #dbe9fb;
+}
+
+[data-theme="dark"] .mnd-drawer-cta {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .mnd-drawer-cta:hover {
+  background: rgba(59, 130, 246, 0.24);
 }
 
 .mnd-drawer-cta::after {
@@ -512,15 +670,21 @@
   width: 55%;
   background: linear-gradient(90deg,
       transparent 0%,
-      rgba(255, 255, 255, 0.34) 50%,
+      rgba(11, 99, 206, 0.16) 50%,
       transparent 100%);
   transform: translate3d(-140%, 0, 0) skewX(-18deg);
   pointer-events: none;
 }
 
+[data-theme="dark"] .mnd-drawer-cta::after {
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(147, 197, 253, 0.24) 50%,
+      transparent 100%);
+}
+
 .mnd-drawer-cta.is-launching {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary, #2563eb) 28%, transparent);
-  filter: brightness(1.06);
+  box-shadow: 0 0 0 3px rgba(11, 99, 206, 0.22);
 }
 
 .mnd-drawer-cta.is-launching::after {
@@ -539,8 +703,8 @@
 
 .mnd-cta-ico {
   position: relative;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -577,8 +741,23 @@
   transition: opacity 0.16s ease;
 }
 
+@media (max-width: 340px) {
+  .mnd-tools-panel {
+    padding: 16px 0 0;
+  }
+
+  .mnd-tool-btn {
+    font-size: 10.5px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
 
+  .mnd-dir-row,
+  .mnd-dir-num,
+  .mnd-dir-chevron,
+  .mnd-tool-btn,
+  .mnd-tool-ico-box,
   .mnd-drawer-cta,
   .mnd-cta-mail,
   .mnd-cta-send,

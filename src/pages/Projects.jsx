@@ -964,7 +964,7 @@ export default function Projects({ embedMode = false }) {
             line-height: 1.45;
           }
           #projects > .mcf-sec-head {
-            margin-bottom: 14px;
+            margin-bottom: 16px;
           }
           .pm-head {
             display: flex;

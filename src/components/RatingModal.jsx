@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 const css = `
-.rt-back{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgba(15,23,42,.5);backdrop-filter:blur(6px);font-family:inherit}
+.rt-back{position:fixed;inset:0;z-index:100010;display:grid;place-items:center;padding:16px;background:rgba(15,23,42,.5);backdrop-filter:blur(6px);font-family:inherit}
 .rt{position:relative;box-sizing:border-box;width:min(380px,100%);padding:32px 28px 24px;text-align:center;background:#fff;color:#111827;border-radius:20px;box-shadow:0 24px 60px rgba(15,23,42,.25);animation:rt-in .35s cubic-bezier(.2,.8,.2,1)}
 .rt-x{position:absolute;top:14px;right:14px;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:#6b7280;font-size:20px;cursor:pointer}
 .rt-x:hover{background:#f3f4f6}

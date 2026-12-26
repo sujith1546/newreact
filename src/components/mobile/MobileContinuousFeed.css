@@ -98,11 +98,40 @@
 .mcf-section {
   position: relative;
   width: 100%;
+  min-height: 685px;
   box-sizing: border-box;
-  padding: 24px 16px 24px;
+  padding: 0 0 24px;
   scroll-margin-top: calc(56px + env(safe-area-inset-top, 0px));
   background: var(--mob-surface-1, #ffffff);
-  border-top: 1px solid var(--mob-line, rgba(15, 23, 42, 0.09));
+  border-top: 2px solid var(--mob-line-strong, rgba(15, 23, 42, 0.16));
+  display: flex;
+  flex-direction: column;
+}
+
+/* Subtle 685px marker line inside sections that naturally extend past 685px */
+.mcf-section[data-section-id="home"]::after,
+.mcf-section[data-section-id="education"]::after,
+.mcf-section[data-section-id="certifications"]::after,
+.mcf-section[data-section-id="contact"]::after {
+  content: '';
+  position: absolute;
+  top: 685px;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed rgba(37, 99, 235, 0.35);
+  pointer-events: none;
+  z-index: 2;
+}
+
+[data-theme="dark"] .mcf-section {
+  border-top-color: rgba(255, 255, 255, 0.18);
+}
+
+[data-theme="dark"] .mcf-section[data-section-id="home"]::after,
+[data-theme="dark"] .mcf-section[data-section-id="education"]::after,
+[data-theme="dark"] .mcf-section[data-section-id="certifications"]::after,
+[data-theme="dark"] .mcf-section[data-section-id="contact"]::after {
+  border-top-color: rgba(96, 165, 250, 0.4);
 }
 
 .mcf-section--paper {
@@ -110,21 +139,23 @@
 }
 
 .mcf-section--hero {
-  border-top: none;
+  border-top: 2px solid var(--mob-line-strong, rgba(15, 23, 42, 0.16));
   padding: 0;
   background: var(--mob-surface-1, #ffffff);
   scroll-margin-top: calc(52px + env(safe-area-inset-top, 0px));
 }
 
-/* Source-level full-bleed for flush mobile sections (zero negative margins / 100vw) */
-.mcf-section[data-section-id="about"],
-.mcf-section[data-section-id="projects"] {
-  padding-inline: 0;
+/* Section header band using About Me paper tint across all sections */
+.mcf-sec-head {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 16px;
+  padding: 16px 16px 14px;
+  background: var(--mob-band-paper, #f3f6fb);
 }
 
-.mcf-section[data-section-id="about"] > .mcf-sec-head,
-.mcf-section[data-section-id="projects"] > .mcf-sec-head {
-  padding-inline: 16px;
+.mcf-sec-head .sh {
+  margin: 0;
 }
 
 .mcf-section--hero .cas-root {
@@ -135,7 +166,14 @@
 .mcf-section-body {
   width: 100%;
   box-sizing: border-box;
+  padding: 0 16px 0;
   contain: layout style;
+}
+
+.mcf-section--hero > .mcf-section-body,
+.mcf-section[data-section-id="about"] > .mcf-section-body,
+.mcf-section[data-section-id="projects"] > .mcf-section-body {
+  padding: 0;
 }
 
 .mcf-profile-stats {
@@ -375,7 +413,7 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   position: relative;
 }
 

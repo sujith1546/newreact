@@ -2414,12 +2414,16 @@ html {
   /* Natural momentum scrolling on all mobile page containers */
   #home, #about, #skills, #projects, #education, #experience, #certifications, #moments, #contact, #updates {
     height: auto !important;
-    min-height: auto !important;
     max-height: none !important;
     overflow-y: visible !important;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
+  }
+
+  /* Allow mobile continuous feed sections (.mcf-section) to enforce their 685px frame min-height */
+  :is(#home, #about, #skills, #projects, #education, #experience, #certifications, #moments, #contact, #updates):not(.mcf-section) {
+    min-height: auto !important;
   }
 
   .mpj-list, .skills-mobile-view, .experience-mobile-list, .contact-mobile-view {
@@ -2649,6 +2653,19 @@ html {
     padding: 0; cursor: pointer;
     border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
+  }
+
+  .mh-avatar {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #111111;
+    color: #ffffff;
+    border: 1px solid rgba(255,255,255,.18);
+    font: 400 14px/1 Inter, sans-serif;
+    user-select: none;
   }
 
   .mh-avatar-img {

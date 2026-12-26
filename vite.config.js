@@ -1,5 +1,65 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import ts from 'typescript';
+import path from 'node:path';
+
+const SKIP_DEV_TAGS = new Set([
+  'html', 'head', 'body', 'meta', 'link', 'script', 'style', 'title', 'noscript',
+]);
+
+/** Dev-only AST plugin injecting data-dev-src="src/...:line" for exact AI Inspector mapping */
+function devSourceTagPlugin() {
+  let rootDir = process.cwd();
+  return {
+    name: 'dev-source-tag',
+    apply: 'serve',
+    enforce: 'pre',
+    configResolved(config) {
+      rootDir = config.root || process.cwd();
+    },
+    transform(code, id) {
+      const cleanId = id.split('?')[0];
+      if (!/\.(jsx|tsx)$/.test(cleanId)) return null;
+      if (cleanId.includes('node_modules')) return null;
+
+      const relPath = path.relative(rootDir, cleanId).replace(/\\/g, '/');
+      if (!relPath.startsWith('src/')) return null;
+
+      const kind = cleanId.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.JSX;
+      const sf = ts.createSourceFile(cleanId, code, ts.ScriptTarget.Latest, true, kind);
+      const insertions = [];
+
+      const visit = (node) => {
+        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+          const tagName = node.tagName.getText(sf);
+          if (/^[a-z][a-z0-9-]*$/.test(tagName) && !SKIP_DEV_TAGS.has(tagName)) {
+            const hasAttr = node.attributes.properties.some(
+              (prop) => ts.isJsxAttribute(prop) && prop.name.getText(sf) === 'data-dev-src'
+            );
+            if (!hasAttr) {
+              const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+              insertions.push({
+                pos: node.tagName.getEnd(),
+                text: ` data-dev-src="${relPath}:${line + 1}"`,
+              });
+            }
+          }
+        }
+        ts.forEachChild(node, visit);
+      };
+
+      visit(sf);
+      if (!insertions.length) return null;
+
+      let out = code;
+      for (let i = insertions.length - 1; i >= 0; i -= 1) {
+        const { pos, text } = insertions[i];
+        out = out.slice(0, pos) + text + out.slice(pos);
+      }
+      return { code: out, map: null };
+    },
+  };
+}
 
 /** Security headers injected on every dev server response */
 function securityHeadersPlugin() {
@@ -192,6 +252,7 @@ function localApiDevPlugin() {
 
 export default defineConfig({
   plugins: [
+    devSourceTagPlugin(),
     securityHeadersPlugin(),
     localApiDevPlugin(),
     VitePWA({

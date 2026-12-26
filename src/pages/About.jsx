@@ -450,7 +450,7 @@ export default function About({ onNavClick, embedMode = false }) {
            Each must be display:flex + flex:1 so that .ab-page flex:1 reaches
            the actual viewport height set by .main-content / scroll-container.
         */
-        #about {
+        #about:not(.mcf-section) {
           display: flex;
           flex-direction: column;
           flex: 1 1 0%;
@@ -786,7 +786,7 @@ export default function About({ onNavClick, embedMode = false }) {
 
         /* ── Mobile: allow natural scroll ── */
         @media (max-width: 900px) {
-          #about,
+          #about:not(.mcf-section),
           #about > .text-content.wide-content,
           #about > .text-content.wide-content > .reveal {
             display: block;

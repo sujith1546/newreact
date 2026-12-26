@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { useReducedMotion } from '../../styles/motion';
 import './SettingsSidebar.css';
 
@@ -132,7 +133,11 @@ export default function SettingsSidebar() {
     setAiShowThoughts,
     aiVoice,
     setAiVoice,
+    devMode,
+    setDevMode,
   } = useTheme();
+  const auth = useAuth();
+  const canUseDevInspector = Boolean(import.meta.env.DEV || auth?.session || auth?.user);
 
   const currentAccent =
     ACCENTS.find((a) => a.key === accentColor || a.hex.toLowerCase() === accentColor?.toLowerCase())?.hex ??
@@ -505,6 +510,19 @@ export default function SettingsSidebar() {
 
     return (
       <>
+        {canUseDevInspector && (
+          <SettingRow label="Dev Mode" sublabel="Shift+click or long-press to copy UI specs">
+            <ToggleSwitch
+              checked={Boolean(devMode)}
+              label="Dev Mode"
+              onChange={(v) => {
+                setDevMode(v);
+                markSaving();
+              }}
+            />
+          </SettingRow>
+        )}
+
         <SettingRow label="Repository" sublabel="sujith1546/newreact">
           <a
             href="https://github.com/sujith1546/newreact"
@@ -562,6 +580,16 @@ export default function SettingsSidebar() {
                 aria-modal="true"
                 aria-labelledby="prefs-section-title"
                 aria-describedby={undefined}
+                onInteractOutside={(e) => {
+                  if (e.target?.closest?.('[data-dev-inspector="true"]')) {
+                    e.preventDefault();
+                  }
+                }}
+                onFocusOutside={(e) => {
+                  if (e.target?.closest?.('[data-dev-inspector="true"]')) {
+                    e.preventDefault();
+                  }
+                }}
                 onCloseAutoFocus={(e) => {
                   if (triggerElRef.current?.focus) {
                     e.preventDefault();
