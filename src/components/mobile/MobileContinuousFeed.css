@@ -149,7 +149,7 @@
 .mcf-sec-head {
   width: 100%;
   box-sizing: border-box;
-  margin: 0 0 16px;
+  margin: 0;
   padding: 16px 16px 14px;
   background: var(--mob-band-paper, #f3f6fb);
   border-bottom: 1px dotted rgba(15, 23, 42, 0.26);
@@ -419,7 +419,7 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  margin-bottom: 16px;
+  margin-bottom: 0;
   position: relative;
 }
 

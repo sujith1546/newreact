@@ -6,7 +6,7 @@
 [data-theme="dark"] .loc, .dark .loc {
   border-top-color: rgba(255, 255, 255, 0.18);
   border-bottom-color: rgba(255, 255, 255, 0.18); }
-.loc-head-wrap { flex: none; width: 100%; box-sizing: border-box; margin: 0 0 16px; padding: 16px 16px 14px;
+.loc-head-wrap { flex: none; width: 100%; box-sizing: border-box; margin: 0; padding: 16px 16px 14px;
   background: var(--mob-band-paper, #f3f6fb); border-bottom: 1px dotted rgba(15, 23, 42, .26); }
 [data-theme="dark"] .loc-head-wrap, .dark .loc-head-wrap {
   border-bottom-color: rgba(255, 255, 255, .26); }
