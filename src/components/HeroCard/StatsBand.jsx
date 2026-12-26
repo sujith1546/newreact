@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  IconCheck,
+  IconRefresh,
+  IconStar,
+  IconStarFilled,
+} from "@tabler/icons-react";
 import usePortfolioRating from "../../hooks/usePortfolioRating";
 import RatingModal from "../RatingModal";
 import "./StatsBand.css";
@@ -33,17 +39,18 @@ export default function StatsBand() {
   }, [open]);
 
   const valueText = loadError || !total ? "–" : average.toFixed(1);
+  const hasRating = !loading && !loadError && total > 0;
   const subLabel = loading
     ? "Rating"
     : loadError
       ? "Retry"
       : mine
-        ? `You: ${mine}★`
+        ? `You · ${mine}`
         : total
           ? "Rate now"
           : "Rate";
   const subTone = loading
-    ? ""
+    ? "is-loading"
     : loadError
       ? "is-error"
       : mine
@@ -81,22 +88,45 @@ export default function StatsBand() {
 
         <button
           type="button"
-          className="stats-band-rating"
+          className={`stats-band-rating ${subTone}`}
           onClick={handleClick}
           disabled={loading}
           aria-busy={loading || undefined}
           aria-label={ariaLabel}
         >
-          <span className={`stats-band-label ${subTone}`}>{subLabel}</span>
+          {loading ? (
+            <span className="stats-band-skel is-pill" aria-hidden="true" />
+          ) : (
+            <span className={`stats-band-pill ${subTone}`}>
+              {loadError ? (
+                <IconRefresh size={10} stroke={2.4} aria-hidden="true" />
+              ) : mine ? (
+                <IconCheck size={10} stroke={2.8} aria-hidden="true" />
+              ) : null}
+              <span>{subLabel}</span>
+            </span>
+          )}
           <span className="stats-band-value">
             {loading ? (
               <span className="stats-band-skel" aria-hidden="true" />
             ) : (
               <>
                 <span className="tnum">{valueText}</span>
-                {!loadError && (
-                  <span className="stats-band-star" aria-hidden="true">★</span>
-                )}
+                {!loadError &&
+                  (hasRating ? (
+                    <IconStarFilled
+                      size={14}
+                      className="stats-band-star is-filled"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <IconStar
+                      size={14}
+                      stroke={2}
+                      className="stats-band-star is-empty"
+                      aria-hidden="true"
+                    />
+                  ))}
               </>
             )}
           </span>

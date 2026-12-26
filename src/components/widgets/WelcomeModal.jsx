@@ -65,6 +65,7 @@ export default function WelcomeModal({ onNavClick }) {
   const [tipsPaused, setTipsPaused] = useState(false);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900);
   const cardRef = useRef(null);
+  const iframeRef = useRef(null);
   const { visitCount, isFirstVisit } = useVisitInfo();
   const location = useLocation();
 
@@ -78,9 +79,14 @@ export default function WelcomeModal({ onNavClick }) {
   const shortcutHint = isMobile ? "Tap anywhere outside to close" : "Esc to close • Enter to view projects";
 
   useEffect(() => {
-    if (localStorage.getItem("welcome_dismissed_forever") === "true") {
-      window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
-      return undefined;
+    try {
+      const dismissed = localStorage.getItem("welcome_dismissed_forever");
+      if (dismissed === "true" || dismissed === "1") {
+        window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
+        return undefined;
+      }
+    } catch {
+      // Ignore storage access errors
     }
     // Only trigger on the Home page ('/' or '/home')
     if (location.pathname !== '/' && location.pathname !== '' && location.pathname !== '/home') {
@@ -116,9 +122,9 @@ export default function WelcomeModal({ onNavClick }) {
     };
   }, [location.pathname]);
 
-  // Typewriter typing & erasing effect (matches home page logic)
+  // Typewriter typing & erasing effect (desktop modal only)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isMobile) return;
     const currentPhrase = LOADING_PHRASES[phraseIndex];
     let timer;
 
@@ -144,18 +150,51 @@ export default function WelcomeModal({ onNavClick }) {
     return () => clearTimeout(timer);
   }, [isOpen, typed, isDeleting, phraseIndex]);
 
-  // Rotate pro tips every 3.5s, paused while the user is hovering the tip box
+  // Rotate pro tips every 3.5s, paused while the user is hovering the tip box (desktop modal only)
   useEffect(() => {
-    if (!isOpen || tipsPaused) return;
+    if (!isOpen || isMobile || tipsPaused) return;
     const interval = setInterval(() => {
       setTipIndex((i) => (i + 1) % activeTips.length);
     }, 3500);
     return () => clearInterval(interval);
   }, [isOpen, tipsPaused, activeTips.length]);
 
-  // Escape to close, lock scroll, basic focus trap
+  // Mobile iframe close bridge (matches Code 2's postMessage listener)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !isMobile) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onMessage = (e) => {
+      const frame = iframeRef.current;
+      if (
+        frame &&
+        e.source === frame.contentWindow &&
+        e.origin === window.location.origin &&
+        e.data?.type === "welcome-closed"
+      ) {
+        setIsOpen(false);
+        window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
+        if (e.data.action === "projects") {
+          if (onNavClick) {
+            onNavClick("projects");
+          } else {
+            document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" });
+          }
+        }
+      }
+    };
+
+    window.addEventListener("message", onMessage);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen, isMobile, onNavClick]);
+
+  // Escape to close, lock scroll, basic focus trap (desktop modal only)
+  useEffect(() => {
+    if (!isOpen || isMobile) return;
     document.body.style.overflow = "hidden";
     cardRef.current?.focus();
 
@@ -186,7 +225,7 @@ export default function WelcomeModal({ onNavClick }) {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [isOpen]);
+  }, [isOpen, isMobile]);
 
   const handleClose = () => {
     if (dontShowAgain) {
@@ -197,6 +236,27 @@ export default function WelcomeModal({ onNavClick }) {
   };
 
   if (!isOpen) return null;
+
+  if (isMobile) {
+    return (
+      <iframe
+        ref={iframeRef}
+        id="welcome"
+        src="/welcome.html?embed"
+        title="Welcome"
+        style={{
+          position: "fixed",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          border: 0,
+          background: "transparent",
+          zIndex: 10000000,
+          colorScheme: "light",
+        }}
+      />
+    );
+  }
 
   return (
     <div

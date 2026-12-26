@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  IconArrowRight, IconBriefcase, IconCheck, IconCopy, IconMail, IconSparkles,
+  IconArrowRight, IconBriefcase, IconCheck, IconCopy, IconMail,
 } from "@tabler/icons-react";
+import { Atom } from "lucide-react";
 import "./HeroActions.css";
 
 const EMAIL = "sujithreddy1546@gmail.com";
@@ -46,7 +47,7 @@ export default function HeroActions({ projectsId = "projects", onAskAI }) {
         </a>
         <button type="button" className="ha-btn ha-ai" onClick={askAI}
           aria-label="Ask Sujith AI" title="Ask Sujith AI">
-          <IconSparkles size={20} aria-hidden="true" />
+          <Atom size={20} aria-hidden="true" />
         </button>
       </div>
 

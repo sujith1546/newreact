@@ -308,7 +308,8 @@ export default function PortfolioLayout() {
 
   const [shouldLoadWelcome] = useState(() => {
     try {
-      return localStorage.getItem('welcome_dismissed_forever') !== 'true';
+      const dismissed = localStorage.getItem('welcome_dismissed_forever');
+      return dismissed !== 'true' && dismissed !== '1';
     } catch {
       return true;
     }
