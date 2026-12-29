@@ -58,6 +58,7 @@ import MobileContinuousFeed from '../components/mobile/MobileContinuousFeed';
 import HeaderActions from '../components/mobile/HeaderActions';
 import ViewSwitchVeil from '../components/common/ViewSwitchVeil';
 import { ViewportContext, MOBILE_QUERY } from '../context/ViewportContext';
+import { RevealProvider } from '../context/RevealContext';
 import { SPRINGS, DURATIONS, useReducedMotion } from '../styles/motion';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -1008,6 +1009,7 @@ export default function PortfolioLayout() {
 
   return (
     <ViewportContext.Provider value={viewportCtxValue}>
+    <RevealProvider waitForWelcome={shouldLoadWelcome}>
     <div className="layout">
       <span
         role="status"
@@ -1510,6 +1512,7 @@ export default function PortfolioLayout() {
         )}
       </Suspense>
     </div>
+    </RevealProvider>
     </ViewportContext.Provider>
   );
 }

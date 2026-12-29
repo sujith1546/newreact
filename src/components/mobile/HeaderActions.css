@@ -3,10 +3,8 @@
   --fg: #17171a;
   --line: #cbd5e1;
   --sep: #e2e8f0;
-  --hover: #f1f5f9;
-  --solid: #17171a;
-  --on-solid: #fff;
-  --solid-hover: #303036;
+  --hover: rgba(15, 23, 42, 0.06);
+  --active-bg: rgba(15, 23, 42, 0.09);
 
   display: inline-flex;
   align-items: center;
@@ -29,10 +27,8 @@ html[data-theme="dark"] .tb,
   --fg: #f4f4f5;
   --line: rgba(255, 255, 255, 0.22);
   --sep: rgba(255, 255, 255, 0.14);
-  --hover: #2a2a2f;
-  --solid: #f4f4f5;
-  --on-solid: #17171a;
-  --solid-hover: #fff;
+  --hover: rgba(255, 255, 255, 0.1);
+  --active-bg: rgba(255, 255, 255, 0.15);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 6px 14px -6px rgba(0, 0, 0, 0.55);
 }
 
@@ -66,12 +62,16 @@ html[data-theme="dark"] .tb,
 }
 
 .tb .menu {
-  background: var(--solid);
-  color: var(--on-solid);
+  background: transparent;
+  color: inherit;
 }
 
 .tb .menu:hover {
-  background: var(--solid-hover);
+  background: var(--hover);
+}
+
+.tb .menu.is-open {
+  background: var(--active-bg);
 }
 
 .tb svg {
@@ -79,14 +79,37 @@ html[data-theme="dark"] .tb,
   height: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tb .menu svg {
-  stroke-width: 2;
+  stroke-width: 1.7;
+}
+
+.tb .menu-glyph line {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), stroke-dasharray 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tb .menu-glyph .m-bot {
+  stroke-dasharray: 10 20;
+}
+
+.tb .menu:hover:not(.is-open) .m-bot {
+  stroke-dasharray: 13 20;
+}
+
+.tb .menu.is-open .m-top {
+  transform: rotate(45deg) translateY(3.5px);
+}
+
+.tb .menu.is-open .m-bot {
+  stroke-dasharray: 15 20;
+  transform: rotate(-45deg) translateY(-3.5px);
 }
 
 .tb button:hover svg {
@@ -118,7 +141,8 @@ html[data-theme="dark"] .tb .sun,
 
 @media (prefers-reduced-motion: reduce) {
   .tb button,
-  .tb svg {
+  .tb svg,
+  .tb .menu-glyph line {
     transition: none;
   }
 }

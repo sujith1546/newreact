@@ -6,7 +6,7 @@ import { m, AnimatePresence } from 'framer-motion';
 import useRealtimeData from '../hooks/useRealtimeData';
 import { useReducedMotion } from '../styles/motion';
 import { useIsMobile } from '../context/ViewportContext';
-import MobileProjects from './MobileProjects';
+import MobileProjectCard from '../components/ProjectCard';
 import { getProjectCaseStudy } from '../data/projectBlueprints';
 import haptic from '../lib/haptics';
 
@@ -1964,13 +1964,13 @@ export default function Projects({ embedMode = false }) {
             <ProjectSkeleton count={isMobile ? 3 : 6} />
           </m.div>
         ) : isMobile ? (
-        /* ── Mobile editorial carousel ─────────────────────────────────────── */
+        /* ── Mobile unified project card ─────────────────────────────────── */
         <m.div
           key="proj-mobile"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.2 }}
-          style={{ width: '100%', padding: embedMode ? '2px 0 4px' : '4px 0 40px' }}
+          style={{ width: '100%', padding: embedMode ? '0' : '4px 0 32px' }}
         >
           {!embedMode && (
             <header className="pm-head">
@@ -1981,22 +1981,21 @@ export default function Projects({ embedMode = false }) {
               </div>
             </header>
           )}
-          {mobileProjects.length > 0 ? (
-            <MobileProjects
-              projects={mobileProjects}
-              showHeader={false}
-              embedded={embedMode}
-              onViewDetails={(proj) => setSelectedProject(proj.raw || proj)}
-            />
-          ) : (
-            <div style={{
-              textAlign: 'center', padding: '28px 16px',
-              background: 'var(--bg-secondary)', border: '1px solid var(--border-color)',
-              borderRadius: '16px', color: 'var(--text-secondary)', fontSize: '13px'
-            }}>
-              Projects are not available right now.
-            </div>
-          )}
+          <MobileProjectCard
+            projects={mobileProjects}
+            onViewDetails={(proj) => {
+              const needle = String(proj?.title || '').trim().toLowerCase();
+              const matched = (projectsData || []).find((item) => {
+                const title = String(item?.title || '').trim().toLowerCase();
+                if (title === needle) return true;
+                if (needle.includes('sms') && title.includes('sms')) return true;
+                if (needle.includes('sentiment') && title.includes('sentiment')) return true;
+                if (needle.includes('retail') && title.includes('retail')) return true;
+                return false;
+              });
+              setSelectedProject(matched || proj);
+            }}
+          />
         </m.div>
       ) : (
         /* Desktop Grid View - Upgraded Cards */

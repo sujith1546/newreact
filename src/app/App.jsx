@@ -11,6 +11,7 @@ import DynamicIsland from '../components/layout/DynamicIsland';
 import DevToolsDetector from '../components/dev/DevToolsDetector';
 import SEOHelmet from '../components/layout/SEOHelmet';
 import AnnouncementBanner from '../components/layout/AnnouncementBanner';
+import AppAutoUpdater from '../components/common/AppAutoUpdater';
 import { trackPageView } from '../lib/analyticsTracker';
 import { prefetchTable } from '../hooks/useRealtimeData';
 import SiteDisabledGate from '../components/SiteDisabledGate';
@@ -120,7 +121,7 @@ function AppContent() {
     }
 
     // Safety fallback beneath #preloader's 8000ms hard cap so slow API calls never stall reveal
-    const safetyTimer = setTimeout(signalAppReady, 6000);
+    const safetyTimer = setTimeout(signalAppReady, 4000);
 
     async function prefetchData() {
       try {
@@ -129,11 +130,17 @@ function AppContent() {
         const saveData = conn?.saveData || false;
         const isFastNetwork = effectiveType === '4g' && !saveData;
         const isMobileViewport = window.innerWidth <= 900;
+        const hasWarmCache = Boolean(typeof window !== 'undefined' && window.__hasWarmCache);
 
-        // Core required data
-        const corePromises = [
-          prefetchTable('site_settings', { single: true, filter: { column: 'id', value: 1 } })
-        ];
+        // On returning mobile visits with warm localStorage SWR cache, revalidate
+        // site_settings in the background instead of blocking initial reveal.
+        const corePromises = [];
+        const settingsPromise = prefetchTable('site_settings', { single: true, filter: { column: 'id', value: 1 } });
+        if (isMobileViewport && hasWarmCache) {
+          settingsPromise.catch(() => {});
+        } else {
+          corePromises.push(settingsPromise);
+        }
 
         // On desktop, warm critical above-the-fold UI chunks behind the preloader
         // so Sidebar, HeroSection, and top-right controls render synchronously before reveal.
@@ -146,11 +153,11 @@ function AppContent() {
         }
 
         // Wait briefly for web fonts without letting an unreachable CDN stall startup
-        if (typeof document !== 'undefined' && document.fonts?.ready) {
+        if (!(isMobileViewport && hasWarmCache) && typeof document !== 'undefined' && document.fonts?.ready) {
           corePromises.push(
             Promise.race([
               document.fonts.ready.catch(() => {}),
-              new Promise((resolve) => setTimeout(resolve, 1500)),
+              new Promise((resolve) => setTimeout(resolve, 400)),
             ])
           );
         }
@@ -217,6 +224,7 @@ function AppContent() {
             <AnnouncementBanner />
             <DynamicIsland />
             <DevToolsDetector />
+            <AppAutoUpdater />
             {!isMobileInitial && (
               <Suspense fallback={null}>
                 <PWAInstallPrompt />

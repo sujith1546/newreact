@@ -183,6 +183,10 @@
   padding: 0;
 }
 
+.mcf-section[data-section-id="projects"] {
+  padding-bottom: 0;
+}
+
 .mcf-profile-stats {
   width: 100%;
   padding: 10px 12px;

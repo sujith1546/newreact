@@ -678,6 +678,16 @@ export default function AdminDashboard() {
 
   const responsiveIsMobile = useIsMobile();
 
+  // Lazy-load Tabler icon webfont only for Admin panels (not needed on public mobile feed)
+  useEffect(() => {
+    if (typeof document === 'undefined' || document.getElementById('tabler-icons-webfont')) return;
+    const link = document.createElement('link');
+    link.id = 'tabler-icons-webfont';
+    link.rel = 'stylesheet';
+    link.href = 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css';
+    document.head.appendChild(link);
+  }, []);
+
   useEffect(() => {
     document.documentElement.classList.add('admin-mode');
     document.body.classList.add('admin-mode');

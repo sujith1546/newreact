@@ -48,17 +48,15 @@ export default function HeaderActions({ theme, menuOpen, onSearch, onToggleTheme
 
       <button
         type="button"
-        className="menu"
+        className={`menu${menuOpen ? " is-open" : ""}`}
         id="tb-menu"
         onClick={handleMenu}
         aria-label={menuOpen ? "Close menu" : "Menu"}
         aria-expanded={Boolean(menuOpen)}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            id="tb-menu-icon"
-            d={menuOpen ? "M6 6l12 12M18 6L6 18" : "M4 8h16M4 16h11"}
-          />
+        <svg className="menu-glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <line className="m-top" x1="4.5" y1="8.5" x2="19.5" y2="8.5" />
+          <line className="m-bot" x1="4.5" y1="15.5" x2="19.5" y2="15.5" />
         </svg>
       </button>
     </div>

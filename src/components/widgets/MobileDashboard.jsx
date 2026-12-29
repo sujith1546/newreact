@@ -17,7 +17,7 @@ export default function MobileDashboard({ onNavClick }) {
 
       <div className="hd-root">
         <HeroCard
-          photo="/IMG_0322.jpg"
+          photo="/avatar-sm.webp"
           resumeUrl="/resume.pdf"
           projectsId="projects"
           onAskAI={() => window.dispatchEvent(new CustomEvent('open-chatbot'))}

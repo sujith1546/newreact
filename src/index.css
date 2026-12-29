@@ -6786,3 +6786,10 @@ html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .rt-back {
     padding: 0 !important;
   }
 }
+
+/* Hold portfolio CSS animations behind #preloader / Welcome modal while keeping both animating */
+html[data-reveal="pending"] .scroll-container *,
+html[data-reveal="pending"] .scroll-container *::before,
+html[data-reveal="pending"] .scroll-container *::after {
+  animation-play-state: paused !important;
+}

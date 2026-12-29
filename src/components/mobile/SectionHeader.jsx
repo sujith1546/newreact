@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
+import { useRevealReady } from "../../context/RevealContext";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -18,6 +19,7 @@ const css = `
 
 export default function SectionHeader({ index, total = 8, title, subtitle, headingId }) {
   const still = useReducedMotion();
+  const isRevealed = useRevealReady();
 
   // animation props: from, to, delay, duration
   const m = (hide, show, delay = 0, duration = 0.8) => ({
@@ -31,7 +33,7 @@ export default function SectionHeader({ index, total = 8, title, subtitle, headi
     <motion.header
       className="sh"
       initial={still ? false : "hide"}
-      whileInView="show"
+      whileInView={isRevealed ? "show" : "hide"}
       viewport={{ once: true, amount: 0.6 }}
     >
       <style>{css}</style>

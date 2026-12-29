@@ -8,6 +8,7 @@ import SectionHeader from './SectionHeader';
 import { SECTIONS } from './sections';
 import ThankYouStrip from './ThankYouStrip';
 import { SectionVisibilityProvider } from '../../context/SectionVisibilityContext';
+import { useRevealReady } from '../../context/RevealContext';
 import { PRESS_TAP, useReducedMotion } from '../../styles/motion';
 import haptic from '../../lib/haptics';
 import { prefetchTable } from '../../hooks/useRealtimeData';
@@ -17,6 +18,7 @@ const LocationSection = lazy(() => import('./LocationSection'));
 
 function LazyReachMapBand({ scrollRef }) {
   const bandRef = useRef(null);
+  const isRevealed = useRevealReady();
   const [shouldLoad, setShouldLoad] = useState(false);
   const [isInView, setIsInView] = useState(false);
 
@@ -46,7 +48,7 @@ function LazyReachMapBand({ scrollRef }) {
       className={isInView ? undefined : 'mcf-band-offscreen'}
     >
       {shouldLoad ? (
-        <SectionVisibilityProvider isInView={isInView}>
+        <SectionVisibilityProvider isInView={isInView && isRevealed}>
           <ErrorBoundary>
             <Suspense fallback={<div style={{ minHeight: 560 }} />}>
               <LocationSection />
@@ -76,9 +78,9 @@ const SECTION_INTRINSIC_HEIGHTS = {
   home: 560,
   about: 480,
   skills: 520,
-  projects: 620,
+  projects: 680,
   experience: 420,
-  education: 460,
+  education: 640,
   certifications: 440,
   moments: 500,
   contact: 460,
@@ -160,6 +162,7 @@ const FeedSectionVisibilityBoundary = React.memo(function FeedSectionVisibilityB
   children,
 }) {
   const [isInView, setIsInView] = useState(initialInView);
+  const isRevealed = useRevealReady();
 
   useEffect(() => {
     const map = visibilityListenersRef.current;
@@ -172,7 +175,7 @@ const FeedSectionVisibilityBoundary = React.memo(function FeedSectionVisibilityB
   }, [sectionId, visibilityListenersRef]);
 
   return (
-    <SectionVisibilityProvider isInView={isInView}>
+    <SectionVisibilityProvider isInView={isInView && isRevealed}>
       {children}
     </SectionVisibilityProvider>
   );
@@ -417,6 +420,48 @@ function MobileContinuousFeed({
   useEffect(() => {
     prefetchSectionOnce(initialTarget);
   }, [initialTarget, prefetchSectionOnce]);
+
+  // Idle-prefetch the next few sections' data once the feed settles so scrolling feels instant
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const tier = document.documentElement.dataset.tier;
+    if (conn?.saveData || ['slow-2g', '2g'].includes(conn?.effectiveType) || tier === 'low') {
+      return undefined;
+    }
+
+    const targets = ['about', 'skills', 'projects', 'education'];
+    let cancelled = false;
+    let idleId = null;
+    let timerId = null;
+
+    const run = () => {
+      if (cancelled) return;
+      targets.forEach((id) => prefetchSectionOnce(id));
+    };
+
+    const schedule = () => {
+      if (cancelled) return;
+      if ('requestIdleCallback' in window) {
+        idleId = window.requestIdleCallback(run, { timeout: 2500 });
+      } else {
+        timerId = setTimeout(run, 1200);
+      }
+    };
+
+    if (window.__preloaderDone || !document.getElementById('preloader')) {
+      timerId = setTimeout(schedule, 300);
+    } else {
+      window.addEventListener('preloader-closed', schedule, { once: true });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('preloader-closed', schedule);
+      if (idleId !== null && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId);
+      if (timerId !== null) clearTimeout(timerId);
+    };
+  }, [prefetchSectionOnce]);
 
   // Mount near-viewport sections cleanly + pause offscreen sections automatically
   useEffect(() => {

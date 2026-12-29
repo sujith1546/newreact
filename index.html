@@ -51,15 +51,14 @@
     <title>Sujith Thota | Portfolio</title>
     <meta name="description" content="Portfolio of Sujith Thota – B.Tech CSE (Data Science) student at VIT University. Passionate about Data Science, Web Development, and problem-solving." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <link rel="preload" as="style" data-critical-style href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Fira+Code:wght@400;600&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Merriweather:wght@300;400;700&family=Playfair+Display:wght@400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" />
-    <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+    <link rel="preload" as="style" data-critical-style href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+    <link rel="preload" as="image" href="/avatar-sm.webp" media="(max-width: 900px)" />
     <noscript>
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
-      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     </noscript>
     <!-- Primary Meta -->
     <meta name="author" content="Sujith Thota" />
@@ -87,24 +86,62 @@
     <link rel="apple-touch-icon" href="/profile_photo.webp" />
     <link rel="manifest" href="/manifest.json" />
 
+    <!-- ===== PRE-PAINT THEME & PREFETCH ===== -->
+    <script>
+    (function(){
+      try {
+        var root = document.documentElement;
+        var isUserSet = localStorage.getItem('theme_user_set') === 'true';
+        var saved = localStorage.getItem('theme');
+        var def = localStorage.getItem('pcms_dark_mode_default') || 'system';
+        var t = (isUserSet && (saved === 'dark' || saved === 'light'))
+          ? saved
+          : (def === 'dark' || def === 'light')
+            ? def
+            : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        root.setAttribute('data-theme', t);
+        var warm = false;
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('swr_cache_site_settings_') === 0) { warm = true; break; }
+        }
+        window.__hasWarmCache = warm;
+        if (window.innerWidth <= 900) {
+          var d = localStorage.getItem('welcome_dismissed_forever');
+          if (d !== 'true' && d !== '1') {
+            var pf = document.createElement('link');
+            pf.rel = 'prefetch';
+            pf.as = 'document';
+            pf.href = '/welcome.html?embed';
+            document.head.appendChild(pf);
+          }
+        }
+      } catch (e) {}
+    })();
+    </script>
+
     <!-- ===== PRELOADER STYLES ===== -->
     <style>
       #preloader{
+        --pl-bg:#fff;--pl-fg:#111827;--pl-track:#e5e7eb;
         position:fixed; inset:0; z-index:999999;
         display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px;
-        background:#fff; color:#111827;
+        background:var(--pl-bg); color:var(--pl-fg);
         font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-        transition:opacity .6s ease, visibility .6s;
+        transition:opacity .3s ease, visibility .3s;
         touch-action:none;
       }
+      html[data-theme="dark"] #preloader{--pl-bg:#0f1217;--pl-fg:#f8fafc;--pl-track:#272c38}
       #preloader.done{opacity:0; visibility:hidden; pointer-events:none}
       .pl-art{position:relative; width:72px; height:72px; display:grid; place-items:center}
       .pl-art svg{position:absolute; inset:0; fill:none; stroke-width:1.5; animation:pl-spin 1.4s linear infinite}
-      .pl-art b{font-size:22px; font-weight:600; line-height:1; color:#111827}
-      .pl-name{display:flex; font-size:13px; font-weight:600; letter-spacing:.42em; padding-left:.42em; color:#111827}
-      .pl-name span{opacity:0; animation:pl-rise .6s ease forwards}
-      .pl-bar{width:120px; height:1px; background:#e5e7eb; overflow:hidden}
-      .pl-fill{height:100%; width:100%; background:#111827; transform-origin:left; transform:scaleX(0)}
+      .pl-track{stroke:var(--pl-track)}
+      .pl-arc{stroke:var(--pl-fg)}
+      .pl-art b{font-size:22px; font-weight:600; line-height:1; color:var(--pl-fg)}
+      .pl-name{display:flex; font-size:13px; font-weight:600; letter-spacing:.42em; padding-left:.42em; color:var(--pl-fg)}
+      .pl-name span{opacity:0; animation:pl-rise .45s ease forwards}
+      .pl-bar{width:120px; height:1px; background:var(--pl-track); overflow:hidden}
+      .pl-fill{height:100%; width:100%; background:var(--pl-fg); transform-origin:left; transform:scaleX(0)}
       @keyframes pl-spin{to{transform:rotate(360deg)}}
       @keyframes pl-rise{to{opacity:1}}
       @media (prefers-reduced-motion:reduce){
@@ -119,8 +156,8 @@
     <div id="preloader" role="status" aria-label="Loading">
       <div class="pl-art" aria-hidden="true">
         <svg viewBox="0 0 72 72">
-          <circle cx="36" cy="36" r="34" stroke="#e5e7eb"/>
-          <circle cx="36" cy="36" r="34" stroke="#111827" stroke-linecap="round" stroke-dasharray="53 161"/>
+          <circle class="pl-track" cx="36" cy="36" r="34"/>
+          <circle class="pl-arc" cx="36" cy="36" r="34" stroke-linecap="round" stroke-dasharray="53 161"/>
         </svg>
         <b>S</b>
       </div>
@@ -132,7 +169,10 @@
       var box = document.getElementById('preloader');
       if (!box) return;
       var search = window.location.search || '';
-      var skip = search.indexOf('preview=mobile') !== -1 || search.indexOf('sim=1') !== -1;
+      var skipOnce = false;
+      try { skipOnce = sessionStorage.getItem('__skipWelcomeOnce') === '1'; } catch (e) {}
+      if (skipOnce) window.__skipWelcomeOnce = true;
+      var skip = skipOnce || search.indexOf('preview=mobile') !== -1 || search.indexOf('sim=1') !== -1;
       var removed = false;
       function removeBox(){
         if (removed) return;
@@ -148,21 +188,24 @@
         return;
       }
 
+      var warm = Boolean(window.__hasWarmCache);
       var name = box.querySelector('.pl-name');
       var fill = box.querySelector('.pl-fill');
       name.dataset.name.split('').forEach(function(ch, i){
         var s = document.createElement('span');
         s.textContent = ch === ' ' ? '\u00a0' : ch;
-        s.style.animationDelay = (0.15 + i * 0.06) + 's';
+        s.style.animationDelay = (warm ? 0 : 0.06 + i * 0.03) + 's';
         name.appendChild(s);
       });
 
-      var MIN_MS = 1200;   // shortest time on screen, avoids a flash
-      var MAX_MS = 8000;   // never trap visitors if a file hangs
+      var MIN_MS = warm ? 180 : 500;   // instant feel for returning visitors, smooth for new ones
+      var MAX_MS = 8000;               // never trap visitors if a file hangs
+      var HOLD_MS = warm ? 40 : 120;
+      var FADE_MS = 340;
       var start = performance.now();
       var loaded = document.readyState === 'complete';
       var appReady = Boolean(window.__appReady);
-      var p = 0;
+      var p = warm ? 35 : 0;
 
       window.addEventListener('load', function(){ loaded = true; }, { once: true });
       window.__markAppReady = function(){
@@ -173,16 +216,16 @@
       function tick(now){
         if (removed) return;
         var t = now - start;
-        var ready = (loaded && appReady && t >= MIN_MS) || t >= MAX_MS;
-        p += ((ready ? 100 : 90) - p) * (ready ? 0.15 : 0.025);
+        var ready = (appReady && (loaded || warm) && t >= MIN_MS) || t >= MAX_MS;
+        p += ((ready ? 100 : 90) - p) * (ready ? 0.28 : 0.06);
         if (ready && p > 99.5) p = 100;
         fill.style.transform = 'scaleX(' + p / 100 + ')';
         if (p < 100) return requestAnimationFrame(tick);
         setTimeout(function(){
           if (removed) return;
           box.classList.add('done');
-          setTimeout(removeBox, 800);
-        }, 250);
+          setTimeout(removeBox, FADE_MS);
+        }, HOLD_MS);
       }
       requestAnimationFrame(tick);
     })();

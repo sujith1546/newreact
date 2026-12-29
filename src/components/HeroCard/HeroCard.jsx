@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { IconClock, IconMapPin } from "@tabler/icons-react";
+import { useRevealReady } from "../../context/RevealContext";
 import QuickActions from "./QuickActions";
 import StatsBand from "./StatsBand";
 import HeroActions from "./HeroActions";
@@ -26,6 +27,8 @@ export default function HeroCard({
   onAskAI,
 }) {
   const reduceMotion = useReducedMotion();
+  const isRevealed = useRevealReady();
+  const showMotion = reduceMotion || isRevealed;
   const [time, setTime] = useState(istTime);
 
   useEffect(() => {
@@ -37,9 +40,9 @@ export default function HeroCard({
     <motion.section
       className="hc"
       aria-labelledby="hc-name"
-      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: "easeOut" }}
+      initial={reduceMotion ? false : { opacity: 1, y: 10 }}
+      animate={showMotion ? { opacity: 1, y: 0 } : { opacity: 1, y: 10 }}
+      transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
     >
       <div className="hc-cover">
         <svg viewBox="0 0 390 184" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
@@ -51,23 +54,64 @@ export default function HeroCard({
           </defs>
           <path className="hc-grid" d={GRID} />
           <g className="hc-bars">
-            {BARS.map(([x, h]) => (
-              <rect key={x} x={x} y={184 - h} width="14" height={h} rx="3" />
+            {BARS.map(([x, h], idx) => (
+              <motion.rect
+                key={x}
+                x={x}
+                y={184 - h}
+                width="14"
+                height={h}
+                rx="3"
+                style={{ transformOrigin: `${x + 7}px 184px` }}
+                initial={reduceMotion ? false : { scaleY: 0 }}
+                animate={showMotion ? { scaleY: 1 } : { scaleY: 0 }}
+                transition={{ duration: 0.55, delay: 0.08 + idx * 0.055, ease: [0.22, 1, 0.36, 1] }}
+              />
             ))}
           </g>
-          <path d={`${LINE}V184H117Z`} fill="url(#hc-area)" />
+          <motion.path
+            d={`${LINE}V184H117Z`}
+            fill="url(#hc-area)"
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={showMotion ? { opacity: 1 } : { opacity: 0 }}
+            transition={{ duration: 0.7, delay: 0.45, ease: "easeOut" }}
+          />
           <motion.path
             className="hc-line"
             d={LINE}
             initial={reduceMotion ? false : { pathLength: 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 1.2, delay: 0.25, ease: "easeInOut" }}
+            animate={showMotion ? { pathLength: 1 } : { pathLength: 0 }}
+            transition={{ duration: 1.15, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
           />
           <path className="hc-guide" d="M312 82V184" />
-          <circle className="hc-node" cx="156" cy="134" r="3.5" />
-          <circle className="hc-node" cx="234" cy="108" r="3.5" />
-          {!reduceMotion && <circle className="hc-pulse" cx="312" cy="82" r="5" />}
-          <circle className="hc-point" cx="312" cy="82" r="5" />
+          <motion.circle
+            className="hc-node"
+            cx="156"
+            cy="134"
+            r="3.5"
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.4 }}
+            animate={showMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.4 }}
+            transition={{ duration: 0.3, delay: 0.5 }}
+          />
+          <motion.circle
+            className="hc-node"
+            cx="234"
+            cy="108"
+            r="3.5"
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.4 }}
+            animate={showMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.4 }}
+            transition={{ duration: 0.3, delay: 0.72 }}
+          />
+          {!reduceMotion && isRevealed && <circle className="hc-pulse" cx="312" cy="82" r="5" />}
+          <motion.circle
+            className="hc-point"
+            cx="312"
+            cy="82"
+            r="5"
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.4 }}
+            animate={showMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.4 }}
+            transition={{ duration: 0.35, delay: 0.92 }}
+          />
         </svg>
         <span className="hc-pill hc-pill-left">
           <span className="hc-dot" />
@@ -81,7 +125,7 @@ export default function HeroCard({
 
       <div className="hc-identity">
         <div className="hc-top">
-          <img className="hc-photo" src={photo} alt="Portrait of Sujith Thota" width="88" height="88" />
+          <img className="hc-photo" src={photo} alt="Portrait of Sujith Thota" width="88" height="88" fetchPriority="high" decoding="async" />
           <div className="hc-quick">
             <QuickActions resumeUrl={resumeUrl} />
           </div>

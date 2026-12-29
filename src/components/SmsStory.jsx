@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion } from "framer-motion";
+import { useRevealReady } from "../context/RevealContext";
 
 const STEPS = ["Receive", "Mask", "Retrieve", "Verdict"];
 const CAPTIONS = [
@@ -306,10 +307,11 @@ function Scene({ step }) {
 export default function SmsStory({ isActive = true, embedded = false }) {
   const ref = useRef(null);
   const visible = useInView(ref, { amount: 0.4 });
+  const isRevealed = useRevealReady();
   const reduce = useReducedMotion();
   const [step, setStep] = useState(0);
   const [auto, setAuto] = useState(true);
-  const playing = auto && visible && isActive && !reduce;
+  const playing = auto && visible && isActive && isRevealed && !reduce;
 
   useEffect(() => {
     if (isActive) {
@@ -333,7 +335,7 @@ export default function SmsStory({ isActive = true, embedded = false }) {
         <div className="ss-stage" role="img" aria-label={CAPTIONS[step]}>
           <AnimatePresence mode="wait">
             <motion.div
-              key={`${step}-${isActive ? "on" : "off"}`}
+              key={`${step}-${isActive ? "on" : "off"}-${isRevealed ? "r" : "p"}`}
               className="ss-scene"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}

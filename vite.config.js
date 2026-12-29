@@ -7,6 +7,28 @@ const SKIP_DEV_TAGS = new Set([
   'html', 'head', 'body', 'meta', 'link', 'script', 'style', 'title', 'noscript',
 ]);
 
+const APP_VERSION = String(
+  process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 8) || Date.now().toString(36)
+);
+
+/** Emits dist/version.json on every production build so clients detect deploys immediately */
+function appVersionPlugin() {
+  return {
+    name: 'app-version-json',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({
+          version: APP_VERSION,
+          builtAt: new Date().toISOString(),
+        }),
+      });
+    },
+  };
+}
+
 /** Dev-only AST plugin injecting data-dev-src="src/...:line" for exact AI Inspector mapping */
 function devSourceTagPlugin() {
   let rootDir = process.cwd();
@@ -251,10 +273,14 @@ function localApiDevPlugin() {
 }
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+  },
   plugins: [
     devSourceTagPlugin(),
     securityHeadersPlugin(),
     localApiDevPlugin(),
+    appVersionPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
@@ -268,7 +294,7 @@ export default defineConfig({
         navigateFallback: '/index.html',
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024, // Keep mobile precache crisp & lean
         globPatterns: ['**/*.{js,css,html,ico,svg,avif,webp}'],
-        globIgnores: ['**/Admin*', '**/pdf-*', '**/charts-*'],
+        globIgnores: ['**/Admin*', '**/pdf-*', '**/charts-*', '**/IMG_0322.*', '**/version.json'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*(supabase|api).*/i,

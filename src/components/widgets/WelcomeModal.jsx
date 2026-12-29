@@ -33,6 +33,12 @@ const SOCIAL_LINKS = [
 
 const SHORTCUTS_HINT = "Esc to close • Enter to view projects";
 
+function emitWelcomeClosed() {
+  if (typeof window === "undefined") return;
+  window.__welcomeClosed = true;
+  window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
+}
+
 function getGreeting() {
   const hour = new Date().getHours();
   if (hour < 12) return "GOOD MORNING";
@@ -84,10 +90,14 @@ export default function WelcomeModal({ onNavClick }) {
 
   useEffect(() => {
     if (hasClosedRef.current) return undefined;
+    if (typeof window !== "undefined" && window.__skipWelcomeOnce) {
+      emitWelcomeClosed();
+      return undefined;
+    }
     try {
       const dismissed = localStorage.getItem("welcome_dismissed_forever");
       if (dismissed === "true" || dismissed === "1") {
-        window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
+        emitWelcomeClosed();
         return undefined;
       }
     } catch {
@@ -101,7 +111,7 @@ export default function WelcomeModal({ onNavClick }) {
       location.pathname !== '' &&
       location.pathname !== '/home'
     ) {
-      window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
+      emitWelcomeClosed();
       return undefined;
     }
 
@@ -173,8 +183,14 @@ export default function WelcomeModal({ onNavClick }) {
   const closeMobileModal = useCallback((action) => {
     hasClosedRef.current = true;
     setIsOpen(false);
-    window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
-    if (action === "projects") {
+    emitWelcomeClosed();
+    if (action === "home") {
+      if (onNavClickRef.current) {
+        onNavClickRef.current("home");
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    } else if (action === "projects") {
       if (onNavClickRef.current) {
         onNavClickRef.current("projects");
       } else {
@@ -248,7 +264,7 @@ export default function WelcomeModal({ onNavClick }) {
       localStorage.setItem("welcome_dismissed_forever", "true");
     }
     setIsOpen(false);
-    window.dispatchEvent(new CustomEvent("welcome-modal-closed"));
+    emitWelcomeClosed();
   };
 
   if (!isOpen) return null;

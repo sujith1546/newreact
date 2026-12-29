@@ -21,14 +21,48 @@ export const fetchPromises = {};
 export const fetchTimestamps = {};
 
 const CACHE_FRESH_MS = 15_000;
+const RESUME_STALE_MS = 10_000;
+const FALLBACK_POLL_MS = 60_000;
 const TABLE_CHANNEL_REGISTRY = new Map();
+const RESUME_LISTENERS = new Set();
 let tableChannelSeq = 0;
+let resumeListenersBound = false;
+let lastHiddenTimestamp = 0;
+
+function ensureResumeListeners() {
+  if (resumeListenersBound || typeof window === 'undefined' || typeof document === 'undefined') {
+    return;
+  }
+  resumeListenersBound = true;
+
+  const notifyAll = () => {
+    RESUME_LISTENERS.forEach((fn) => {
+      try {
+        fn();
+      } catch (_) {}
+    });
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      lastHiddenTimestamp = Date.now();
+      return;
+    }
+    const hiddenFor = lastHiddenTimestamp ? Date.now() - lastHiddenTimestamp : 0;
+    if (hiddenFor >= RESUME_STALE_MS) {
+      notifyAll();
+    }
+  });
+
+  window.addEventListener('online', notifyAll);
+}
 
 /**
  * Shared reference-counted Realtime subscriber per Supabase table so N consumers
- * reuse a single WebSocket channel instead of opening duplicate subscriptions.
+ * reuse a single WebSocket channel, refetch after reconnects, and fall back to
+ * light visible-only polling if Realtime drops.
  */
-export function subscribeTableRealtime(table, callback) {
+export function subscribeTableRealtime(table, callback, onReconnect) {
   if (!table || typeof callback !== 'function') return () => {};
 
   let entry = TABLE_CHANNEL_REGISTRY.get(table);
@@ -36,12 +70,42 @@ export function subscribeTableRealtime(table, callback) {
     entry = {
       channel: null,
       subscribers: new Set(),
+      reconnectSubscribers: new Set(),
       timerId: null,
+      pollTimer: null,
+      wasSubscribed: false,
     };
     TABLE_CHANNEL_REGISTRY.set(table, entry);
   }
 
   entry.subscribers.add(callback);
+  if (typeof onReconnect === 'function') {
+    entry.reconnectSubscribers.add(onReconnect);
+  }
+
+  const notifyReconnect = () => {
+    entry.reconnectSubscribers.forEach((fn) => {
+      try {
+        fn();
+      } catch (_) {}
+    });
+  };
+
+  const stopFallbackPoll = () => {
+    if (entry.pollTimer) {
+      clearInterval(entry.pollTimer);
+      entry.pollTimer = null;
+    }
+  };
+
+  const startFallbackPoll = () => {
+    if (entry.pollTimer || typeof window === 'undefined') return;
+    entry.pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        notifyReconnect();
+      }
+    }, FALLBACK_POLL_MS);
+  };
 
   if (!entry.channel && !entry.timerId) {
     entry.timerId = setTimeout(() => {
@@ -57,8 +121,14 @@ export function subscribeTableRealtime(table, callback) {
           });
         })
         .subscribe((status) => {
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            // Silently fallback to cached/REST data
+          if (status === 'SUBSCRIBED') {
+            stopFallbackPoll();
+            if (entry.wasSubscribed) {
+              notifyReconnect();
+            }
+            entry.wasSubscribed = true;
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            startFallbackPoll();
           }
         });
     }, 50);
@@ -66,11 +136,15 @@ export function subscribeTableRealtime(table, callback) {
 
   return () => {
     entry.subscribers.delete(callback);
+    if (typeof onReconnect === 'function') {
+      entry.reconnectSubscribers.delete(onReconnect);
+    }
     if (entry.subscribers.size === 0) {
       if (entry.timerId) {
         clearTimeout(entry.timerId);
         entry.timerId = null;
       }
+      stopFallbackPoll();
       if (entry.channel) {
         safeRemoveChannel(entry.channel);
         entry.channel = null;
@@ -335,56 +409,73 @@ export default function useRealtimeData(table, options = {}) {
 
     fetchData();
 
+    const revalidateTable = () => {
+      if (!isMounted) return;
+      delete fetchTimestamps[cacheKey];
+      fetchData(true);
+    };
+
+    ensureResumeListeners();
+    RESUME_LISTENERS.add(revalidateTable);
+
     const unsubscribeTableRealtime = disableRealtime
       ? () => {}
-      : subscribeTableRealtime(table, (payload) => {
-          if (!isMounted) return;
+      : subscribeTableRealtime(
+          table,
+          (payload) => {
+            if (!isMounted) return;
 
-          const { eventType, new: newRow, old: oldRow } = payload;
+            const { eventType, new: newRow, old: oldRow } = payload;
 
-          setData((currentData) => {
-            let nextData = currentData;
+            setData((currentData) => {
+              let nextData = currentData;
 
-            if (single) {
-              if (filter && newRow && newRow[filter.column] !== filter.value) {
-                nextData = currentData;
-              } else if (eventType === 'DELETE') {
-                nextData = null;
-              } else {
-                nextData = { ...currentData, ...newRow };
-              }
-            } else {
-              if (eventType === 'INSERT') {
-                if (currentData.some(item => item.id === newRow.id)) {
-                  nextData = currentData.map(item => item.id === newRow.id ? { ...item, ...newRow } : item);
+              if (single) {
+                if (filter && newRow && newRow[filter.column] !== filter.value) {
+                  nextData = currentData;
+                } else if (eventType === 'DELETE') {
+                  nextData = null;
                 } else {
-                  nextData = [newRow, ...currentData];
+                  nextData = { ...currentData, ...newRow };
                 }
-              } else if (eventType === 'UPDATE') {
-                nextData = currentData.map((item) => (item.id === newRow.id ? { ...item, ...newRow } : item));
-              } else if (eventType === 'DELETE') {
-                nextData = currentData.filter((item) => item.id !== oldRow.id);
+              } else {
+                if (eventType === 'INSERT') {
+                  if (currentData.some(item => item.id === newRow.id)) {
+                    nextData = currentData.map(item => item.id === newRow.id ? { ...item, ...newRow } : item);
+                  } else {
+                    nextData = [newRow, ...currentData];
+                  }
+                } else if (eventType === 'UPDATE') {
+                  nextData = currentData.map((item) => (item.id === newRow.id ? { ...item, ...newRow } : item));
+                } else if (eventType === 'DELETE') {
+                  nextData = currentData.filter((item) => item.id !== oldRow.id);
+                }
               }
-            }
 
-            // Keep globalDataCache in sync so newly-mounted components read fresh data.
-            globalDataCache[cacheKey] = nextData;
-            fetchTimestamps[cacheKey] = Date.now();
-            // Also update the localStorage SWR cache so page refreshes are fast.
-            setStorageCache(cacheKey, nextData);
+              // Keep globalDataCache in sync so newly-mounted components read fresh data.
+              globalDataCache[cacheKey] = nextData;
+              fetchTimestamps[cacheKey] = Date.now();
+              // Also update the localStorage SWR cache so page refreshes are fast.
+              setStorageCache(cacheKey, nextData);
 
-            return nextData;
-          });
+              return nextData;
+            });
 
-          // Defer event dispatch outside React render cycle
-          setTimeout(() => {
-            if (typeof window !== 'undefined') {
-              try {
-                window.dispatchEvent(new CustomEvent('pcms_data_updated', { detail: { table, eventType } }));
-              } catch (_) {}
-            }
-          }, 0);
-        });
+            // Tag as source: 'realtime' so this hook does not echo-refetch its own row update
+            setTimeout(() => {
+              if (typeof window !== 'undefined') {
+                try {
+                  window.dispatchEvent(
+                    new CustomEvent('pcms_data_updated', {
+                      detail: { table, eventType, source: 'realtime' },
+                    })
+                  );
+                } catch (_) {}
+              }
+            }, 0);
+          },
+          revalidateTable
+        );
 
     const handleForceRefresh = () => {
       if (isMounted) {
@@ -410,10 +501,19 @@ export default function useRealtimeData(table, options = {}) {
 
     const handleDataUpdated = (e) => {
       if (!isMounted) return;
-      const { table: evtTable, eventType, payload, key, value, id } = e.detail || {};
+      const { table: evtTable, eventType, payload, key, value, id, source } = e.detail || {};
+      // Skip self-emitted Supabase realtime notifications (state already updated above)
+      if (source === 'realtime') return;
       if (evtTable === table || !evtTable) {
         setTimeout(() => {
           if (!isMounted) return;
+          if (single && key === undefined && !(payload && typeof payload === 'object')) {
+            delete globalDataCache[cacheKey];
+            delete fetchTimestamps[cacheKey];
+            delete fetchPromises[cacheKey];
+            fetchData(true);
+            return;
+          }
           setData((prev) => {
             let next = prev;
 
@@ -465,6 +565,7 @@ export default function useRealtimeData(table, options = {}) {
 
     return () => {
       isMounted = false;
+      RESUME_LISTENERS.delete(revalidateTable);
       unsubscribeTableRealtime();
       window.removeEventListener('pcms_force_refresh', handleForceRefresh);
       window.removeEventListener('pcms_data_updated', handleDataUpdated);

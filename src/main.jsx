@@ -24,22 +24,38 @@ if (typeof document !== 'undefined') {
 // Activate preloaded external stylesheets cleanly after first paint (non-render-blocking)
 const activateDeferredStyles = () => {
   try {
-    document.querySelectorAll('link[rel="preload"][as="style"]').forEach((link) => {
+    document.querySelectorAll('link[rel="preload"][as="style"][data-critical-style]').forEach((link) => {
       link.rel = 'stylesheet';
     });
   } catch (_) {}
 };
 
-// Clear legacy dev service workers in development mode to prevent localhost route hijacking
+const SECONDARY_FONTS_HREF =
+  'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Fira+Code:wght@400;600&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400;1,9..144,500&family=IBM+Plex+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500;600;700&family=Merriweather:wght@300;400;700&family=Playfair+Display:wght@400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap';
+
+const ensureSecondaryFonts = () => {
+  try {
+    if (document.getElementById('secondary-fonts-css')) return;
+    const link = document.createElement('link');
+    link.id = 'secondary-fonts-css';
+    link.rel = 'stylesheet';
+    link.href = SECONDARY_FONTS_HREF;
+    document.head.appendChild(link);
+  } catch (_) {}
+};
+
+// Clear legacy dev service workers in development mode to prevent localhost route hijacking.
+// In production, explicitly register VitePWA's generated /sw.js (with updateViaCache: 'none')
+// because useRegisterSW only mounts inside desktop-only PWAInstallPrompt.
 if (import.meta.env.DEV && 'serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {
     for (const registration of registrations) {
       registration.unregister();
     }
   });
-} else if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+} else if (!import.meta.env.DEV && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
   });
 }
 
@@ -51,10 +67,25 @@ createRoot(document.getElementById('root')).render(
 
 if (typeof window !== 'undefined') {
   requestAnimationFrame(() => activateDeferredStyles());
-  const scheduleIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 120));
-  scheduleIdle(() => {
-    import('./core/diagnostics/diagnosticsEngine')
-      .then((mod) => mod.initDiagnosticsTelemetry?.())
-      .catch(() => {});
-  });
+
+  // If the visitor already selected a non-default font preset, load secondary fonts right away
+  try {
+    const savedFont = localStorage.getItem('fontFamily');
+    if (savedFont && savedFont !== 'modern') ensureSecondaryFonts();
+  } catch (_) {}
+
+  const scheduleIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 250));
+  const loadAfterReveal = () => {
+    scheduleIdle(() => {
+      ensureSecondaryFonts();
+      import('./core/diagnostics/diagnosticsEngine')
+        .then((mod) => mod.initDiagnosticsTelemetry?.())
+        .catch(() => {});
+    });
+  };
+  if (window.__preloaderDone || !document.getElementById('preloader')) {
+    loadAfterReveal();
+  } else {
+    window.addEventListener('preloader-closed', loadAfterReveal, { once: true });
+  }
 }

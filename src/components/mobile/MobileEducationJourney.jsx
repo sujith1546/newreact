@@ -1,35 +1,36 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  animate,
-  motion,
-  useInView,
-  useMotionValue,
-  useMotionValueEvent,
-  useScroll,
-  useTransform,
-} from 'framer-motion';
-import {
-  ArrowUp,
-  Atom,
-  BookOpen,
-  CheckCircle2,
-  Cpu,
-  Database,
-  FlaskConical,
-  MapPin,
-  Sigma,
-  Sparkles,
-} from 'lucide-react';
+import { animate, motion, motionValue, useMotionValue, useSpring, useTransform, useInView } from 'framer-motion';
+import { ArrowUp, Atom, BookOpen, BrainCircuit, Database, FlaskConical, MapPin, Sigma, Sparkles } from 'lucide-react';
 import { useReducedMotion as useAppReducedMotion } from '../../styles/motion';
-import { useSectionInView } from '../../context/SectionVisibilityContext';
-import useDeviceTier from '../../hooks/useDeviceTier';
 import haptic from '../../lib/haptics';
+import { Route, Tick, useGlide } from './journeyExtras';
 import './MobileEducationJourney.css';
-
 const cn = (...classes) => classes.filter(Boolean).join(' ');
-
 const EASE = [0.22, 1, 0.36, 1];
-
+function CountUp({ value = '', still }) {
+  const ref = useRef(null);
+  const seen = useInView(ref, { once: true, amount: 0.8 });
+  const match = String(value).match(/^(\d+(?:\.(\d+))?)(.*)$/);
+  const target = match ? Number(match[1]) : 0;
+  const places = match?.[2]?.length ?? 0;
+  const count = useMotionValue(still ? target : 0);
+  const shown = useTransform(count, (number) => `${number.toFixed(places)}${match?.[3] ?? ''}`);
+  useEffect(() => {
+    if (!seen) return undefined;
+    if (still) {
+      count.set(target);
+      return undefined;
+    }
+    const animation = animate(count, target, { duration: 1.4, ease: EASE });
+    return () => animation.stop();
+  }, [seen, still, target, count]);
+  return (
+    <span ref={ref} className="ej-tabular-nums">
+      <span className="ej-sr-only">{value}</span>
+      <motion.span aria-hidden="true">{match ? shown : value}</motion.span>
+    </span>
+  );
+}
 export const DEFAULT_EDUCATION = [
   {
     id: 'primary',
@@ -95,11 +96,9 @@ export const DEFAULT_EDUCATION = [
     graphicType: 'neural',
   },
 ];
-
 function toList(value) {
   if (Array.isArray(value)) return value;
   if (typeof value !== 'string') return [];
-
   try {
     const parsed = JSON.parse(value);
     return Array.isArray(parsed)
@@ -109,30 +108,18 @@ function toList(value) {
     return value.split(',').map((item) => item.trim()).filter(Boolean);
   }
 }
-
 function findStat(stats, expression) {
   return stats.find((stat) => expression.test(String(stat.label || '')))?.value;
 }
-
 function cleanScore(value, type) {
   const score = String(value || '').trim();
   const percent = score.match(/\d+(?:\.\d+)?\s*%/);
   const ratio = score.match(/\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?/);
-
   if (type === 'primary') return score === 'CBSE Foundation' ? '' : score;
   if (type === 'intermediate' && percent) return percent[0];
   if ((type === 'secondary' || type === 'btech') && ratio) return ratio[0];
   return score.replace(/\s*(?:GPA|CGPA)\s*$/i, '').replace(/^CGPA\s*:\s*/i, '').trim();
 }
-
-function getNavLabel(stage, graphicType) {
-  if (graphicType === 'foundation') return 'Primary';
-  if (graphicType === 'gpa') return 'Secondary';
-  if (graphicType === 'mpc') return 'Inter';
-  if (graphicType === 'neural') return 'B.Tech';
-  return String(stage || '').split(/\s+/)[0] || '';
-}
-
 function normalizeStage(item, index) {
   const id = String(item.id || '').toLowerCase();
   const stage = item.stage || item.title || `Education stage ${index + 1}`;
@@ -157,7 +144,6 @@ function normalizeStage(item, index) {
   let highlight = explicitHighlight.length < 72 && !/[.!?]$/.test(explicitHighlight)
     ? explicitHighlight
     : '';
-
   if (kind === 'primary') {
     result = result || findStat(stats, /grades|marks/i) || 'A+';
     highlight = highlight || [
@@ -189,7 +175,6 @@ function normalizeStage(item, index) {
       }
     });
   }
-
   const checkpoints = toList(item.checkpoints);
   const defaultCheckpoints = kind === 'intermediate'
     ? DEFAULT_EDUCATION[2].checkpoints
@@ -203,14 +188,12 @@ function normalizeStage(item, index) {
   const description = kind === 'btech'
     ? DEFAULT_EDUCATION[3].description
     : item.description || '';
-
   return {
     ...item,
     id: String(item.id ?? index),
     shortYear,
     period: period || DEFAULT_EDUCATION[index]?.period || shortYear,
     stage,
-    navLabel: getNavLabel(stage, graphicType),
     institution: item.institution || '',
     location: item.location || '',
     result,
@@ -222,395 +205,272 @@ function normalizeStage(item, index) {
     graphicType,
   };
 }
+const SHORT = { foundation: 'School', gpa: 'Secondary', mpc: 'Inter', neural: 'B.Tech' };
 
-function CountUp({ value = '', still }) {
-  const ref = useRef(null);
-  const seen = useInView(ref, { once: true, amount: 0.8 });
-  const match = String(value).match(/^(\d+(?:\.(\d+))?)(.*)$/);
-  const target = match ? Number(match[1]) : 0;
-  const places = match?.[2]?.length ?? 0;
-  const count = useMotionValue(still ? target : 0);
-  const shown = useTransform(count, (number) => `${number.toFixed(places)}${match?.[3] ?? ''}`);
-
-  useEffect(() => {
-    if (!seen) return undefined;
-    if (still) {
-      count.set(target);
-      return undefined;
-    }
-
-    const animation = animate(count, target, { duration: 1.2, ease: EASE });
-    return () => animation.stop();
-  }, [seen, still, target, count]);
-
-  return (
-    <span ref={ref}>
-      <span className="ej-sr-only">{value}</span>
-      <motion.span aria-hidden="true">{match ? shown : value}</motion.span>
-    </span>
-  );
+function years(period) {
+  const found = String(period).match(/(?:19|20)\d{2}/g);
+  return found?.length > 1 ? Math.max(1, found[found.length - 1] - found[0]) : 1;
 }
 
-const FOUNDATION_GRADES = [
-  { label: 'KG', h: 12 },
-  { label: '1', h: 17 },
-  { label: '2', h: 22 },
-  { label: '3', h: 27 },
-  { label: '4', h: 32 },
-  { label: '5', h: 38 },
-];
+// Subjects named in each stage's description.
+const SUBJECTS = {
+  gpa: [['Math', Sigma], ['Science', FlaskConical], ['English', BookOpen]],
+  mpc: [['Math', Sigma], ['Physics', Atom], ['Chem', FlaskConical]],
+};
 
-const GPA_SUBJECTS = [
-  { label: 'Math', Icon: Sigma },
-  { label: 'Sci', Icon: FlaskConical },
-  { label: 'Eng', Icon: BookOpen },
-];
+const FOCUS = [['Data', Database], ['ML', BrainCircuit], ['AI', Sparkles]];
 
-const MPC_SUBJECTS = [
-  { label: 'Math', Icon: Sigma },
-  { label: 'Phys', Icon: Atom },
-  { label: 'Chem', Icon: FlaskConical },
-];
+function Visual({ item, still }) {
+  const view = { once: true, amount: 0.7 };
+  const t = (delay = 0, duration = 0.9) => (still ? { duration: 0 } : { duration, delay, ease: EASE });
 
-const NEURAL_FLOW = [
-  { label: 'Data', Icon: Database },
-  { label: 'ML', Icon: Cpu },
-  { label: 'AI', Icon: Sparkles },
-];
-
-function StageVisual({ type, still, pauseAmbient }) {
-  const [flowStep, setFlowStep] = useState(2);
-
-  useEffect(() => {
-    if (type !== 'neural' || pauseAmbient) {
-      setFlowStep(2);
-      return undefined;
-    }
-    const timer = window.setInterval(() => {
-      setFlowStep((prev) => (prev + 1) % NEURAL_FLOW.length);
-    }, 1400);
-    return () => window.clearInterval(timer);
-  }, [type, pauseAmbient]);
-
-  if (type === 'foundation') {
+  if (item.graphicType === 'foundation') {
     return (
-      <ul className="ed-steps" aria-hidden="true">
-        {FOUNDATION_GRADES.map((grade, index) => (
-          <li key={grade.label} className="ed-step">
+      <div className="ed-steps" aria-label="Kindergarten to grade 5">
+        {['KG', '1', '2', '3', '4', '5'].map((grade, i) => (
+          <div key={grade} className="ed-step">
             <motion.i
-              style={{ height: grade.h }}
               initial={still ? false : { scaleY: 0 }}
               whileInView={{ scaleY: 1 }}
-              viewport={{ once: true, amount: 0.4 }}
-              transition={still ? { duration: 0 } : { duration: 0.45, delay: index * 0.06, ease: EASE }}
+              viewport={view}
+              transition={t(i * 0.07, 0.5)}
+              style={{ height: 18 + i * 9 }}
             />
-            <span>{grade.label}</span>
-          </li>
+            <span>{grade}</span>
+          </div>
         ))}
-      </ul>
+      </div>
     );
   }
 
-  if (type === 'gpa' || type === 'mpc') {
-    const subjects = type === 'gpa' ? GPA_SUBJECTS : MPC_SUBJECTS;
+  const pop = (delay) => ({
+    initial: still ? false : { opacity: 0, y: 10, scale: 0.8 },
+    whileInView: { opacity: 1, y: 0, scale: 1 },
+    viewport: view,
+    transition: still ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 22, delay },
+  });
+
+  if (SUBJECTS[item.graphicType]) {
     return (
-      <ul className="ed-subjects" aria-hidden="true">
-        {subjects.map(({ label, Icon }) => (
-          <li key={label}>
-            <i>
-              <Icon size={16} strokeWidth={2} />
-            </i>
+      <ul className="ed-subjects" aria-label="Main subjects">
+        {SUBJECTS[item.graphicType].map(([label, Icon], i) => (
+          <motion.li key={label} {...pop(0.15 + i * 0.1)}>
+            <i><Icon size={17} strokeWidth={1.8} aria-hidden="true" /></i>
             <span>{label}</span>
-          </li>
+          </motion.li>
         ))}
       </ul>
     );
   }
 
-  if (type === 'neural') {
-    return (
-      <ul className="ed-flow" aria-hidden="true">
-        {NEURAL_FLOW.map(({ label, Icon }, index) => {
-          const isLit = flowStep === index;
-          return (
-            <li key={label}>
-              <i>
-                <Icon size={16} strokeWidth={2} />
-                <motion.b
-                  initial={false}
-                  animate={{ opacity: isLit ? 1 : 0, scale: isLit ? 1 : 0.86 }}
-                  transition={still ? { duration: 0 } : { duration: 0.28, ease: EASE }}
-                >
-                  <Icon size={16} strokeWidth={2} />
-                </motion.b>
-              </i>
-              <span>{label}</span>
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
-
-  return null;
-}
-
-function NavSegment({ item, index, total, active, progress, still, onJump }) {
-  const start = index / Math.max(1, total);
-  const end = (index + 1) / Math.max(1, total);
-  const segFill = useTransform(progress, [start, end], [0, 1], { clamp: true });
-
+  // B.Tech: Data → ML → AI. A highlight passes from tile to tile.
+  const loop = (i) => ({ duration: 3.6, times: [0, 0.08, 0.26, 0.36, 1], delay: i * 0.9, repeat: Infinity, ease: 'easeInOut' });
   return (
-    <button
-      type="button"
-      className={active === index ? 'is-active' : undefined}
-      aria-current={active === index ? 'step' : undefined}
-      aria-label={`Jump to ${item.stage}, ${item.shortYear}`}
-      onClick={() => onJump(index)}
-    >
-      <i aria-hidden="true">
-        <motion.em
-          style={still ? { scaleX: index <= active ? 1 : 0 } : { scaleX: segFill }}
-        />
-      </i>
-      <b>{item.shortYear}</b>
-      <span>{item.navLabel}</span>
-    </button>
+    <ul className="ed-flow" aria-label="Focus: Data, machine learning and AI">
+      {FOCUS.map(([label, Icon], i) => (
+        <motion.li key={label} {...pop(0.15 + i * 0.12)}>
+          <motion.i
+            animate={still ? undefined : { y: [0, -4, -4, 0, 0] }}
+            transition={loop(i)}
+          >
+            <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+            {!still && (
+              <motion.b animate={{ opacity: [0, 1, 1, 0, 0] }} transition={loop(i)} aria-hidden="true">
+                <Icon size={17} strokeWidth={1.8} />
+              </motion.b>
+            )}
+          </motion.i>
+          <span>{label}</span>
+        </motion.li>
+      ))}
+    </ul>
   );
 }
 
-function StageCard({
-  item,
-  index,
-  total,
-  progress,
-  still,
-  pauseAmbient,
-  flatMode,
-}) {
-  const isLast = index >= total - 1;
-  const coverStart = (index + 0.15) / Math.max(1, total);
-  const coverEnd = (index + 1) / Math.max(1, total);
-  const targetScale = 1 - Math.min(0.06, (total - 1 - index) * 0.018);
+const clamp = (n) => Math.min(1, Math.max(0, n));
+const SOFT = { stiffness: 220, damping: 32, mass: 0.6 };
+const list = { hide: {}, show: { transition: { staggerChildren: 0.055, delayChildren: 0.05 } } };
+const rise = {
+  hide: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 28 } },
+};
 
-  const scale = useTransform(
-    progress,
-    [coverStart, coverEnd],
-    [1, isLast ? 1 : targetScale],
-    { clamp: true }
-  );
-  const veilOpacity = useTransform(
-    progress,
-    [coverStart, coverEnd],
-    [0, isLast ? 0 : 0.45],
-    { clamp: true }
-  );
+function Segment({ fill, still }) {
+  const smooth = useSpring(fill, SOFT);
+  return <i><motion.em style={{ scaleX: still ? fill : smooth }} /></i>;
+}
 
-  const motionStyle = still || flatMode || isLast ? undefined : { scale };
+function Card({ item, index, depth, still, cardRef }) {
+  const smooth = useSpring(depth, SOFT);
+  const source = still ? depth : smooth;
+  const scale = useTransform(source, (d) => (still ? 1 : 1 - d * 0.012));
+  const veil = useTransform(source, (d) => clamp(d) * 0.55);
 
   return (
     <motion.article
+      ref={cardRef}
       className="ed-card"
       data-kind={item.graphicType}
-      style={{ '--i': index, ...motionStyle }}
+      style={{ '--i': index, scale }}
     >
-      <div className="ed-body">
-        <div className="ed-meta">
+      <motion.div
+        className="ed-body"
+        variants={list}
+        initial={still ? 'show' : 'hide'}
+        whileInView="show"
+        viewport={{ once: true, amount: 0.25 }}
+      >
+        <motion.div variants={rise} className="ed-meta">
           <span>{item.stage}</span>
           <span>{item.period}</span>
-        </div>
+        </motion.div>
+        <motion.h3 variants={rise}>{item.institution}</motion.h3>
+        <motion.p variants={rise} className="ed-place"><MapPin size={14} aria-hidden="true" />{item.location}</motion.p>
 
-        <h3>{item.institution}</h3>
-
-        {item.location && (
-          <p className="ed-place">
-            <MapPin size={13} aria-hidden="true" />
-            <span>{item.location}</span>
-          </p>
-        )}
-
-        <div className="ed-score">
+        <motion.div variants={rise} className="ed-score">
           <div>
-            <div className="ed-result">
-              <CountUp value={item.result} still={still} />
-            </div>
+            <p className="ed-result"><CountUp value={item.result} still={still} /></p>
             {item.highlight && <p className="ed-highlight">{item.highlight}</p>}
             {item.status && (
-              <p className="ed-status">
-                <CheckCircle2 size={13} aria-hidden="true" />
-                <span>{item.status}</span>
-              </p>
+              <p className="ed-status"><Tick still={still} />{item.status}</p>
             )}
           </div>
-          <StageVisual type={item.graphicType} still={still} pauseAmbient={pauseAmbient} />
-        </div>
+          <Visual item={item} still={still} />
+        </motion.div>
 
-        {item.description && <p className="ed-description">{item.description}</p>}
+        <motion.p variants={rise} className="ed-description">{item.description}</motion.p>
 
         {item.checkpoints?.length > 0 && (
-          <ol className="ed-checkpoints">
-            {item.checkpoints.map((checkpoint, cpIndex) => (
-              <li key={checkpoint.label}>
-                <b>{cpIndex + 1}</b>
-                <span>{checkpoint.label}</span>
-              </li>
+          <motion.ol variants={list} className="ed-checkpoints">
+            {item.checkpoints.map((checkpoint, n) => (
+              <motion.li variants={rise} key={checkpoint.label}><b>{n + 1}</b>{checkpoint.label}</motion.li>
             ))}
-          </ol>
+          </motion.ol>
         )}
 
-        {item.tags?.length > 0 && (
-          <ul className="ed-tags">
-            {item.tags.map((tag) => (
-              <li key={tag}>{tag}</li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {!isLast && !flatMode && (
-        <motion.span
-          className="ed-veil"
-          aria-hidden="true"
-          style={{ opacity: still ? 0 : veilOpacity }}
-        />
-      )}
+        <motion.ul variants={list} className="ed-tags">
+          {item.tags.map((tag) => <motion.li variants={rise} key={tag}>{tag}</motion.li>)}
+        </motion.ul>
+      </motion.div>
+      <motion.span className="ed-veil" style={{ opacity: veil }} aria-hidden="true" />
     </motion.article>
   );
 }
 
-export default function MobileEducationJourney({
-  items,
-  isDark = true,
-  stickyTop = 0,
-  className = '',
-  embedMode = false,
-  scrollContainerRef,
-}) {
-  const data = useMemo(
-    () => (items?.length ? items : DEFAULT_EDUCATION).map(normalizeStage),
-    [items]
-  );
-  const sectionRef = useRef(null);
-  const stackRef = useRef(null);
-  const markRefs = useRef([]);
+export default function MobileEducationJourney({ items, stickyTop = 0, className = '', scrollContainerRef }) {
+  const data = useMemo(() => (items?.length ? items : DEFAULT_EDUCATION).map(normalizeStage), [items]);
   const still = useAppReducedMotion();
-  const sectionVisible = useSectionInView();
-  const tier = useDeviceTier();
-  const pauseAmbient = still || !sectionVisible || tier === 'low';
+  const sectionRef = useRef(null);
+  const marks = useRef([]);
+  const cards = useRef([]);
   const [active, setActive] = useState(0);
-  const [flatMode, setFlatMode] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia('(max-height: 640px)').matches
+  const top = Number(stickyTop) || 0;
+
+  // Scroll drives motion values directly, so React only re-renders when the active stage changes.
+  // Keyed on data.length so Supabase hydration doesn't wipe in-progress bar fills.
+  const values = useMemo(
+    () => Array.from({ length: data.length }, (_, i) => ({
+      fill: motionValue(i === 0 ? 1 : 0),
+      depth: motionValue(0),
+    })),
+    [data.length]
   );
 
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    const mq = window.matchMedia('(max-height: 640px)');
-    const onChange = (event) => setFlatMode(event.matches);
-    setFlatMode(mq.matches);
-    if (mq.addEventListener) {
-      mq.addEventListener('change', onChange);
-      return () => mq.removeEventListener('change', onChange);
-    }
-    mq.addListener(onChange);
-    return () => mq.removeListener(onChange);
-  }, []);
+    const scroller = scrollContainerRef?.current || window;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const nodes = cards.current.slice(0, data.length);
+      if (nodes.some((node) => !node)) return;
+      const rects = nodes.map((node) => node.getBoundingClientRect());
+      const height = window.innerHeight;
+      const startLine = height * 0.78;
+      let next = 0;
+      let depth = 0;
+      for (let i = data.length - 1; i >= 0; i -= 1) {
+        const sticky = getComputedStyle(nodes[i]).position === 'sticky';
+        if (i < data.length - 1 && sticky) {
+          depth += clamp(1 - (rects[i + 1].top - rects[i].top) / nodes[i].offsetHeight);
+        }
+        values[i].depth.set(depth);
+        const rest = parseFloat(getComputedStyle(nodes[i]).top) || height * 0.2;
+        const span = Math.max(1, startLine - rest);
+        const fill = i === 0 ? 1 : clamp((startLine - rects[i].top) / span);
+        values[i].fill.set(fill);
+        if (!next && fill >= 0.55) next = i;
+      }
+      setActive((prev) => (prev === next ? prev : next));
+    };
+    const request = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    const settleFrame = requestAnimationFrame(update);
+    scroller.addEventListener('scroll', request, { passive: true });
+    window.addEventListener('resize', request, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(settleFrame);
+      scroller.removeEventListener('scroll', request);
+      window.removeEventListener('resize', request);
+    };
+  }, [data.length, scrollContainerRef, values]);
 
-  const { scrollYProgress } = useScroll(
-    scrollContainerRef
-      ? { container: scrollContainerRef, target: stackRef, offset: ['start 25%', 'end 95%'] }
-      : { target: stackRef, offset: ['start 25%', 'end 95%'] }
-  );
-
-  useMotionValueEvent(scrollYProgress, 'change', (value) => {
-    const n = data.length;
-    const next = Math.max(0, Math.min(n - 1, Math.floor(value * n)));
-    setActive((prev) => (prev === next ? prev : next));
-  });
-
-  const behavior = still ? 'auto' : 'smooth';
-  const resolvedTop = typeof stickyTop === 'number' ? `${stickyTop}px` : stickyTop;
-
-  const handleJump = (index) => {
+  const glide = useGlide(scrollContainerRef, still);
+  const tap = still ? undefined : { scale: 0.95 };
+  const jump = (i) => {
     haptic.light();
-    setActive(index);
-    markRefs.current[index]?.scrollIntoView({ behavior, block: 'start' });
+    glide(marks.current[i]);
   };
 
-  const startYear = data[0]?.period.split(/[–-]/)[0]?.trim();
-  const endYear = data[data.length - 1]?.period.split(/[–-]/).slice(-1)[0]?.trim();
-
   return (
-    <section
-      ref={sectionRef}
-      className={cn('ed', isDark ? 'is-dark' : 'is-light', className)}
-      style={{ '--ed-top': resolvedTop }}
-      aria-label="Education journey"
-    >
-      {!embedMode && (
-        <header className="ed-header">
-          <h2>Education Journey</h2>
-          <p>
-            {startYear} to {endYear}, from Thummalapenta to a B.Tech in CSE at VIT University.
-          </p>
-        </header>
-      )}
+    <section ref={sectionRef} className={`ed ${className}`} aria-label="Education journey" style={{ '--ed-top': `${top}px` }}>
+      <div className="ed-intro">
+        <Route data={data} onPick={(i) => jump(i)} still={still} />
+      </div>
 
       <nav className="ed-nav" aria-label="Education stages">
-        {data.map((item, index) => (
-          <NavSegment
+        {data.map((item, i) => (
+          <motion.button
             key={item.id}
-            item={item}
-            index={index}
-            total={data.length}
-            active={active}
-            progress={scrollYProgress}
-            still={still}
-            onJump={handleJump}
-          />
+            type="button"
+            whileTap={tap}
+            style={{ flexGrow: years(item.period) + 2 }}
+            className={i === active ? 'is-active' : ''}
+            aria-current={i === active ? 'step' : undefined}
+            aria-label={`Jump to ${item.stage}`}
+            onClick={() => jump(i)}
+          >
+            <Segment fill={values[i].fill} still={still} />
+            <b>{item.shortYear}</b>
+            <span>{SHORT[item.graphicType] || item.stage}</span>
+          </motion.button>
         ))}
       </nav>
 
-      <div ref={stackRef} className="ed-stack" style={{ '--n': data.length }}>
-        {data.map((item, index) => (
+      <div className="ed-stack" style={{ '--n': data.length }}>
+        {data.map((item, i) => (
           <React.Fragment key={item.id}>
-            <span
-              className="ed-mark"
-              ref={(el) => { markRefs.current[index] = el; }}
-              style={{ '--i': index }}
-              aria-hidden="true"
-            />
-            <StageCard
+            <span ref={(el) => { marks.current[i] = el; }} className="ed-mark" style={{ '--i': i }} aria-hidden="true" />
+            <Card
               item={item}
-              index={index}
-              total={data.length}
-              progress={scrollYProgress}
+              index={i}
+              depth={values[i].depth}
               still={still}
-              pauseAmbient={pauseAmbient}
-              flatMode={flatMode}
+              cardRef={(el) => { cards.current[i] = el; }}
             />
           </React.Fragment>
         ))}
       </div>
 
-      <div className="ed-back-wrap">
-        <motion.button
-          type="button"
-          className="ed-back"
-          whileTap={still ? undefined : { scale: 0.96 }}
-          transition={{ duration: 0.14 }}
-          onClick={() => {
-            haptic.light();
-            sectionRef.current?.scrollIntoView({ behavior });
-          }}
-        >
-          <span>Back to top</span>
-          <i aria-hidden="true">
-            <span>
-              <ArrowUp size={13} strokeWidth={2.2} aria-hidden="true" />
-            </span>
-          </i>
-        </motion.button>
-      </div>
+      <motion.button
+        type="button"
+        whileTap={tap}
+        className="ed-back"
+        onClick={() => glide(sectionRef.current)}
+      >
+        <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
+        <span>Back to top</span>
+      </motion.button>
     </section>
   );
 }
