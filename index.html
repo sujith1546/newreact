@@ -112,7 +112,7 @@
             var pf = document.createElement('link');
             pf.rel = 'prefetch';
             pf.as = 'document';
-            pf.href = '/welcome.html?embed';
+            pf.href = '/welcome.html?embed&hold&theme=' + encodeURIComponent(t);
             document.head.appendChild(pf);
           }
         }
@@ -189,23 +189,24 @@
       }
 
       var warm = Boolean(window.__hasWarmCache);
+      var reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       var name = box.querySelector('.pl-name');
       var fill = box.querySelector('.pl-fill');
       name.dataset.name.split('').forEach(function(ch, i){
         var s = document.createElement('span');
         s.textContent = ch === ' ' ? '\u00a0' : ch;
-        s.style.animationDelay = (warm ? 0 : 0.06 + i * 0.03) + 's';
+        s.style.animationDelay = (warm || reduced ? 0 : 0.06 + i * 0.03) + 's';
         name.appendChild(s);
       });
 
-      var MIN_MS = warm ? 180 : 500;   // instant feel for returning visitors, smooth for new ones
-      var MAX_MS = 8000;               // never trap visitors if a file hangs
-      var HOLD_MS = warm ? 40 : 120;
-      var FADE_MS = 340;
+      var MIN_MS = reduced ? 0 : (warm ? 180 : 500);   // instant for reduced motion & warm returning visitors
+      var MAX_MS = 8000;                                // never trap visitors if a file hangs
+      var HOLD_MS = reduced ? 0 : (warm ? 40 : 120);
+      var FADE_MS = reduced ? 60 : 320;
       var start = performance.now();
       var loaded = document.readyState === 'complete';
       var appReady = Boolean(window.__appReady);
-      var p = warm ? 35 : 0;
+      var p = warm || reduced ? 35 : 0;
 
       window.addEventListener('load', function(){ loaded = true; }, { once: true });
       window.__markAppReady = function(){
@@ -216,14 +217,16 @@
       function tick(now){
         if (removed) return;
         var t = now - start;
-        var ready = (appReady && (loaded || warm) && t >= MIN_MS) || t >= MAX_MS;
-        p += ((ready ? 100 : 90) - p) * (ready ? 0.28 : 0.06);
+        var ready = (appReady && (loaded || warm || reduced) && t >= MIN_MS) || t >= MAX_MS;
+        p += ((ready ? 100 : 90) - p) * (ready ? (reduced ? 1 : 0.28) : 0.06);
         if (ready && p > 99.5) p = 100;
         fill.style.transform = 'scaleX(' + p / 100 + ')';
         if (p < 100) return requestAnimationFrame(tick);
         setTimeout(function(){
           if (removed) return;
           box.classList.add('done');
+          window.__preloaderFading = true;
+          window.dispatchEvent(new CustomEvent('preloader-fading'));
           setTimeout(removeBox, FADE_MS);
         }, HOLD_MS);
       }

@@ -142,6 +142,16 @@ function AppContent() {
           corePromises.push(settingsPromise);
         }
 
+        // On mobile, warm WelcomeModal chunk behind #preloader so its iframe mounts immediately
+        if (isMobileViewport) {
+          try {
+            const dismissed = localStorage.getItem('welcome_dismissed_forever');
+            if (dismissed !== 'true' && dismissed !== '1') {
+              import('../components/widgets/WelcomeModal').catch(() => {});
+            }
+          } catch (_) {}
+        }
+
         // On desktop, warm critical above-the-fold UI chunks behind the preloader
         // so Sidebar, HeroSection, and top-right controls render synchronously before reveal.
         if (!isMobileViewport) {

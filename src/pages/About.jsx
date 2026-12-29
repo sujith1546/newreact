@@ -10,11 +10,15 @@ import { FaGithub, FaLinkedin } from 'react-icons/fa';
 import ScrollReveal from '../components/ui/ScrollReveal';
 import { useLocalTime } from '../hooks/useLocalTime';
 import { useIsland } from '../context/IslandContext';
+import useReplayInView from '../hooks/useReplayInView';
 /* ─── Count-up hook using rAF ─── */
 function useCountUp(target, duration = 1000, decimals = 0, trigger = true) {
   const [val, setVal] = useState(0);
   useEffect(() => {
-    if (!trigger) return;
+    if (!trigger) {
+      setVal(0);
+      return undefined;
+    }
     let raf;
     const start = performance.now();
     const tick = (now) => {
@@ -108,7 +112,7 @@ const milestones = [
 
 function CareerTimeline() {
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true, amount: 0.3 });
+  const inView = useReplayInView(ref, { amount: 0.25 });
   const [hoveredNode, setHoveredNode] = useState(null);
 
   const currentIndex = milestones.findIndex((m) => m.status === "current");
@@ -403,7 +407,7 @@ function CareerTimeline() {
 export default function About({ onNavClick, embedMode = false }) {
   const pageRef = useRef(null);
   const copyResetTimeoutRef = useRef(null);
-  const inView = useInView(pageRef, { once: true, amount: 0.1 });
+  const inView = useReplayInView(pageRef, { amount: 0.1 });
   const daysCoding = useDaysCoding('2021-06-01');
   const localTime = useLocalTime();
   const { triggerIsland } = useIsland() || {};

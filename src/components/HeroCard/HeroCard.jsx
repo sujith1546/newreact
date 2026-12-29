@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { IconClock, IconMapPin } from "@tabler/icons-react";
-import { useRevealReady } from "../../context/RevealContext";
+import useReplayInView from "../../hooks/useReplayInView";
 import QuickActions from "./QuickActions";
 import StatsBand from "./StatsBand";
 import HeroActions from "./HeroActions";
@@ -27,8 +27,9 @@ export default function HeroCard({
   onAskAI,
 }) {
   const reduceMotion = useReducedMotion();
-  const isRevealed = useRevealReady();
-  const showMotion = reduceMotion || isRevealed;
+  const coverRef = useRef(null);
+  const coverActive = useReplayInView(coverRef, { amount: 0.35, minReplayGapMs: 800 });
+  const showMotion = reduceMotion || coverActive;
   const [time, setTime] = useState(istTime);
 
   useEffect(() => {
@@ -41,10 +42,10 @@ export default function HeroCard({
       className="hc"
       aria-labelledby="hc-name"
       initial={reduceMotion ? false : { opacity: 1, y: 10 }}
-      animate={showMotion ? { opacity: 1, y: 0 } : { opacity: 1, y: 10 }}
+      animate={showMotion ? { opacity: 1, y: 0 } : { opacity: 1, y: 0 }}
       transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="hc-cover">
+      <div className="hc-cover" ref={coverRef}>
         <svg viewBox="0 0 390 184" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
           <defs>
             <linearGradient id="hc-area" x1="0" y1="0" x2="0" y2="1">
@@ -102,7 +103,7 @@ export default function HeroCard({
             animate={showMotion ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.4 }}
             transition={{ duration: 0.3, delay: 0.72 }}
           />
-          {!reduceMotion && isRevealed && <circle className="hc-pulse" cx="312" cy="82" r="5" />}
+          {!reduceMotion && coverActive && <circle className="hc-pulse" cx="312" cy="82" r="5" />}
           <motion.circle
             className="hc-point"
             cx="312"

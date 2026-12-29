@@ -71,13 +71,52 @@ export default function WelcomeModal({ onNavClick }) {
   const [tipIndex, setTipIndex] = useState(0);
   const [tipsPaused, setTipsPaused] = useState(false);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 900);
+  const [welcomeTheme, setWelcomeTheme] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark'
+      ? 'dark'
+      : 'light'
+  );
+  const [initialWelcomeSrc] = useState(() => {
+    const t =
+      typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'dark'
+        ? 'dark'
+        : 'light';
+    return `/welcome.html?embed&hold&theme=${encodeURIComponent(t)}`;
+  });
   const cardRef = useRef(null);
   const iframeRef = useRef(null);
   const hasClosedRef = useRef(false);
+  const startedIframeRef = useRef(false);
   const onNavClickRef = useRef(onNavClick);
   onNavClickRef.current = onNavClick;
   const { visitCount, isFirstVisit } = useVisitInfo();
   const location = useLocation();
+
+  const postToWelcome = useCallback((msg) => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(msg, window.location.origin);
+    } catch {
+      // Ignore cross-origin / detached frame errors
+    }
+  }, []);
+
+  const releaseWelcomeAnim = useCallback(() => {
+    if (startedIframeRef.current) return;
+    startedIframeRef.current = true;
+    postToWelcome({ type: 'welcome-start' });
+  }, [postToWelcome]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
+    const syncTheme = () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      setWelcomeTheme(next);
+      postToWelcome({ type: 'welcome-theme', theme: next });
+    };
+    const obs = new MutationObserver(syncTheme);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, [postToWelcome]);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 900);
@@ -116,12 +155,31 @@ export default function WelcomeModal({ onNavClick }) {
     }
 
     const preloaderEl = typeof document !== 'undefined' ? document.getElementById('preloader') : null;
+    if (isMobile) {
+      // Mount mobile iframe IMMEDIATELY behind #preloader (z-index: 999998 < 999999)
+      // so it finishes parsing & painting before #preloader starts fading out.
+      setIsOpen(true);
+      if (!preloaderEl || window.__preloaderDone || window.__preloaderFading) {
+        releaseWelcomeAnim();
+        return undefined;
+      }
+      const onPreloaderFading = () => releaseWelcomeAnim();
+      window.addEventListener('preloader-fading', onPreloaderFading, { once: true });
+      window.addEventListener('preloader-closed', onPreloaderFading, { once: true });
+      const fallback = setTimeout(onPreloaderFading, 9500);
+      return () => {
+        window.removeEventListener('preloader-fading', onPreloaderFading);
+        window.removeEventListener('preloader-closed', onPreloaderFading);
+        clearTimeout(fallback);
+      };
+    }
+
     if (!preloaderEl || window.__preloaderDone) {
       setIsOpen(true);
       return undefined;
     }
 
-    // Wait until #preloader finishes fading out and removes itself before opening WelcomeModal
+    // Desktop waits until #preloader finishes fading out and removes itself before opening WelcomeModal
     let opened = false;
     const onPreloaderClosed = () => {
       if (opened || hasClosedRef.current) return;
@@ -141,7 +199,7 @@ export default function WelcomeModal({ onNavClick }) {
       window.removeEventListener('preloader-closed', onPreloaderClosed);
       clearTimeout(fallback);
     };
-  }, [location.pathname, isMobile]);
+  }, [location.pathname, isMobile, releaseWelcomeAnim]);
 
   // Typewriter typing & erasing effect (desktop modal only)
   useEffect(() => {
@@ -274,7 +332,7 @@ export default function WelcomeModal({ onNavClick }) {
       <iframe
         ref={iframeRef}
         id="welcome"
-        src="/welcome.html?embed"
+        src={initialWelcomeSrc}
         title="Welcome"
         onLoad={() => {
           // Guard against an invisible full-screen iframe if welcome.html self-closed
@@ -283,9 +341,19 @@ export default function WelcomeModal({ onNavClick }) {
             const modalEl = iframeRef.current?.contentDocument?.getElementById("modal");
             if (!modalEl || modalEl.hidden) {
               closeMobileModal();
+              return;
             }
           } catch {
             // Ignore cross-origin access errors if ever served from another origin
+          }
+          postToWelcome({ type: 'welcome-theme', theme: welcomeTheme });
+          if (
+            startedIframeRef.current ||
+            window.__preloaderFading ||
+            window.__preloaderDone ||
+            !document.getElementById('preloader')
+          ) {
+            postToWelcome({ type: 'welcome-start' });
           }
         }}
         onError={() => closeMobileModal()}
@@ -296,8 +364,8 @@ export default function WelcomeModal({ onNavClick }) {
           height: "100%",
           border: 0,
           background: "transparent",
-          zIndex: 10000000,
-          colorScheme: "light",
+          zIndex: 999998, // Just below #preloader (999999) so it pre-paints hidden, above all app chrome
+          colorScheme: welcomeTheme,
         }}
       />
     );

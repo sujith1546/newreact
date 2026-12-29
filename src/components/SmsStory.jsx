@@ -307,6 +307,7 @@ function Scene({ step }) {
 export default function SmsStory({ isActive = true, embedded = false }) {
   const ref = useRef(null);
   const visible = useInView(ref, { amount: 0.4 });
+  const anyVisible = useInView(ref);
   const isRevealed = useRevealReady();
   const reduce = useReducedMotion();
   const [step, setStep] = useState(0);
@@ -319,6 +320,14 @@ export default function SmsStory({ isActive = true, embedded = false }) {
       setAuto(true);
     }
   }, [isActive]);
+
+  // Reset cleanly to step 0 only after scrolling completely past the story
+  useEffect(() => {
+    if (!anyVisible) {
+      setStep(0);
+      setAuto(true);
+    }
+  }, [anyVisible]);
 
   useEffect(() => {
     if (!playing) return undefined;

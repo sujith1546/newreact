@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { animate, motion, motionValue, useMotionValue, useSpring, useTransform, useInView } from 'framer-motion';
+import { animate, motion, motionValue, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { ArrowUp, Atom, BookOpen, BrainCircuit, Database, FlaskConical, MapPin, Sigma, Sparkles } from 'lucide-react';
 import { useReducedMotion as useAppReducedMotion } from '../../styles/motion';
+import useReplayInView from '../../hooks/useReplayInView';
 import haptic from '../../lib/haptics';
 import { Route, Tick, useGlide } from './journeyExtras';
 import './MobileEducationJourney.css';
@@ -9,19 +10,22 @@ const cn = (...classes) => classes.filter(Boolean).join(' ');
 const EASE = [0.22, 1, 0.36, 1];
 function CountUp({ value = '', still }) {
   const ref = useRef(null);
-  const seen = useInView(ref, { once: true, amount: 0.8 });
+  const seen = useReplayInView(ref, { amount: 0.6, disabled: Boolean(still) });
   const match = String(value).match(/^(\d+(?:\.(\d+))?)(.*)$/);
   const target = match ? Number(match[1]) : 0;
   const places = match?.[2]?.length ?? 0;
   const count = useMotionValue(still ? target : 0);
   const shown = useTransform(count, (number) => `${number.toFixed(places)}${match?.[3] ?? ''}`);
   useEffect(() => {
-    if (!seen) return undefined;
     if (still) {
       count.set(target);
       return undefined;
     }
-    const animation = animate(count, target, { duration: 1.4, ease: EASE });
+    if (!seen) {
+      count.set(0);
+      return undefined;
+    }
+    const animation = animate(count, target, { duration: 1.2, ease: EASE });
     return () => animation.stop();
   }, [seen, still, target, count]);
   return (
@@ -221,18 +225,19 @@ const SUBJECTS = {
 const FOCUS = [['Data', Database], ['ML', BrainCircuit], ['AI', Sparkles]];
 
 function Visual({ item, still }) {
-  const view = { once: true, amount: 0.7 };
+  const visRef = useRef(null);
+  const seen = useReplayInView(visRef, { amount: 0.45, disabled: Boolean(still) });
+  const show = still || seen;
   const t = (delay = 0, duration = 0.9) => (still ? { duration: 0 } : { duration, delay, ease: EASE });
 
   if (item.graphicType === 'foundation') {
     return (
-      <div className="ed-steps" aria-label="Kindergarten to grade 5">
+      <div ref={visRef} className="ed-steps" aria-label="Kindergarten to grade 5">
         {['KG', '1', '2', '3', '4', '5'].map((grade, i) => (
           <div key={grade} className="ed-step">
             <motion.i
               initial={still ? false : { scaleY: 0 }}
-              whileInView={{ scaleY: 1 }}
-              viewport={view}
+              animate={show ? { scaleY: 1 } : { scaleY: 0 }}
               transition={t(i * 0.07, 0.5)}
               style={{ height: 18 + i * 9 }}
             />
@@ -245,14 +250,13 @@ function Visual({ item, still }) {
 
   const pop = (delay) => ({
     initial: still ? false : { opacity: 0, y: 10, scale: 0.8 },
-    whileInView: { opacity: 1, y: 0, scale: 1 },
-    viewport: view,
+    animate: show ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 10, scale: 0.8 },
     transition: still ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 22, delay },
   });
 
   if (SUBJECTS[item.graphicType]) {
     return (
-      <ul className="ed-subjects" aria-label="Main subjects">
+      <ul ref={visRef} className="ed-subjects" aria-label="Main subjects">
         {SUBJECTS[item.graphicType].map(([label, Icon], i) => (
           <motion.li key={label} {...pop(0.15 + i * 0.1)}>
             <i><Icon size={17} strokeWidth={1.8} aria-hidden="true" /></i>
@@ -266,7 +270,7 @@ function Visual({ item, still }) {
   // B.Tech: Data → ML → AI. A highlight passes from tile to tile.
   const loop = (i) => ({ duration: 3.6, times: [0, 0.08, 0.26, 0.36, 1], delay: i * 0.9, repeat: Infinity, ease: 'easeInOut' });
   return (
-    <ul className="ed-flow" aria-label="Focus: Data, machine learning and AI">
+    <ul ref={visRef} className="ed-flow" aria-label="Focus: Data, machine learning and AI">
       {FOCUS.map(([label, Icon], i) => (
         <motion.li key={label} {...pop(0.15 + i * 0.12)}>
           <motion.i
@@ -316,9 +320,8 @@ function Card({ item, index, depth, still, cardRef }) {
       <motion.div
         className="ed-body"
         variants={list}
-        initial={still ? 'show' : 'hide'}
-        whileInView="show"
-        viewport={{ once: true, amount: 0.25 }}
+        initial="show"
+        animate="show"
       >
         <motion.div variants={rise} className="ed-meta">
           <span>{item.stage}</span>

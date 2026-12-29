@@ -156,7 +156,43 @@ button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 html.embed,.embed body,.embed .frame{background:transparent}
 .embed .frame{overflow:visible}
 .embed .app{display:none}
-.embed .scrim{inset:-200vmax}
+.embed .scrim{inset:-200vmax;animation:none}
+.embed .card{animation:card .36s cubic-bezier(.16,1,.3,1) both}
+html.hold .card{animation:none!important;opacity:0;transform:translateY(14px) scale(.96)}
+html.hold .slide.on *{animation:none!important}
+html[data-theme="dark"]{color-scheme:dark;--bg:#111318;--ink:#f4f4f5;--muted:#a1a1aa;--line:rgba(255,255,255,.12);--bar:#27272a;--blue:#60a5fa;--card:#18191d}
+html[data-theme="dark"] .scrim{background:rgba(0,0,0,.56)}
+html[data-theme="dark"] .card{box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+html[data-theme="dark"] .art{background:radial-gradient(120% 90% at 50% 0,#23262f,#16181f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+html[data-theme="dark"] .art::before{background:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px) 0 0/22px 22px}
+html[data-theme="dark"] .glass{background:rgba(28,30,36,.94);border-color:rgba(255,255,255,.1);color:#f4f4f5}
+html[data-theme="dark"] .stagebox,html[data-theme="dark"] .tabs u,html[data-theme="dark"] .x span{background:#22242c;border-color:rgba(255,255,255,.12)}
+html[data-theme="dark"] .x svg{stroke:#f4f4f5}
+html[data-theme="dark"] .me{background:#f4f4f5;color:#111318}
+html[data-theme="dark"] .primary{background:#f4f4f5;color:#111318}
+html[data-theme="dark"] .dots i{background:rgba(255,255,255,.22)}
+html[data-theme="dark"] .dots i.sel{background:#f4f4f5}
+html[data-theme="dark"] .status b{background:rgba(16,185,129,.16);color:#6ee7b7}
+html[data-theme="dark"] .end input{background:#3f3f46}
+html[data-theme="dark"] .end input:checked{background:#f4f4f5}
+html[data-theme="dark"] .end input:checked::after{background:#111318}
+html[data-theme="dark"] .face{background:#f4f4f5;color:#111318;box-shadow:0 0 0 3px #18191d,0 12px 24px -8px rgba(0,0,0,.6)}
+html[data-theme="dark"] .face s{border-color:#18191d}
+html[data-theme="dark"] .core{background:#f4f4f5;color:#111318}
+html[data-theme="dark"] .halo{border-color:#f4f4f5}
+html[data-theme="dark"] .art svg [stroke="#191919"]{stroke:#f4f4f5}
+html[data-theme="dark"] .art svg [fill="#191919"]{fill:#f4f4f5}
+html[data-theme="dark"] .art svg [stroke="#e1e1dc"],html[data-theme="dark"] .art svg [stroke="#efefec"],html[data-theme="dark"] .art svg [stroke="#d4d4cf"],html[data-theme="dark"] .art svg [stroke="#c9c9c4"]{stroke:rgba(255,255,255,.2)}
+html[data-theme="dark"] .art svg [fill="#f1f1ee"]{fill:rgba(255,255,255,.08)}
+html[data-theme="dark"] .art svg [fill="#e3eefb"]{fill:rgba(96,165,250,.2)}
+html[data-theme="dark"] .art svg [fill="#d4d4cf"]{fill:rgba(255,255,255,.24)}
+html[data-theme="dark"] .art svg [fill="#66645f"]{fill:#a1a1aa}
+html[data-theme="dark"] .art svg rect[fill="#fff"],html[data-theme="dark"] .art svg circle[fill="#fff"]{fill:#22242c}
+html[data-theme="dark"] .art svg circle[r="3"][fill="#fff"]{fill:#18191d}
+html[data-theme="dark"] .art .tabs span{color:#71717a}
+html[data-theme="dark"] .on .tabs span{color:#71717a;animation-name:tab-dark}
+html[data-theme="dark"] .art .tabs u::before{background:#60a5fa}
+@keyframes tab-dark{0%,23%{color:#f4f4f5}27%,100%{color:#71717a}}
 @media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
 </style>
 
@@ -188,8 +224,29 @@ html.embed,.embed body,.embed .frame{background:transparent}
 (()=>{
 const $=id=>document.getElementById(id);
 // Open as welcome.html?embed to lay it over your own site
-const embed=new URLSearchParams(location.search).has('embed')&&parent!==window;
+const qs=new URLSearchParams(location.search);
+const embed=qs.has('embed')&&parent!==window;
 if(embed)document.documentElement.classList.add('embed');
+const applyTheme=t=>{document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light')};
+const initialTheme=qs.get('theme');
+if(initialTheme)applyTheme(initialTheme);
+else if(matchMedia('(prefers-color-scheme: dark)').matches)applyTheme('dark');
+// In embed+hold mode, paint blurred scrim behind #preloader and wait for 'welcome-start'
+if(embed&&qs.has('hold')){
+  document.documentElement.classList.add('hold');
+  const startNow=()=>document.documentElement.classList.remove('hold');
+  const safety=setTimeout(startNow,9000);
+  addEventListener('message',e=>{
+    if(e.source!==parent||e.origin!==location.origin)return;
+    if(e.data?.type==='welcome-start'){clearTimeout(safety);startNow()}
+    if(e.data?.type==='welcome-theme')applyTheme(e.data.theme);
+  });
+}else if(embed){
+  addEventListener('message',e=>{
+    if(e.source!==parent||e.origin!==location.origin)return;
+    if(e.data?.type==='welcome-theme')applyTheme(e.data.theme);
+  });
+}
 // Add your profile URLs here
 const LINKS={linkedin:'https://www.linkedin.com/in/thota-sujith-reddy-88a650275/',instagram:'https://www.instagram.com/sujith_1546/'};
 for(const [k,u] of Object.entries(LINKS)){const a=document.querySelector(`[data-link="${k}"]`);if(u){a.href=u;a.target='_blank';a.rel='noopener'}}

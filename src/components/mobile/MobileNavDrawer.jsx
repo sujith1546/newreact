@@ -11,6 +11,7 @@ import {
   Lock,
   Mail,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   Settings,
@@ -59,8 +60,20 @@ export default function MobileNavDrawer({
   const { getSectionOrder } = usePersona();
   const [liveSection, setLiveSection] = useState(activeSection);
   const [ctaLaunching, setCtaLaunching] = useState(false);
+  const [justSynced, setJustSynced] = useState(false);
+  const wasSyncingRef = useRef(false);
+  const syncedTimerRef = useRef(null);
   const ctaTimerRef = useRef(null);
   const eventTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (wasSyncingRef.current && !utilities.isSyncing && utilities.isOnline && utilities.reloadTone !== 'error') {
+      setJustSynced(true);
+      clearTimeout(syncedTimerRef.current);
+      syncedTimerRef.current = setTimeout(() => setJustSynced(false), 1600);
+    }
+    wasSyncingRef.current = Boolean(utilities.isSyncing);
+  }, [utilities.isSyncing, utilities.isOnline, utilities.reloadTone]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -72,6 +85,7 @@ export default function MobileNavDrawer({
   useEffect(() => () => {
     clearTimeout(ctaTimerRef.current);
     clearTimeout(eventTimerRef.current);
+    clearTimeout(syncedTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -219,36 +233,42 @@ export default function MobileNavDrawer({
                     <div className="mnd-sync-meta">
                       <span className="mnd-sync-info">
                         <span
-                          className={`mnd-status-dot${!utilities.isOnline ? ' is-offline' : ''}${utilities.isSyncing || utilities.isFullReloading ? ' is-busy' : ''}${utilities.reloadTone === 'error' ? ' is-error' : ''}`}
+                          className={`mnd-status-dot${utilities.isOnline && !utilities.isSyncing && !utilities.isFullReloading && utilities.reloadTone !== 'error' ? ' is-live' : ''}${!utilities.isOnline ? ' is-offline' : ''}${utilities.isSyncing || utilities.isFullReloading ? ' is-busy' : ''}${utilities.reloadTone === 'error' ? ' is-error' : ''}`}
                           aria-hidden="true"
                         />
-                        <span>{utilities.isOnline ? 'Live cloud sync' : 'Offline mode'}</span>
+                        <span>{utilities.isOnline ? 'Live cloud sync' : 'Offline · saved copy'}</span>
                       </span>
                       <span className="mnd-sync-sub">
                         {utilities.isOnline
-                          ? `Updated ${utilities.lastSyncedLabel}`
+                          ? `Updated ${String(utilities.lastSyncedLabel || 'just now').replace(/^([A-Z])/, (_, c) => c.toLowerCase())}`
                           : 'Read-only until reconnected'}
                       </span>
                     </div>
                     <div className="mnd-sync-actions">
                       <button
                         type="button"
-                        className="mnd-sync-btn"
+                        className={`mnd-sync-btn mnd-sync-btn--primary${justSynced ? ' is-done' : ''}`}
                         onClick={utilities.handleSoftSync}
                         disabled={utilities.isSyncing || utilities.isFullReloading || !utilities.isOnline}
+                        aria-label="Sync latest data"
                       >
-                        <RefreshCw size={10} className={utilities.isSyncing ? 'mgh-spin' : ''} aria-hidden="true" />
-                        {utilities.isSyncing ? 'Syncing' : 'Sync'}
+                        {justSynced && !utilities.isSyncing ? (
+                          <Check size={12} strokeWidth={2.3} aria-hidden="true" />
+                        ) : (
+                          <RefreshCw size={11.5} strokeWidth={2} className={utilities.isSyncing ? 'mgh-spin' : ''} aria-hidden="true" />
+                        )}
+                        <span>{utilities.isSyncing ? 'Syncing' : justSynced ? 'Synced' : 'Sync'}</span>
                       </button>
                       <button
                         type="button"
-                        className="mnd-sync-btn mnd-sync-btn--hard"
+                        className="mnd-sync-btn mnd-sync-btn--ghost"
                         onClick={utilities.handleFullWebsiteRefresh}
                         disabled={utilities.isFullReloading || utilities.isSyncing || !utilities.isOnline}
+                        aria-label="Hard reload and clear cache"
                         title={!utilities.isOnline ? 'Reconnect to reload safely without losing cached files' : 'Verify connection, clear PWA cache, and reload fresh copy'}
                       >
-                        <RefreshCw size={10} className={utilities.isFullReloading ? 'mgh-spin' : ''} aria-hidden="true" />
-                        {utilities.isFullReloading ? 'Reloading' : 'Hard reload'}
+                        <RotateCcw size={11.5} strokeWidth={2} className={utilities.isFullReloading ? 'mgh-spin' : ''} aria-hidden="true" />
+                        <span>{utilities.isFullReloading ? 'Reloading' : 'Reload'}</span>
                       </button>
                     </div>
                   </div>
@@ -502,10 +522,10 @@ export default function MobileNavDrawer({
                   </div>
                 </section>
               </div>
-          </m.aside>
+            </m.aside>
           </React.Fragment>
         )}
-    </AnimatePresence>
+      </AnimatePresence>
     </div >,
     document.body
   );

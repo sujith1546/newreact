@@ -1,5 +1,6 @@
+import { useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { useRevealReady } from "../../context/RevealContext";
+import useReplayInView from "../../hooks/useReplayInView";
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -19,7 +20,8 @@ const css = `
 
 export default function SectionHeader({ index, total = 8, title, subtitle, headingId }) {
   const still = useReducedMotion();
-  const isRevealed = useRevealReady();
+  const ref = useRef(null);
+  const inView = useReplayInView(ref, { amount: 0.4, disabled: Boolean(still) });
 
   // animation props: from, to, delay, duration
   const m = (hide, show, delay = 0, duration = 0.8) => ({
@@ -31,10 +33,10 @@ export default function SectionHeader({ index, total = 8, title, subtitle, headi
 
   return (
     <motion.header
+      ref={ref}
       className="sh"
       initial={still ? false : "hide"}
-      whileInView={isRevealed ? "show" : "hide"}
-      viewport={{ once: true, amount: 0.6 }}
+      animate={still || inView ? "show" : "hide"}
     >
       <style>{css}</style>
 

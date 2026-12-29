@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { acquireBodyScrollLock } from "../lib/bodyScrollLock";
+import { useReducedMotion } from "../styles/motion";
 
 const TYPES = {
   hiring: {
@@ -49,13 +52,10 @@ const TYPES = {
 };
 
 const css = `
-.cs-backdrop{position:fixed;inset:0;background:rgba(15,18,25,.4);z-index:99990}
+.cs-backdrop{position:fixed;inset:0;background:rgba(15,18,25,.4);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:99990;will-change:opacity;touch-action:none}
 .cs-sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:480px;height:334px;max-height:100dvh;
   box-sizing:border-box;display:flex;flex-direction:column;overflow-y:auto;background:#fff;color:#111827;
-  border-radius:22px 22px 0 0;box-shadow:0 -12px 32px rgba(15,18,25,.18);z-index:99991;
-  animation:cs-up .35s cubic-bezier(.2,.8,.2,1)}
-@keyframes cs-up{from{transform:translateY(100%)}to{transform:translateY(0)}}
-@media (prefers-reduced-motion:reduce){.cs-sheet{animation:none}}
+  border-radius:22px 22px 0 0;box-shadow:0 -12px 32px rgba(15,18,25,.18);z-index:99991;will-change:transform}
 .cs-sheet *{box-sizing:border-box}
 .cs-sheet button{font-family:inherit;cursor:pointer}
 .cs-sheet button:disabled{opacity:.6;cursor:default}
@@ -93,7 +93,7 @@ function Icon({ d }) {
   );
 }
 
-function Sheet({ type, onClose, onSend, backdrop }) {
+function Sheet({ type, onClose, onSend, backdrop, reduced }) {
   const config = TYPES[type];
   const [form, setForm] = useState({ name: "", extra: "", email: "", message: "" });
   const [note, setNote] = useState("Direct and private");
@@ -136,9 +136,26 @@ function Sheet({ type, onClose, onSend, backdrop }) {
   return (
     <>
       <style>{css}</style>
-      {backdrop && <div className="cs-backdrop" onClick={onClose} />}
-      <section className="cs-sheet" role="dialog" aria-modal={backdrop ? "true" : undefined}
-        aria-label={config.title} style={{ "--cs-color": config.color }}>
+      {backdrop && (
+        <motion.div
+          className="cs-backdrop"
+          onClick={onClose}
+          aria-hidden="true"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: reduced ? { duration: 0.01 } : { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
+          exit={{ opacity: 0, transition: reduced ? { duration: 0.01 } : { duration: 0.24, ease: [0.4, 0, 1, 1] } }}
+        />
+      )}
+      <motion.section
+        className="cs-sheet"
+        role="dialog"
+        aria-modal={backdrop ? "true" : undefined}
+        aria-label={config.title}
+        style={{ "--cs-color": config.color }}
+        initial={reduced ? { opacity: 0 } : { y: "100%" }}
+        animate={reduced ? { opacity: 1, transition: { duration: 0.01 } } : { y: 0, transition: { duration: 0.42, ease: [0.32, 0.72, 0, 1] } }}
+        exit={reduced ? { opacity: 0, transition: { duration: 0.01 } } : { y: "100%", transition: { duration: 0.28, ease: [0.32, 0, 0.67, 0] } }}
+      >
         <div className="cs-handle" aria-hidden="true" />
         <div className="cs-head">
           <h2>{config.title}</h2>
@@ -194,16 +211,36 @@ function Sheet({ type, onClose, onSend, backdrop }) {
             </button>
           </div>
         </form>
-      </section>
+      </motion.section>
     </>
   );
 }
 
 export default function ContactSheet({ type, onClose, onSend, backdrop = true }) {
-  if (!TYPES[type] || typeof document === "undefined") return null;
+  const reduced = useReducedMotion();
+  const active = Boolean(TYPES[type]);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    return acquireBodyScrollLock();
+  }, [active]);
+
+  if (typeof document === "undefined") return null;
+
   // key resets the form when the visitor switches type
   return createPortal(
-    <Sheet key={type} type={type} onClose={onClose} onSend={onSend} backdrop={backdrop} />,
+    <AnimatePresence>
+      {active && (
+        <Sheet
+          key={type}
+          type={type}
+          onClose={onClose}
+          onSend={onSend}
+          backdrop={backdrop}
+          reduced={reduced}
+        />
+      )}
+    </AnimatePresence>,
     document.body
   );
 }

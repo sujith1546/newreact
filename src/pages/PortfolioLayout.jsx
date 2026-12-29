@@ -1068,10 +1068,16 @@ export default function PortfolioLayout() {
       )}
       {isMobile && (
         <div className="mcf-top-progress-track" aria-hidden="true">
-          <m.div
-            className="mcf-top-progress-fill"
-            style={{ scaleX: mobileScrollScale }}
-          />
+          {typeof CSS !== 'undefined' &&
+          typeof CSS.supports === 'function' &&
+          CSS.supports('animation-timeline', 'scroll()') ? (
+            <div className="mcf-top-progress-fill" />
+          ) : (
+            <m.div
+              className="mcf-top-progress-fill"
+              style={{ scaleX: mobileScrollScale }}
+            />
+          )}
         </div>
       )}
 

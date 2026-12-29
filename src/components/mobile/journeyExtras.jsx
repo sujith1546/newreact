@@ -1,17 +1,15 @@
 import React, { useEffect, useRef } from 'react';
-import { useInView } from 'framer-motion';
 import { animate, stagger, svg } from 'animejs';
 import lottie from 'lottie-web/build/player/lottie_light';
 import { glideToElement } from '../../lib/mobileSmoothScroll';
-import { useRevealReady } from '../../context/RevealContext';
+import useReplayInView from '../../hooks/useReplayInView';
 
 const TONES = { foundation: '#2457d6', gpa: '#0e7a55', mpc: '#a9500f', neural: '#5b3bd1' };
 
 /* Anime.js: a route through the towns, which draws itself. Tap a stop to jump. */
 export function Route({ data, onPick, still }) {
   const ref = useRef(null);
-  const seen = useInView(ref, { once: true, amount: 0.6 });
-  const revealed = useRevealReady();
+  const seen = useReplayInView(ref, { amount: 0.45, disabled: Boolean(still) });
   const points = data.map((item, i) => ({
     item,
     x: data.length > 1 ? 48 + (i * 256) / (data.length - 1) : 176,
@@ -27,17 +25,22 @@ export function Route({ data, onPick, still }) {
   }).join(' ');
 
   useEffect(() => {
-    if (still || !seen || !revealed || !ref.current) return undefined;
+    if (still || !ref.current) return undefined;
     const node = ref.current;
     const line = node.querySelector('.ed-route-line');
     const stops = node.querySelectorAll('.ed-route-stop');
     if (!line || !stops.length) return undefined;
+    if (!seen) {
+      // Reset cleanly while fully offscreen so re-entering from top OR bottom draws from 0
+      stops.forEach((s) => { s.style.opacity = '0'; s.style.transform = 'translateY(6px)'; });
+      return undefined;
+    }
     const running = [
-      animate(svg.createDrawable(line), { draw: ['0 0', '0 1'], duration: 1600, delay: 300, ease: 'inOutQuad' }),
-      animate(stops, { opacity: [0, 1], translateY: [6, 0], duration: 500, delay: stagger(450, { start: 300 }), ease: 'outCubic' }),
+      animate(svg.createDrawable(line), { draw: ['0 0', '0 1'], duration: 1600, delay: 200, ease: 'inOutQuad' }),
+      animate(stops, { opacity: [0, 1], translateY: [6, 0], duration: 500, delay: stagger(380, { start: 200 }), ease: 'outCubic' }),
     ];
     return () => running.forEach((animation) => animation.revert());
-  }, [seen, revealed, still, path]);
+  }, [seen, still, path]);
 
   return (
     <svg ref={ref} className="ed-route" viewBox="0 0 352 92" role="group" aria-label="Where I studied">
@@ -103,8 +106,7 @@ const TICK = {
 export function Tick({ still }) {
   const ref = useRef(null);
   const player = useRef(null);
-  const seen = useInView(ref, { once: true, amount: 1 });
-  const revealed = useRevealReady();
+  const seen = useReplayInView(ref, { amount: 0.6, disabled: Boolean(still) });
   useEffect(() => {
     player.current = lottie.loadAnimation({ container: ref.current, renderer: 'svg', loop: false, autoplay: false, animationData: structuredClone(TICK) });
     return () => player.current.destroy();
@@ -112,7 +114,8 @@ export function Tick({ still }) {
   useEffect(() => {
     if (!player.current) return;
     if (still) player.current.goToAndStop(59, true);
-    else if (seen && revealed) player.current.goToAndPlay(0, true);
-  }, [seen, revealed, still]);
+    else if (seen) player.current.goToAndPlay(0, true);
+    else player.current.goToAndStop(0, true);
+  }, [seen, still]);
   return <span ref={ref} className="ed-tick" aria-hidden="true" />;
 }

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { geoMercator, geoPath } from "d3-geo";
 import { feature } from "topojson-client";
 import { IconSun, IconMoon } from "@tabler/icons-react";
+import useReplayInView from "../../hooks/useReplayInView";
 import "./LocationSection.css";
 
 const EASE = [0.22, 1, 0.36, 1];
@@ -84,6 +85,8 @@ function Me() {
 
 export default function LocationSection() {
   const still = useReducedMotion();
+  const headRef = useRef(null);
+  const headActive = useReplayInView(headRef, { amount: 0.4, disabled: Boolean(still) });
   const [sel, setSel] = useState(0);
   const [dots, setDots] = useState("");
   const [now, setNow] = useState(() => new Date());
@@ -112,10 +115,10 @@ export default function LocationSection() {
     <section className="loc">
       <div className="loc-head-wrap">
         <motion.header
+          ref={headRef}
           className="loc-head"
           initial={still ? false : "hide"}
-          whileInView="show"
-          viewport={{ once: true, amount: 0.6 }}
+          animate={still || headActive ? "show" : "hide"}
         >
           <div className="loc-head-row">
             <motion.h2 className="loc-head-title" {...m({ opacity: 0, y: 12 }, { opacity: 1, y: 0 })}>

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, animate, motion, useInView, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { iconFor, imageFor } from "./skillIcons";
+import useReplayInView from "../hooks/useReplayInView";
 import "./SkillsConstellation.css";
 
 /* Edit these two if your field names differ */
@@ -52,9 +53,9 @@ export default function SkillsConstellation({ categories = [], projects = [], on
   const [sel, setSel] = useState(null);
   const [taps, setTaps] = useState(0); // replays the ripple on every tap
   const root = useRef(null);
-  const seen = useInView(root, { once: true, amount: 0.3 });
-  const visible = useInView(root);
   const still = useReducedMotion();
+  const seen = useReplayInView(root, { amount: 0.25, disabled: Boolean(still) });
+  const visible = useInView(root);
   const n = cats.length;
   const focus = cat < n ? cat : -1;
 
