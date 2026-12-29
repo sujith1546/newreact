@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
-  AlertOctagon, AlertTriangle, Info, CheckCircle2, RefreshCw,
-  Download, Bug, ShieldCheck, Trash2, ExternalLink,
-  ChevronDown, ChevronUp, Terminal, Check
+  AlertTriangle, CheckCircle2, RefreshCw, Download, Bug,
+  ShieldCheck, Trash2, Copy, Check, ChevronDown, ChevronUp,
+  ExternalLink
 } from 'lucide-react';
 import {
   subscribeDiagnostics,
@@ -18,6 +18,29 @@ import {
 import haptic from '../../../../lib/haptics';
 import { useNavigate } from 'react-router-dom';
 
+function buildAiPrompt(issue) {
+  return [
+    'Please diagnose and fix this issue detected by Portfolio CMS Bug Radar:',
+    `Title: ${issue.title || 'Untitled issue'}`,
+    `Severity: ${issue.severity || 'unknown'}`,
+    `Layer/Type: ${issue.type || 'runtime'}`,
+    issue.source ? `Source: ${issue.source}` : null,
+    issue.message ? `Message: ${issue.message}` : null,
+    issue.count > 1 ? `Occurrences: ${issue.count}x` : null,
+    issue.stack ? `\nStack trace:\n${String(issue.stack).slice(0, 1200)}` : null,
+  ].filter(Boolean).join('\n');
+}
+
+function formatLastScan(ts) {
+  if (!ts) return 'No scan run yet';
+  const sec = Math.floor((Date.now() - ts) / 1000);
+  if (sec < 10) return 'Scanned just now';
+  if (sec < 60) return `Scanned ${sec}s ago`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `Scanned ${min}m ago`;
+  return `Scanned ${new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 export default function DiagnosticsMobileView() {
   const navigate = useNavigate();
   const [diagState, setDiagState] = useState({
@@ -30,6 +53,7 @@ export default function DiagnosticsMobileView() {
 
   const [activeFilter, setActiveFilter] = useState('all');
   const [expandedId, setExpandedId] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
 
   useEffect(() => {
     const unsub = subscribeDiagnostics((state) => {
@@ -38,32 +62,23 @@ export default function DiagnosticsMobileView() {
     return () => unsub();
   }, []);
 
-  const healthScore = useMemo(() => {
-    return calculateHealthScore(diagState.issues);
-  }, [diagState.issues]);
+  const healthScore = useMemo(() => calculateHealthScore(diagState.issues), [diagState.issues]);
+  const unresolved = useMemo(() => diagState.issues.filter((i) => !i.resolved), [diagState.issues]);
 
-  const unresolved = useMemo(() => {
-    return diagState.issues.filter((i) => !i.resolved);
-  }, [diagState.issues]);
+  const counts = useMemo(() => ({
+    all: unresolved.length,
+    critical: unresolved.filter((i) => i.severity === 'critical' || i.severity === 'error').length,
+    warning: unresolved.filter((i) => i.severity === 'warning').length,
+    resolved: diagState.issues.filter((i) => i.resolved).length,
+  }), [diagState.issues, unresolved]);
 
-  const counts = useMemo(() => {
-    return {
-      all: unresolved.length,
-      critical: unresolved.filter((i) => i.severity === 'critical' || i.severity === 'error').length,
-      warning: unresolved.filter((i) => i.severity === 'warning').length,
-      resolved: diagState.issues.filter((i) => i.resolved).length,
-    };
-  }, [diagState.issues, unresolved]);
-
-  const filteredIssues = useMemo(() => {
-    return diagState.issues.filter((issue) => {
-      if (activeFilter === 'resolved') return issue.resolved;
-      if (issue.resolved) return false;
-      if (activeFilter === 'critical') return issue.severity === 'critical' || issue.severity === 'error';
-      if (activeFilter === 'warning') return issue.severity === 'warning';
-      return true;
-    });
-  }, [diagState.issues, activeFilter]);
+  const filteredIssues = useMemo(() => diagState.issues.filter((issue) => {
+    if (activeFilter === 'resolved') return issue.resolved;
+    if (issue.resolved) return false;
+    if (activeFilter === 'critical') return issue.severity === 'critical' || issue.severity === 'error';
+    if (activeFilter === 'warning') return issue.severity === 'warning';
+    return true;
+  }), [diagState.issues, activeFilter]);
 
   const handleScan = async () => {
     haptic.medium();
@@ -88,165 +103,157 @@ export default function DiagnosticsMobileView() {
     dismissIssue(id);
   };
 
+  const handleClearAll = () => {
+    if (!diagState.issues.length) return;
+    if (!window.confirm(`Clear all ${diagState.issues.length} diagnostic log(s)?`)) return;
+    haptic.medium();
+    clearAllIssues();
+  };
+
+  const handleCopyPrompt = async (issue, e) => {
+    e?.stopPropagation();
+    haptic.light();
+    try {
+      await navigator.clipboard.writeText(buildAiPrompt(issue));
+      setCopiedId(issue.id);
+      setTimeout(() => setCopiedId((prev) => (prev === issue.id ? null : prev)), 2000);
+    } catch {
+      setCopiedId(null);
+    }
+  };
+
+  const scoreTone = healthScore >= 85 ? 'is-green' : healthScore >= 60 ? 'is-amber' : 'is-red';
+  const scoreColor = healthScore >= 85 ? '#10b981' : healthScore >= 60 ? '#d97706' : '#ef4444';
+
   return (
-    <div className="admin-mobile-view" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-      {/* ── Scrollable Feed ── */}
-      <div style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: 0,
-        overflowY: 'auto',
-        WebkitOverflowScrolling: 'touch',
-        overscrollBehaviorY: 'bounce',
-        padding: '12px 14px 130px',
-        gap: 12,
-      }}>
-        {/* ── Top Health Status Card ── */}
+    <div className="am-view">
+      <div className="am-scroll">
+        {/* Compact Status Summary */}
         <div style={{
-          padding: '14px 16px',
-          borderRadius: 16,
-          background: 'var(--bg-secondary, #18191d)',
-          border: '1px solid var(--border-color, rgba(255,255,255,0.1))',
+          padding: '12px 13px',
+          borderRadius: 12,
+          background: 'var(--pcms-panel)',
+          border: '1px solid var(--pcms-line)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
         }}>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
-                System Diagnostics
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--pcms-text)', letterSpacing: '-0.015em' }}>
+                Bug Radar
               </span>
-              <span style={{
-                fontSize: 9,
-                fontWeight: 800,
-                color: '#f43f5e',
-                background: 'rgba(244,63,94,0.12)',
-                border: '1px solid rgba(244,63,94,0.25)',
-                padding: '1px 6px',
-                borderRadius: 8,
-              }}>
-                LIVE
+              <span className={`ac-pill ${unresolved.length === 0 ? 'is-green' : 'is-red'}`} style={{ height: 18, fontSize: 9.5, padding: '0 6px' }}>
+                <span className="ac-dot" />
+                {unresolved.length === 0 ? 'Clean' : `${unresolved.length} open`}
               </span>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              {unresolved.length === 0 ? 'Zero active bugs detected' : `${unresolved.length} active issue(s) flagged`}
+            <div style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>
+              {formatLastScan(diagState.lastScanTime)}
             </div>
           </div>
 
-          {/* Health Gauge Pill */}
-          <div style={{
-            padding: '6px 12px',
-            borderRadius: 12,
-            background: healthScore >= 85 ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)',
-            border: `1px solid ${healthScore >= 85 ? 'rgba(16,185,129,0.3)' : 'rgba(245,158,11,0.3)'}`,
-            textAlign: 'center',
+          <div className={`ac-pill ${scoreTone}`} style={{
+            height: 'auto',
+            padding: '5px 10px',
+            borderRadius: 9,
+            flexDirection: 'column',
+            gap: 1,
+            flexShrink: 0,
           }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: healthScore >= 85 ? '#10b981' : '#f59e0b' }}>
+            <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.1, color: scoreColor }}>
               {healthScore}%
-            </div>
-            <div style={{ fontSize: 9, fontWeight: 600, color: 'var(--text-muted)' }}>
+            </span>
+            <span style={{ fontSize: 8.5, fontWeight: 600, letterSpacing: '0.04em', opacity: 0.85 }}>
               HEALTH
-            </div>
+            </span>
           </div>
         </div>
 
-        {/* ── Action Buttons ── */}
-        <div style={{ display: 'flex', gap: 8 }}>
+        {/* Action Strip */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <motion.button
-            whileTap={{ scale: 0.96 }}
+            whileTap={{ scale: 0.97 }}
+            type="button"
             onClick={handleScan}
             disabled={diagState.isScanning}
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              padding: '10px 14px',
-              borderRadius: 12,
-              background: 'linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)',
-              border: 'none',
-              color: '#ffffff',
-              fontSize: 12.5,
-              fontWeight: 700,
-              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)',
-              cursor: 'pointer',
-            }}
+            className="ac-btn ac-btn-primary"
+            style={{ flex: 1, height: 34, justifyContent: 'center', fontSize: 12, fontWeight: 600 }}
           >
-            <RefreshCw size={14} className={diagState.isScanning ? 'spin' : ''} />
+            <RefreshCw size={13} className={diagState.isScanning ? 'spin' : ''} />
             <span>{diagState.isScanning ? 'Scanning...' : 'Deep Scan'}</span>
           </motion.button>
 
-          <motion.button
-            whileTap={{ scale: 0.96 }}
+          <button
+            type="button"
             onClick={handleSimulate}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '10px 12px',
-              borderRadius: 12,
-              background: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid rgba(239, 68, 68, 0.25)',
-              color: '#ef4444',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            className="ac-btn"
+            style={{ height: 34, padding: '0 10px', fontSize: 11.5 }}
+            title="Simulate test error"
           >
-            <Bug size={14} />
+            <Bug size={13} color="#ef4444" />
             <span>Test</span>
-          </motion.button>
+          </button>
 
-          <motion.button
-            whileTap={{ scale: 0.96 }}
+          <button
+            type="button"
             onClick={() => { haptic.light(); exportDiagnosticsReport(); }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '10px 12px',
-              borderRadius: 12,
-              background: 'var(--bg-secondary, #18191d)',
-              border: '1px solid var(--border-color, rgba(255,255,255,0.1))',
-              color: 'var(--text-primary)',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
+            className="ac-btn"
+            style={{ height: 34, width: 34, padding: 0, justifyContent: 'center' }}
+            aria-label="Export diagnostics report"
+            title="Export JSON report"
           >
-            <Download size={14} />
-          </motion.button>
+            <Download size={13} />
+          </button>
+
+          {diagState.issues.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="ac-btn"
+              style={{ height: 34, width: 34, padding: 0, justifyContent: 'center', color: '#ef4444' }}
+              aria-label="Clear all diagnostics"
+              title="Clear all"
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
         </div>
 
-        {/* ── Scan Progress Indicator ── */}
+        {/* Scan Progress */}
         {diagState.isScanning && (
           <div style={{
-            padding: '10px 12px',
-            borderRadius: 12,
-            background: 'var(--bg-secondary, #18191d)',
-            border: '1px solid var(--border-color)',
+            padding: '9px 12px',
+            borderRadius: 10,
+            background: 'var(--pcms-panel)',
+            border: '1px solid var(--pcms-line)',
             fontSize: 11,
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)', marginBottom: 4 }}>
-              <span>{diagState.scanStep}</span>
-              <span style={{ fontWeight: 700, color: '#3b82f6' }}>{diagState.scanProgress}%</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--pcms-muted)', marginBottom: 5 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{diagState.scanStep}</span>
+              <span style={{ fontWeight: 700, color: 'var(--pcms-text)', fontVariantNumeric: 'tabular-nums' }}>
+                {diagState.scanProgress}%
+              </span>
             </div>
-            <div style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-              <div style={{ width: `${diagState.scanProgress}%`, height: '100%', background: '#3b82f6', transition: 'width 0.2s' }} />
+            <div style={{ height: 3, borderRadius: 2, background: 'var(--pcms-panel-2)', overflow: 'hidden' }}>
+              <div style={{
+                width: `${diagState.scanProgress}%`,
+                height: '100%',
+                background: 'var(--pcms-accent, #6366f1)',
+                transition: 'width 0.2s ease',
+              }} />
             </div>
           </div>
         )}
 
-        {/* ── Filter Pills ── */}
-        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+        {/* Filter Chips */}
+        <div style={{ display: 'flex', gap: 5, overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: 1 }}>
           {[
             { key: 'all', label: `Active (${counts.all})` },
-            { key: 'critical', label: `Critical (${counts.critical})`, color: '#ef4444' },
-            { key: 'warning', label: `Warnings (${counts.warning})`, color: '#f59e0b' },
-            { key: 'resolved', label: `Resolved (${counts.resolved})`, color: '#10b981' },
+            { key: 'critical', label: `Critical (${counts.critical})` },
+            { key: 'warning', label: `Warnings (${counts.warning})` },
+            { key: 'resolved', label: `Resolved (${counts.resolved})` },
           ].map((pill) => {
             const isActive = activeFilter === pill.key;
             return (
@@ -255,15 +262,18 @@ export default function DiagnosticsMobileView() {
                 type="button"
                 onClick={() => { haptic.light(); setActiveFilter(pill.key); }}
                 style={{
-                  padding: '5px 12px',
-                  borderRadius: 16,
+                  height: 27,
+                  padding: '0 10px',
+                  borderRadius: 999,
                   fontSize: 11,
-                  fontWeight: isActive ? 700 : 500,
-                  border: isActive ? `1px solid ${pill.color || 'var(--primary-blue, #3b82f6)'}` : '1px solid var(--border-color)',
-                  background: isActive ? (pill.color ? `${pill.color}20` : 'var(--bg-secondary)') : 'transparent',
-                  color: isActive ? (pill.color || 'var(--text-primary)') : 'var(--text-muted)',
+                  fontWeight: isActive ? 600 : 500,
+                  border: `1px solid ${isActive ? 'var(--pcms-text)' : 'var(--pcms-line)'}`,
+                  background: isActive ? 'var(--pcms-text)' : 'var(--pcms-panel)',
+                  color: isActive ? 'var(--pcms-bg)' : 'var(--pcms-muted)',
                   whiteSpace: 'nowrap',
+                  flexShrink: 0,
                   cursor: 'pointer',
+                  fontFamily: 'inherit',
                 }}
               >
                 {pill.label}
@@ -272,192 +282,206 @@ export default function DiagnosticsMobileView() {
           })}
         </div>
 
-        {/* ── Issue Cards Feed ── */}
+        {/* Issues List */}
         {filteredIssues.length === 0 ? (
           <div style={{
-            padding: '36px 20px',
-            borderRadius: 16,
-            background: 'var(--bg-secondary, #18191d)',
-            border: '1px dashed var(--border-color)',
+            padding: '32px 18px',
+            borderRadius: 12,
+            background: 'var(--pcms-panel)',
+            border: '1px dashed var(--pcms-line)',
             textAlign: 'center',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: 10,
+            gap: 8,
           }}>
-            <ShieldCheck size={32} color="#10b981" />
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-              No Issues Found
+            <ShieldCheck size={28} color="#10b981" />
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--pcms-text)' }}>
+              No issues in this view
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-              All 5 architectural layers are currently passing health checks.
+            <div style={{ fontSize: 11.5, color: 'var(--pcms-muted)', maxWidth: 260, lineHeight: 1.45 }}>
+              Run a Deep Scan to verify runtime logs, schema health, and API connectivity.
             </div>
           </div>
         ) : (
-          filteredIssues.map((issue) => {
-            const isExpanded = expandedId === issue.id;
-            const sevColor =
-              issue.resolved
+          <div style={{
+            borderRadius: 12,
+            background: 'var(--pcms-panel)',
+            border: '1px solid var(--pcms-line)',
+            overflow: 'hidden',
+          }}>
+            {filteredIssues.map((issue, idx) => {
+              const isExpanded = expandedId === issue.id;
+              const isCopied = copiedId === issue.id;
+              const sevColor = issue.resolved
                 ? '#10b981'
                 : issue.severity === 'critical'
-                ? '#ef4444'
-                : issue.severity === 'error'
-                ? '#f43f5e'
-                : issue.severity === 'warning'
-                ? '#f59e0b'
-                : '#06b6d4';
+                  ? '#ef4444'
+                  : issue.severity === 'error'
+                    ? '#f43f5e'
+                    : issue.severity === 'warning'
+                      ? '#d97706'
+                      : '#0284c7';
 
-            return (
-              <motion.div
-                key={issue.id}
-                layout
-                onClick={() => setExpandedId(isExpanded ? null : issue.id)}
-                style={{
-                  borderRadius: 14,
-                  background: 'var(--bg-secondary, #18191d)',
-                  border: `1px solid ${issue.resolved ? 'rgba(16,185,129,0.25)' : 'var(--border-color)'}`,
-                  overflow: 'hidden',
-                  padding: '12px 14px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                  <div style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 8,
-                    background: `${sevColor}15`,
-                    border: `1px solid ${sevColor}30`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: sevColor,
-                    flexShrink: 0,
-                    marginTop: 1,
-                  }}>
-                    {issue.resolved ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
-                  </div>
+              return (
+                <div
+                  key={issue.id}
+                  onClick={() => setExpandedId(isExpanded ? null : issue.id)}
+                  style={{
+                    padding: '11px 12px',
+                    borderBottom: idx === filteredIssues.length - 1 ? 'none' : '1px solid var(--pcms-line)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9 }}>
+                    <div style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 7,
+                      background: `${sevColor}18`,
+                      border: `1px solid ${sevColor}33`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: sevColor,
+                      flexShrink: 0,
+                      marginTop: 1,
+                    }}>
+                      {issue.resolved ? <CheckCircle2 size={12.5} /> : <AlertTriangle size={12.5} />}
+                    </div>
 
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 2 }}>
-                      <span style={{
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        color: issue.resolved ? 'var(--text-muted)' : 'var(--text-primary)',
-                        textDecoration: issue.resolved ? 'line-through' : 'none',
-                      }}>
-                        {issue.title}
-                      </span>
-                      {(issue.count || 1) > 1 && (
-                        <span style={{
-                          fontSize: 9,
-                          fontWeight: 800,
-                          padding: '1px 5px',
-                          borderRadius: 8,
-                          background: `${sevColor}20`,
-                          color: sevColor,
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flexWrap: 'wrap' }}>
+                          <span style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            color: issue.resolved ? 'var(--pcms-muted)' : 'var(--pcms-text)',
+                            textDecoration: issue.resolved ? 'line-through' : 'none',
+                            lineHeight: 1.3,
+                          }}>
+                            {issue.title}
+                          </span>
+                          {(issue.count || 1) > 1 && (
+                            <span style={{
+                              fontSize: 9,
+                              fontWeight: 700,
+                              padding: '1px 5px',
+                              borderRadius: 999,
+                              background: `${sevColor}1f`,
+                              color: sevColor,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}>
+                              {issue.count}x
+                            </span>
+                          )}
+                        </div>
+                        {issue.stack && (
+                          <span style={{ color: 'var(--pcms-muted)', flexShrink: 0 }}>
+                            {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                          </span>
+                        )}
+                      </div>
+
+                      {issue.message && (
+                        <div style={{
+                          fontSize: 11,
+                          color: 'var(--pcms-muted)',
+                          lineHeight: 1.4,
+                          marginTop: 2,
+                          wordBreak: 'break-word',
                         }}>
-                          {issue.count}x
+                          {issue.message}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                        <span className="ac-pill" style={{ height: 20, fontSize: 9.5, textTransform: 'uppercase', padding: '0 6px' }}>
+                          {issue.type || 'runtime'}
                         </span>
-                      )}
-                    </div>
 
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                      {issue.message}
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                      <span style={{
-                        fontSize: 9.5,
-                        padding: '1px 6px',
-                        borderRadius: 6,
-                        background: 'rgba(255,255,255,0.06)',
-                        color: 'var(--text-muted)',
-                        textTransform: 'uppercase',
-                        fontWeight: 700,
-                      }}>
-                        {issue.type}
-                      </span>
-
-                      {issue.fixTab && !issue.resolved && (
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            haptic.light();
-                            navigate(`/admin/dashboard/${issue.fixTab}`);
-                          }}
+                          onClick={(e) => handleCopyPrompt(issue, e)}
+                          className="ac-btn"
+                          style={{ height: 22, padding: '0 7px', fontSize: 10.5 }}
+                          title="Copy AI debugging prompt"
+                        >
+                          {isCopied ? <Check size={10.5} color="#10b981" /> : <Copy size={10.5} />}
+                          <span>{isCopied ? 'Copied' : 'AI Prompt'}</span>
+                        </button>
+
+                        {issue.fixTab && !issue.resolved && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              haptic.light();
+                              navigate(`/admin/dashboard/${issue.fixTab}`);
+                            }}
+                            className="ac-btn"
+                            style={{ height: 22, padding: '0 7px', fontSize: 10.5, color: 'var(--pcms-accent, #6366f1)' }}
+                          >
+                            <ExternalLink size={10} />
+                            <span>{issue.fixActionLabel || 'Fix'}</span>
+                          </button>
+                        )}
+
+                        {!issue.resolved && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleResolve(issue.id, e)}
+                            className="ac-btn"
+                            style={{ height: 22, padding: '0 7px', fontSize: 10.5, color: '#10b981' }}
+                          >
+                            <Check size={10.5} />
+                            <span>Resolve</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={(e) => handleDismiss(issue.id, e)}
+                          aria-label="Dismiss issue"
                           style={{
-                            padding: '3px 8px',
-                            borderRadius: 6,
-                            background: 'rgba(59, 130, 246, 0.15)',
-                            border: '1px solid rgba(59, 130, 246, 0.3)',
-                            color: '#3b82f6',
-                            fontSize: 10.5,
-                            fontWeight: 700,
+                            marginLeft: 'auto',
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'var(--pcms-muted)',
+                            padding: 4,
+                            display: 'inline-flex',
+                            alignItems: 'center',
                             cursor: 'pointer',
                           }}
                         >
-                          {issue.fixActionLabel || 'Fix'}
+                          <Trash2 size={12} />
                         </button>
-                      )}
-
-                      {!issue.resolved && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleResolve(issue.id, e)}
-                          style={{
-                            padding: '3px 8px',
-                            borderRadius: 6,
-                            background: 'rgba(16, 185, 129, 0.15)',
-                            border: '1px solid rgba(16, 185, 129, 0.3)',
-                            color: '#10b981',
-                            fontSize: 10.5,
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Resolve
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={(e) => handleDismiss(issue.id, e)}
-                        style={{
-                          marginLeft: 'auto',
-                          background: 'transparent',
-                          border: 'none',
-                          color: 'var(--text-muted)',
-                          padding: 4,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      </div>
                     </div>
                   </div>
+
+                  {isExpanded && issue.stack && (
+                    <pre style={{
+                      margin: '9px 0 0',
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      background: 'var(--pcms-panel-2)',
+                      border: '1px solid var(--pcms-line)',
+                      fontSize: 10,
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                      color: 'var(--pcms-text)',
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                      maxHeight: 140,
+                      overflowY: 'auto',
+                    }}>
+                      {issue.stack}
+                    </pre>
+                  )}
                 </div>
-
-                {/* Expanded Stack Trace */}
-                {isExpanded && issue.stack && (
-                  <div style={{
-                    marginTop: 10,
-                    padding: '8px 10px',
-                    borderRadius: 8,
-                    background: 'rgba(0,0,0,0.4)',
-                    border: '1px solid var(--border-color)',
-                    fontSize: 10,
-                    fontFamily: 'monospace',
-                    color: '#cbd5e1',
-                    maxHeight: 120,
-                    overflowY: 'auto',
-                  }}>
-                    {issue.stack}
-                  </div>
-                )}
-              </motion.div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
     </div>

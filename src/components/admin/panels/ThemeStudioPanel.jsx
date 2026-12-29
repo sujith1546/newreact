@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Palette, Type, Layout, RotateCcw, Save, CheckCircle2, Sparkles } from 'lucide-react';
+import { Palette, Type, Layout, RotateCcw, Save, CheckCircle2, Sparkles, Sun, Moon, Loader2 } from 'lucide-react';
+import { supabase } from '../../../lib/supabaseClient';
 
 const THEME_KEY = 'pcms_theme_overrides';
 
@@ -8,9 +8,9 @@ const COLOR_VARS = [
   { key: '--primary-blue', label: 'Primary Accent', default: '#3b82f6' },
   { key: '--accent', label: 'Secondary Accent', default: '#6366f1' },
   { key: '--bg-primary', label: 'Canvas Background', default: '#0f1117' },
-  { key: '--card-bg', label: 'Card Background', default: '#1a1f2e' },
-  { key: '--text-primary', label: 'Text Primary', default: '#e2e8f0' },
-  { key: '--border-color', label: 'Subtle Borders', default: '#2a2f3e' },
+  { key: '--card-bg', label: 'Card Surface', default: '#1a1f2e' },
+  { key: '--text-primary', label: 'Primary Text', default: '#e2e8f0' },
+  { key: '--border-color', label: 'Borders', default: '#2a2f3e' },
 ];
 
 const FONTS = ['Inter', 'Space Grotesk', 'DM Sans', 'Poppins', 'JetBrains Mono'];
@@ -18,255 +18,362 @@ const FONTS = ['Inter', 'Space Grotesk', 'DM Sans', 'Poppins', 'JetBrains Mono']
 const PRESETS = [
   {
     name: 'Dark Pro',
-    emoji: '🌑',
-    description: 'Current signature dark navy theme',
+    description: 'Signature dark slate',
     vars: { '--primary-blue': '#3b82f6', '--accent': '#6366f1', '--bg-primary': '#0f1117', '--card-bg': '#1a1f2e', '--text-primary': '#e2e8f0', '--border-color': '#2a2f3e' },
   },
   {
     name: 'Minimal Obsidian',
-    emoji: '⬛',
-    description: 'High-contrast monochrome',
-    vars: { '--primary-blue': '#ffffff', '--accent': '#888888', '--bg-primary': '#050505', '--card-bg': '#121212', '--text-primary': '#f5f5f5', '--border-color': '#242424' },
+    description: 'Monochrome contrast',
+    vars: { '--primary-blue': '#18181b', '--accent': '#52525b', '--bg-primary': '#050505', '--card-bg': '#121212', '--text-primary': '#f5f5f5', '--border-color': '#242424' },
   },
   {
-    name: 'Cyberpunk Violet',
-    emoji: '🔮',
-    description: 'Futuristic purple & magenta accents',
+    name: 'Violet Studio',
+    description: 'Purple & magenta accent',
     vars: { '--primary-blue': '#a855f7', '--accent': '#ec4899', '--bg-primary': '#0b0614', '--card-bg': '#180e2a', '--text-primary': '#f0e6ff', '--border-color': '#3b1c68' },
   },
   {
     name: 'Nordic Clean',
-    emoji: '❄️',
-    description: 'Crisp light slate palette',
+    description: 'Crisp light palette',
     vars: { '--primary-blue': '#2563eb', '--accent': '#4f46e5', '--bg-primary': '#f8fafc', '--card-bg': '#ffffff', '--text-primary': '#0f172a', '--border-color': '#e2e8f0' },
   },
 ];
 
-function applyVars(vars) {
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (clean.length !== 6) return [59, 130, 246];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function luminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(hexA, hexB) {
+  const l1 = luminance(hexA);
+  const l2 = luminance(hexB);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+function matchPresetName(colorMap) {
+  const found = PRESETS.find((p) =>
+    Object.entries(p.vars).every(([k, v]) => (colorMap[k] || '').toLowerCase() === v.toLowerCase())
+  );
+  return found ? found.name : null;
+}
+
+// Only apply safe brand accent & radius vars to :root so we never break [data-theme="light"|"dark"] surfaces!
+function applySafeRootAccent(accentHex, radiusPx) {
   if (typeof document === 'undefined') return;
-  Object.entries(vars).forEach(([k, v]) => document.documentElement.style.setProperty(k, v));
+  if (accentHex && /^#[0-9a-f]{6}$/i.test(accentHex)) {
+    document.documentElement.style.setProperty('--primary-blue', accentHex);
+    document.documentElement.style.setProperty('--accent-blue', accentHex);
+    document.documentElement.style.setProperty('--pcms-accent', accentHex);
+    document.documentElement.style.setProperty('--accent-color', accentHex);
+  }
+  if (Number.isFinite(radiusPx)) {
+    document.documentElement.style.setProperty('--radius-card', `${radiusPx}px`);
+  }
 }
 
 export default function ThemeStudioPanel() {
   const [colors, setColors] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(THEME_KEY) || '{}');
-      return Object.fromEntries(COLOR_VARS.map(c => [c.key, saved[c.key] || c.default]));
+      return Object.fromEntries(COLOR_VARS.map((c) => [c.key, saved[c.key] || c.default]));
     } catch {
-      return Object.fromEntries(COLOR_VARS.map(c => [c.key, c.default]));
+      return Object.fromEntries(COLOR_VARS.map((c) => [c.key, c.default]));
     }
   });
   const [font, setFont] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('pcms_theme_font') : '') || 'Inter');
   const [headingWeight, setHeadingWeight] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('pcms_heading_weight') : '') || '700');
-  const [borderRadius, setBorderRadius] = useState(() => parseInt((typeof window !== 'undefined' ? localStorage.getItem('pcms_border_radius') : '') || '12'));
-  const [saved, setSaved] = useState(false);
-  const [activePreset, setActivePreset] = useState('Dark Pro');
+  const [borderRadius, setBorderRadius] = useState(() => {
+    const parsed = parseInt((typeof window !== 'undefined' ? localStorage.getItem('pcms_border_radius') : '') || '12', 10);
+    return Number.isFinite(parsed) && parsed >= 4 && parsed <= 24 ? parsed : 12;
+  });
+  const [saving, setSaving] = useState(false);
+  const [savedState, setSavedState] = useState(''); // '', 'cloud', 'local'
+  const [activePreset, setActivePreset] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(THEME_KEY) || '{}');
+      return matchPresetName(Object.fromEntries(COLOR_VARS.map((c) => [c.key, saved[c.key] || c.default])));
+    } catch {
+      return 'Dark Pro';
+    }
+  });
 
   useEffect(() => {
-    try {
-      const savedOverrides = JSON.parse(localStorage.getItem(THEME_KEY) || '{}');
-      if (Object.keys(savedOverrides).length > 0) applyVars(savedOverrides);
-    } catch (_) {}
+    // Hydrate real accent from Supabase site_settings (prefer custom_accent_hex, fallback accent_color)
+    supabase
+      .from('site_settings')
+      .select('accent_color, custom_accent_hex')
+      .eq('id', 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        const remoteHex = data?.custom_accent_hex || data?.accent_color;
+        if (remoteHex && /^#[0-9a-f]{6}$/i.test(remoteHex)) {
+          setColors((prev) => {
+            const next = { ...prev, '--primary-blue': remoteHex };
+            setActivePreset(matchPresetName(next));
+            return next;
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleColorChange = (key, value) => {
-    setColors(prev => ({ ...prev, [key]: value }));
-    document.documentElement.style.setProperty(key, value);
-    setActivePreset(null);
+    setColors((prev) => {
+      const next = { ...prev, [key]: value };
+      setActivePreset(matchPresetName(next));
+      return next;
+    });
+    if (key === '--primary-blue') {
+      applySafeRootAccent(value, null);
+    }
   };
 
   const handlePreset = (preset) => {
     setColors(preset.vars);
-    applyVars(preset.vars);
     setActivePreset(preset.name);
+    applySafeRootAccent(preset.vars['--primary-blue'], null);
   };
 
   const handleReset = (key, defaultVal) => {
-    setColors(prev => ({ ...prev, [key]: defaultVal }));
-    document.documentElement.style.setProperty(key, defaultVal);
+    handleColorChange(key, defaultVal);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    setSaving(true);
+    const accent = colors['--primary-blue'];
     localStorage.setItem(THEME_KEY, JSON.stringify(colors));
     localStorage.setItem('pcms_theme_font', font);
     localStorage.setItem('pcms_heading_weight', headingWeight);
     localStorage.setItem('pcms_border_radius', String(borderRadius));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    localStorage.setItem('accentColor', String(accent));
+    localStorage.setItem('accent_color', String(accent));
+    applySafeRootAccent(accent, borderRadius);
+    try {
+      window.dispatchEvent(new CustomEvent('pcms_accent_changed', { detail: { accentColor: accent, hex: accent } }));
+    } catch {}
+    try {
+      let { error } = await supabase
+        .from('site_settings')
+        .update({ accent_color: accent, custom_accent_hex: accent })
+        .eq('id', 1);
+      if (error) {
+        const retry = await supabase.from('site_settings').update({ accent_color: accent }).eq('id', 1);
+        error = retry.error;
+      }
+      if (!error) {
+        // Include payload so ThemeContext.handleCustomUpdate updates instantly in-tab too
+        window.dispatchEvent(new CustomEvent('pcms_data_updated', {
+          detail: { table: 'site_settings', payload: { accent_color: accent, custom_accent_hex: accent } },
+        }));
+        setSavedState('cloud');
+      } else {
+        setSavedState('local');
+      }
+    } catch {
+      setSavedState('local');
+    }
+    setSaving(false);
+    setTimeout(() => setSavedState(''), 2200);
   };
 
-  const handleResetAll = () => {
+  const handleResetAll = async () => {
     localStorage.removeItem(THEME_KEY);
     localStorage.removeItem('pcms_theme_font');
     localStorage.removeItem('pcms_heading_weight');
     localStorage.removeItem('pcms_border_radius');
-    const defaults = Object.fromEntries(COLOR_VARS.map(c => [c.key, c.default]));
+    localStorage.setItem('accentColor', 'blue');
+    localStorage.setItem('accent_color', 'blue');
+    const defaults = Object.fromEntries(COLOR_VARS.map((c) => [c.key, c.default]));
     setColors(defaults);
-    applyVars(defaults);
-    COLOR_VARS.forEach(c => document.documentElement.style.removeProperty(c.key));
+    ['--primary-blue', '--accent', '--accent-blue', '--pcms-accent', '--accent-color', '--bg-primary', '--card-bg', '--text-primary', '--border-color', '--radius-card'].forEach((k) => {
+      document.documentElement.style.removeProperty(k);
+    });
     setFont('Inter');
     setHeadingWeight('700');
     setBorderRadius(12);
     setActivePreset('Dark Pro');
+    try {
+      window.dispatchEvent(new CustomEvent('pcms_accent_changed', { detail: { accentColor: 'blue', hex: '#3b82f6' } }));
+      await supabase.from('site_settings').update({ accent_color: 'blue', custom_accent_hex: null }).eq('id', 1);
+      window.dispatchEvent(new CustomEvent('pcms_data_updated', {
+        detail: { table: 'site_settings', payload: { accent_color: 'blue', custom_accent_hex: null } },
+      }));
+    } catch {}
   };
 
+  const lightRatio = contrastRatio(colors['--primary-blue'], '#ffffff');
+  const darkRatio = contrastRatio(colors['--primary-blue'], '#0f172a');
+  const wcagLabel = (r) => (r >= 7 ? `AAA ${r.toFixed(1)}` : r >= 4.5 ? `AA ${r.toFixed(1)}` : `Low ${r.toFixed(1)}`);
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg, #EC4899, #8B5CF6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Palette size={18} color="#fff" />
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--pcms-text)', fontFamily: "'Space Grotesk', sans-serif" }}>Live Theme & Styling Studio</h2>
-            <p style={{ margin: 0, fontSize: 12, color: 'var(--pcms-muted)' }}>CSS variable engine — changes preview live across your portfolio</p>
-          </div>
+    <div className="ac-page">
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <p className="ac-desc">Live accent synced to site settings &amp; WCAG contrast check</p>
+          {activePreset && <span className="ac-pill is-accent">{activePreset}</span>}
+          <span className={`ac-pill ${lightRatio >= 4.5 ? 'is-green' : 'is-amber'}`}>
+            <Sun size={10} /> {wcagLabel(lightRatio)}
+          </span>
+          <span className={`ac-pill ${darkRatio >= 4.5 ? 'is-green' : 'is-amber'}`}>
+            <Moon size={10} /> {wcagLabel(darkRatio)}
+          </span>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            type="button"
-            onClick={handleResetAll}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', color: 'var(--pcms-muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
-          >
-            <RotateCcw size={13} /> Reset All
+        <div className="ac-bar-right">
+          <button type="button" className="ac-btn" onClick={handleResetAll}>
+            <RotateCcw size={12} /> Reset
           </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 16px', borderRadius: 8, background: saved ? '#10B981' : 'linear-gradient(135deg, #EC4899, #8B5CF6)', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-          >
-            {saved ? <><CheckCircle2 size={13} /> Theme Saved</> : <><Save size={13} /> Save Palette</>}
+          <button type="button" className="ac-btn is-primary" onClick={handleSave} disabled={saving}>
+            {saving ? (
+              <><Loader2 size={12} className="spin" /> Saving…</>
+            ) : savedState ? (
+              <><CheckCircle2 size={12} /> {savedState === 'cloud' ? 'Published' : 'Saved locally'}</>
+            ) : (
+              <><Save size={12} /> Publish Palette</>
+            )}
           </button>
         </div>
       </div>
 
-      {/* Preset Cards */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="pcms-panel-card">
-        <div className="pcms-panel-header">
-          <div className="pcms-panel-title-row">
-            <div className="pcms-panel-icon" style={{ background: 'rgba(236,72,153,0.12)', color: '#EC4899' }}><Sparkles size={15} /></div>
-            <div>
-              <div className="pcms-panel-title">Curated Color Themes</div>
-              <div className="pcms-panel-subtitle">One-click instant application</div>
-            </div>
-          </div>
+      <section className="ac-card">
+        <div className="ac-card-head">
+          <span className="ac-card-title">
+            <Sparkles size={13} style={{ color: '#EC4899' }} aria-hidden="true" />
+            Preset Palettes
+          </span>
+          <span className="ac-card-meta">Safe accent preview</span>
         </div>
-        <div className="pcms-panel-body">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
-            {PRESETS.map(p => (
-              <motion.button
-                key={p.name}
-                type="button"
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => handlePreset(p)}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                  padding: '12px 14px',
-                  borderRadius: 10,
-                  background: activePreset === p.name ? 'rgba(99,102,241,0.08)' : 'var(--pcms-panel-2)',
-                  border: `1.5px solid ${activePreset === p.name ? '#6366F1' : 'var(--pcms-line)'}`,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  transition: 'all 0.15s'
-                }}
-              >
-                <div style={{ display: 'flex', gap: 4 }}>
-                  {Object.values(p.vars).slice(0, 4).map((c, i) => (
-                    <div key={i} style={{ width: 16, height: 16, borderRadius: 4, background: c, border: '1px solid rgba(0,0,0,0.2)' }} />
-                  ))}
-                </div>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--pcms-text)' }}>{p.emoji} {p.name}</div>
-                  <div style={{ fontSize: 11, color: 'var(--pcms-muted)', marginTop: 2 }}>{p.description}</div>
-                </div>
-                {activePreset === p.name && <span style={{ fontSize: 10, color: '#6366F1', fontWeight: 700 }}>✓ Applied</span>}
-              </motion.button>
-            ))}
-          </div>
-        </div>
-      </motion.div>
-
-      {/* Individual Color Tokens */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="pcms-panel-card">
-        <div className="pcms-panel-header">
-          <div className="pcms-panel-title-row">
-            <div className="pcms-panel-icon" style={{ background: 'rgba(99,102,241,0.12)', color: '#6366F1' }}><Palette size={15} /></div>
-            <div>
-              <div className="pcms-panel-title">Token Overrides</div>
-              <div className="pcms-panel-subtitle">Fine-tune individual CSS color variables</div>
-            </div>
-          </div>
-        </div>
-        <div className="pcms-panel-body">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
-            {COLOR_VARS.map(cv => (
-              <div key={cv.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 8, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ position: 'relative', width: 30, height: 30 }}>
-                    <div
-                      style={{ width: 30, height: 30, borderRadius: 8, background: colors[cv.key], border: '2px solid var(--pcms-line)', cursor: 'pointer' }}
-                      onClick={() => document.getElementById(`color-${cv.key.replace('--', '')}`).click()}
-                    />
-                    <input
-                      id={`color-${cv.key.replace('--', '')}`}
-                      type="color"
-                      value={colors[cv.key]}
-                      onChange={e => handleColorChange(cv.key, e.target.value)}
-                      style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer', border: 'none' }}
-                    />
+        <div className="ac-card-body">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 }}>
+            {PRESETS.map((p) => {
+              const active = activePreset === p.name;
+              return (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => handlePreset(p)}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    padding: '10px 12px',
+                    borderRadius: 9,
+                    background: 'var(--pcms-panel-2)',
+                    border: `1px solid ${active ? 'var(--pcms-accent, #6366f1)' : 'var(--pcms-line)'}`,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    fontFamily: 'inherit',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', gap: 3 }}>
+                      {Object.values(p.vars).slice(0, 4).map((c, i) => (
+                        <span key={i} style={{ width: 13, height: 13, borderRadius: 4, background: c, border: '1px solid rgba(128,128,128,0.28)' }} />
+                      ))}
+                    </div>
+                    {active && <CheckCircle2 size={12} color="var(--pcms-accent, #6366f1)" />}
                   </div>
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--pcms-text)' }}>{cv.label}</div>
-                    <div style={{ fontSize: 10, color: 'var(--pcms-muted)', fontFamily: 'monospace' }}>{colors[cv.key]}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--pcms-text)' }}>{p.name}</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--pcms-muted)' }}>{p.description}</div>
                   </div>
-                </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section className="ac-card">
+        <div className="ac-card-head">
+          <span className="ac-card-title">
+            <Palette size={13} style={{ color: '#6366F1' }} aria-hidden="true" />
+            Color Tokens
+          </span>
+          <span className="ac-card-meta">Primary accent persists to Supabase</span>
+        </div>
+        <div className="ac-card-body">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}>
+            {COLOR_VARS.map((cv) => (
+              <div
+                key={cv.key}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: 'var(--pcms-panel-2)',
+                  border: '1px solid var(--pcms-line)',
+                }}
+              >
+                <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', flex: 1, minWidth: 0 }}>
+                  <span style={{ position: 'relative', width: 24, height: 24, flexShrink: 0 }}>
+                    <span style={{ display: 'block', width: 24, height: 24, borderRadius: 6, background: colors[cv.key], border: '1px solid rgba(128,128,128,0.32)' }} />
+                    <input
+                      type="color"
+                      value={colors[cv.key]}
+                      onChange={(e) => handleColorChange(cv.key, e.target.value)}
+                      style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer' }}
+                    />
+                  </span>
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--pcms-text)' }}>{cv.label}</span>
+                    <span className="ac-mono" style={{ display: 'block', fontSize: 10, color: 'var(--pcms-muted)' }}>{colors[cv.key]}</span>
+                  </span>
+                </label>
                 <button
                   type="button"
+                  className="ac-icon-btn"
+                  style={{ width: 24, height: 24, border: 'none', background: 'transparent' }}
                   onClick={() => handleReset(cv.key, cv.default)}
                   title="Reset token"
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--pcms-muted)', display: 'flex', alignItems: 'center', padding: 4 }}
+                  aria-label={`Reset ${cv.label}`}
                 >
-                  <RotateCcw size={12} />
+                  <RotateCcw size={11.5} />
                 </button>
               </div>
             ))}
           </div>
         </div>
-      </motion.div>
+      </section>
 
-      {/* Typography & Layout Tokens */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="pcms-panel-card">
-          <div className="pcms-panel-header">
-            <div className="pcms-panel-title-row">
-              <div className="pcms-panel-icon" style={{ background: 'rgba(16,185,129,0.12)', color: '#10B981' }}><Type size={15} /></div>
-              <div><div className="pcms-panel-title">Typography & Font Hierarchy</div></div>
-            </div>
+      <div className="ac-grid-2">
+        <section className="ac-card">
+          <div className="ac-card-head">
+            <span className="ac-card-title">
+              <Type size={13} style={{ color: '#10B981' }} aria-hidden="true" />
+              Typography
+            </span>
           </div>
-          <div className="pcms-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div>
-              <label style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--pcms-muted)', display: 'block', marginBottom: 6 }}>Font Family</label>
-              <select
-                value={font}
-                onChange={e => setFont(e.target.value)}
-                style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', color: 'var(--pcms-text)', fontSize: 13, cursor: 'pointer' }}
-              >
-                {FONTS.map(f => <option key={f} value={f}>{f}</option>)}
+          <div className="ac-card-body">
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11, fontWeight: 600, color: 'var(--pcms-muted)' }}>
+              Font Family
+              <select value={font} onChange={(e) => setFont(e.target.value)} className="pcms-select" style={{ width: '100%' }}>
+                {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
-            </div>
-            <div>
-              <label style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--pcms-muted)', display: 'block', marginBottom: 6 }}>Heading Font Weight</label>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {['600', '700', '800'].map(w => (
+            </label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--pcms-muted)' }}>Heading Weight</span>
+              <div className="ac-seg" style={{ width: '100%' }}>
+                {['600', '700', '800'].map((w) => (
                   <button
                     key={w}
                     type="button"
+                    className={`ac-seg-btn${headingWeight === w ? ' is-active' : ''}`}
+                    style={{ flex: 1, justifyContent: 'center', fontWeight: parseInt(w, 10) }}
                     onClick={() => setHeadingWeight(w)}
-                    style={{ flex: 1, padding: '7px', borderRadius: 8, border: `1px solid ${headingWeight === w ? '#6366F1' : 'var(--pcms-line)'}`, background: headingWeight === w ? 'rgba(99,102,241,0.1)' : 'var(--pcms-panel-2)', color: headingWeight === w ? '#6366F1' : 'var(--pcms-muted)', fontSize: 13, fontWeight: parseInt(w), cursor: 'pointer' }}
                   >
                     {w}
                   </button>
@@ -274,55 +381,61 @@ export default function ThemeStudioPanel() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </section>
 
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="pcms-panel-card">
-          <div className="pcms-panel-header">
-            <div className="pcms-panel-title-row">
-              <div className="pcms-panel-icon" style={{ background: 'rgba(245,158,11,0.12)', color: '#F59E0B' }}><Layout size={15} /></div>
-              <div><div className="pcms-panel-title">Layout & Radius Tokens</div></div>
+        <section className="ac-card">
+          <div className="ac-card-head">
+            <span className="ac-card-title">
+              <Layout size={13} style={{ color: '#F59E0B' }} aria-hidden="true" />
+              Light &amp; Dark Specimen
+            </span>
+            <span className="ac-card-meta ac-mono">{borderRadius}px</span>
+          </div>
+          <div className="ac-card-body">
+            <input
+              type="range"
+              min={4}
+              max={24}
+              value={borderRadius}
+              onChange={(e) => {
+                const v = parseInt(e.target.value, 10);
+                setBorderRadius(v);
+                applySafeRootAccent(null, v);
+              }}
+              style={{ width: '100%', accentColor: 'var(--pcms-accent, #6366f1)' }}
+            />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              {[
+                { label: 'Light', bg: '#ffffff', text: '#0f172a', border: '#e2e8f0' },
+                { label: 'Dark', bg: '#0f172a', text: '#f1f5f9', border: '#1e293b' },
+              ].map((mode) => (
+                <div
+                  key={mode.label}
+                  style={{
+                    padding: '9px 10px',
+                    borderRadius,
+                    background: mode.bg,
+                    border: `1px solid ${mode.border}`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 5,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: mode.text, opacity: 0.55 }}>{mode.label}</span>
+                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: colors['--primary-blue'] }} />
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: parseInt(headingWeight, 10), color: mode.text, fontFamily: font }}>
+                    SMS Analyzer
+                  </div>
+                  <span style={{ alignSelf: 'flex-start', padding: '2px 7px', borderRadius: Math.max(4, borderRadius / 2), background: colors['--primary-blue'], color: luminance(colors['--primary-blue']) > 0.55 ? '#0f172a' : '#ffffff', fontSize: 10, fontWeight: 600 }}>
+                    View
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
-          <div className="pcms-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div>
-              <label style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--pcms-muted)', display: 'block', marginBottom: 6 }}>
-                Card Border Radius: {borderRadius}px
-              </label>
-              <input
-                type="range"
-                min={4}
-                max={24}
-                value={borderRadius}
-                onChange={e => {
-                  const v = parseInt(e.target.value);
-                  setBorderRadius(v);
-                  document.documentElement.style.setProperty('--radius-card', `${v}px`);
-                }}
-                style={{ width: '100%', accentColor: '#6366F1' }}
-              />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--pcms-muted)', marginTop: 2 }}>
-                <span>4px (Sharp)</span>
-                <span>24px (Pill)</span>
-              </div>
-            </div>
-
-            {/* Live Card Specimen */}
-            <div>
-              <label style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--pcms-muted)', display: 'block', marginBottom: 6 }}>Live Preview Specimen</label>
-              <div style={{ padding: 12, borderRadius: borderRadius, background: colors['--card-bg'] || '#1a1f2e', border: `1px solid ${colors['--border-color'] || '#2a2f3e'}` }}>
-                <div style={{ fontSize: 13, fontWeight: parseInt(headingWeight), color: colors['--text-primary'] || '#e2e8f0', fontFamily: font, marginBottom: 3 }}>
-                  SMS Finance Analyzer
-                </div>
-                <div style={{ fontSize: 11, color: colors['--primary-blue'] || '#3b82f6', marginBottom: 8 }}>
-                  AI / ML · RAG Architecture
-                </div>
-                <div style={{ display: 'inline-flex', padding: '4px 10px', borderRadius: Math.max(4, borderRadius / 2), background: colors['--primary-blue'] || '#3b82f6', color: '#fff', fontSize: 11, fontWeight: 600 }}>
-                  View Project →
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.div>
+        </section>
       </div>
     </div>
   );

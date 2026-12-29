@@ -7,6 +7,7 @@ import sendOtpHandler from './api/send-otp.js';
 import verifyOtpHandler from './api/verify-otp.js';
 import loginAlertHandler from './api/login-alert.js';
 import uploadPhotoHandler from './api/upload-photo.js';
+import adminAiHandler from './api/admin-ai.js';
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.post('/api/send-otp', sendOtpHandler);
 app.post('/api/verify-otp', verifyOtpHandler);
 app.post('/api/login-alert', loginAlertHandler);
 app.post('/api/upload-photo', uploadPhotoHandler);
+app.post('/api/admin-ai', adminAiHandler);
 
 const PORT = 3001;
 app.listen(PORT, () => {
@@ -32,5 +34,6 @@ app.listen(PORT, () => {
   console.log(`📡 POST http://localhost:3001/api/send-otp`);
   console.log(`📡 POST http://localhost:3001/api/verify-otp`);
   console.log(`📡 POST http://localhost:3001/api/login-alert`);
+  console.log(`📡 POST http://localhost:3001/api/admin-ai`);
 });
 

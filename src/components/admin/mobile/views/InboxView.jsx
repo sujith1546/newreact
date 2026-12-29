@@ -1,93 +1,51 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
-import MessagesAdmin from '../../panels/MessagesAdmin';
-import AiChatsPanel from '../../panels/AiChatsPanel';
+import { Inbox, Kanban, MessageSquareText, Sparkles } from 'lucide-react';
+import PanelSkeleton from '../../shared/PanelSkeleton';
 import haptic from '../../../../lib/haptics';
 
+const InboxCrmPanel = lazy(() => import('../../panels/InboxCrmPanel'));
+const AiChatsPanel = lazy(() => import('../../panels/AiChatsPanel'));
+const AiCopilotPanel = lazy(() => import('../../panels/AiCopilotPanel'));
+
 const INBOX_TABS = [
-  { key: 'messages', label: 'Messages', icon: 'ti-message-circle' },
-  { key: 'chats', label: 'AI Chats', icon: 'ti-messages' },
+  { key: 'messages', label: 'Inbox', Icon: Inbox },
+  { key: 'crm', label: 'CRM', Icon: Kanban },
+  { key: 'chats', label: 'AI Chats', Icon: MessageSquareText },
+  { key: 'copilot', label: 'Co-Pilot', Icon: Sparkles },
 ];
 
 export default function InboxView({ activeSubTab = 'messages', onSelectSubTab, unreadMessagesCount = 0 }) {
   return (
-    <div className="admin-mobile-view" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-      {/* Segmented Control Bar */}
-      <div style={{
-        display: 'flex',
-        gap: 6,
-        padding: '8px 14px',
-        borderBottom: '1px solid var(--border-color, rgba(255,255,255,0.08))',
-        background: 'var(--bg-secondary, #18191d)',
-        flexShrink: 0,
-      }}>
-        {INBOX_TABS.map((tab) => {
-          const isActive = activeSubTab === tab.key;
+    <div className="am-view">
+      <div className="am-subbar" role="tablist" aria-label="Inbox sections">
+        {INBOX_TABS.map(({ key, label, Icon }) => {
+          const isActive = activeSubTab === key;
           return (
             <button
-              key={tab.key}
+              key={key}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => {
                 haptic.light();
-                onSelectSubTab(tab.key);
+                onSelectSubTab?.(key);
               }}
-              style={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 14px',
-                borderRadius: 18,
-                border: 'none',
-                background: 'transparent',
-                color: isActive ? 'var(--primary-blue, #3b82f6)' : 'var(--text-muted, #94a3b8)',
-                fontSize: 12,
-                fontWeight: isActive ? 700 : 500,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'color 0.15s ease',
-              }}
+              className={`am-subtab${isActive ? ' is-active' : ''}`}
             >
-              {isActive ? (
-                <motion.div
+              {isActive && (
+                <motion.span
                   layoutId="inboxSubTabPill"
-                  transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: 18,
-                    background: 'var(--primary-blue-subtle, rgba(59, 130, 246, 0.12))',
-                    border: '1px solid rgba(59, 130, 246, 0.25)',
-                    zIndex: 0,
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: 18,
-                    background: 'var(--bg-primary, rgba(255,255,255,0.04))',
-                    border: '1px solid var(--border-color, rgba(255,255,255,0.08))',
-                    zIndex: 0,
-                  }}
+                  className="am-subtab-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  aria-hidden="true"
                 />
               )}
-              <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <i className={`ti ${tab.icon}`} style={{ fontSize: 13, opacity: isActive ? 1 : 0.7 }} />
-                <span>{tab.label}</span>
-                {tab.key === 'messages' && unreadMessagesCount > 0 && (
-                  <span style={{
-                    background: '#ef4444',
-                    color: '#ffffff',
-                    fontSize: 9.5,
-                    fontWeight: 800,
-                    padding: '1px 5px',
-                    borderRadius: 8,
-                    marginLeft: 2,
-                  }}>
-                    {unreadMessagesCount}
-                  </span>
+              <span className="am-subtab-inner">
+                <Icon size={12.5} aria-hidden="true" />
+                <span>{label}</span>
+                {key === 'messages' && unreadMessagesCount > 0 && (
+                  <span className="am-badge-count">{unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}</span>
                 )}
               </span>
             </button>
@@ -95,17 +53,13 @@ export default function InboxView({ activeSubTab = 'messages', onSelectSubTab, u
         })}
       </div>
 
-      {/* View Content */}
-      <div className="admin-subtab-content" style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        minHeight: 0,
-        overflowY: 'auto',
-        WebkitOverflowScrolling: 'touch',
-        padding: '12px 14px 130px',
-      }}>
-        {activeSubTab === 'messages' ? <MessagesAdmin /> : <AiChatsPanel />}
+      <div className="am-scroll">
+        <Suspense fallback={<PanelSkeleton />}>
+          {activeSubTab === 'messages' && <InboxCrmPanel initialView="list" />}
+          {activeSubTab === 'crm' && <InboxCrmPanel initialView="pipeline" />}
+          {activeSubTab === 'chats' && <AiChatsPanel />}
+          {activeSubTab === 'copilot' && <AiCopilotPanel />}
+        </Suspense>
       </div>
     </div>
   );

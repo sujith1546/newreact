@@ -40,18 +40,16 @@ export default function SecurityShieldWidget() {
     initSecurity();
   }, []);
 
-  const handleTerminateRemote = () => {
+  const handleTerminateRemote = async () => {
     if (!window.confirm("Terminate all other remote sessions? Any other browsers logged into this admin account will be signed out immediately.")) {
       return;
     }
     setTerminating(true);
-    setTimeout(() => {
-      terminateAllRemoteSessions();
-      setKnownDevices(getKnownDevices());
-      setTerminating(false);
-      setTerminateMsg("All other remote sessions revoked!");
-      setTimeout(() => setTerminateMsg(null), 3500);
-    }, 450);
+    const res = await terminateAllRemoteSessions();
+    setKnownDevices(getKnownDevices());
+    setTerminating(false);
+    setTerminateMsg(res.success ? "All other remote sessions revoked!" : `Partial revoke: ${res.error || 'auth check failed'}`);
+    setTimeout(() => setTerminateMsg(null), 4000);
   };
 
   const handleRunXssScan = async () => {
@@ -59,7 +57,7 @@ export default function SecurityShieldWidget() {
     try {
       const report = await runXssVulnerabilityScan();
       setXssReport(report);
-    } catch (_) {}
+    } catch (_) { }
     setScanningXss(false);
   };
 
@@ -110,15 +108,23 @@ export default function SecurityShieldWidget() {
             fontWeight: 700,
             padding: '4px 10px',
             borderRadius: 8,
-            background: xssReport?.safe ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-            border: `1px solid ${xssReport?.safe ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.25)'}`,
-            color: xssReport?.safe ? '#10b981' : '#ef4444',
+            background: xssReport?.error ? 'rgba(245, 158, 11, 0.12)' : xssReport?.safe ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+            border: `1px solid ${xssReport?.error ? 'rgba(245, 158, 11, 0.28)' : xssReport?.safe ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.25)'}`,
+            color: xssReport?.error ? '#d97706' : xssReport?.safe ? '#10b981' : '#ef4444',
             display: 'flex',
             alignItems: 'center',
             gap: 5,
           }}>
             <Shield size={12} />
-            <span>{xssReport?.safe ? 'Content Secure (0 Vulns)' : `${xssReport?.vulnerabilities.length} Flagged Items`}</span>
+            <span>
+              {!xssReport
+                ? 'Scanning…'
+                : xssReport.error
+                  ? 'Scan Incomplete'
+                  : xssReport.safe
+                    ? 'Content Secure (0 Vulns)'
+                    : `${xssReport.vulnerabilities.length} Flagged Item${xssReport.vulnerabilities.length > 1 ? 's' : ''}`}
+            </span>
           </span>
         </div>
       </div>
@@ -149,10 +155,10 @@ export default function SecurityShieldWidget() {
               fontWeight: 800,
               padding: '2px 6px',
               borderRadius: 5,
-              background: 'rgba(16, 185, 129, 0.12)',
-              color: '#10b981',
+              background: anomaly.isUnknown ? 'rgba(245, 158, 11, 0.14)' : 'rgba(16, 185, 129, 0.12)',
+              color: anomaly.isUnknown ? '#d97706' : '#10b981',
             }}>
-              VERIFIED
+              {anomaly.isUnknown ? 'NEW DEVICE' : 'VERIFIED'}
             </span>
           </div>
 
@@ -264,9 +270,13 @@ export default function SecurityShieldWidget() {
               Portfolio Content Vulnerability Scanner
             </div>
             <div style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>
-              {xssReport
-                ? `Scanned ${xssReport.scannedRecordsCount} database records. No script injection or malicious links detected.`
-                : 'Audits all project descriptions and updates for malicious scripts or unsafe HTML.'}
+              {xssReport?.error
+                ? `Scan failed: ${xssReport.error}`
+                : xssReport
+                  ? xssReport.safe
+                    ? `Scanned ${xssReport.scannedRecordsCount} database records. No script injection or malicious links detected.`
+                    : `Scanned ${xssReport.scannedRecordsCount} records — found ${xssReport.vulnerabilities.length} flagged pattern(s): ${xssReport.vulnerabilities.slice(0, 2).map(v => `${v.source} (${v.pattern})`).join(', ')}.`
+                  : 'Audits all project descriptions and updates for malicious scripts or unsafe HTML.'}
             </div>
           </div>
         </div>

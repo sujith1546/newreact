@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
 import { notifyDataMutation } from '../../../lib/syncDispatcher';
-import { Loader2, ChevronRight, ChevronDown, Star, Edit3, Trash2, Briefcase, Layers, X, Plus } from 'lucide-react';
+import { Loader2, ChevronRight, ChevronDown, Star, Edit3, Trash2, Briefcase, Layers, X, Plus, Search } from 'lucide-react';
 import { styles, MODAL_STYLES, SKILL_CATEGORIES, SKILL_LEVELS } from '../shared/constants';
 import { PanelCard, EmptyState, StatCard } from '../shared/components';
 
@@ -86,7 +86,7 @@ export default function SkillsPanel() {
         notifyDataMutation('skills', 'UPDATE', data);
         showToast(`"${data.name}" updated successfully`);
         closeModal();
-      } else showToast('Failed to save', 'error');
+      } else showToast(error?.message || 'Failed to save', 'error');
     } else {
       const { data, error } = await supabase.from('skills').insert([payload]).select().single();
       if (!error && data) {
@@ -94,7 +94,7 @@ export default function SkillsPanel() {
         notifyDataMutation('skills', 'INSERT', data);
         showToast(`"${data.name}" added successfully`);
         closeModal();
-      } else showToast('Failed to create', 'error');
+      } else showToast(error?.message || 'Failed to create', 'error');
     }
     setSaving(false);
   };
@@ -135,46 +135,54 @@ export default function SkillsPanel() {
   const removeArrayItem = (field, index) => setFormData({ ...formData, [field]: formData[field].filter((_, i) => i !== index) });
 
   return (
-    <>
+    <div className="ac-page">
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 9999, background: toast.type === 'error' ? '#ef4444' : '#10b981', color: '#fff', padding: '12px 20px', borderRadius: 10, fontSize: 13, fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }}>
+        <div style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 9999, background: toast.type === 'error' ? '#ef4444' : '#10b981', color: '#fff', padding: '8px 14px', borderRadius: 8, fontSize: 12, fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,0.25)' }}>
           {toast.msg}
         </div>
       )}
 
-      <PanelCard 
-        title="Skills Inventory" 
-        action={{ label: 'Add Skill', icon: 'ti-plus', onClick: () => openModal() }}
-      >
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', borderBottom: '1px solid var(--pcms-line)' }}>
-          {[
-            { label: 'Total Skills', val: skills.length, color: '#6366F1' },
-            { label: 'Featured Skills', val: skills.filter(s => s.is_featured).length, color: '#F59E0B' },
-            { label: 'Avg Proficiency', val: Math.round(skills.reduce((a, b) => a + (b.proficiency_level || 0), 0) / (skills.length || 1)) + '%', color: '#10B981' },
-          ].map(s => (
-            <div key={s.label} style={{ padding: '14px 18px', borderRight: '1px solid var(--pcms-line)' }}>
-              <p style={{ margin: 0, fontSize: 10, color: 'var(--pcms-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.label}</p>
-              <p style={{ margin: '3px 0 0', fontSize: 19, fontWeight: 800, color: s.color }}>{s.val}</p>
-            </div>
-          ))}
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <div className="ac-search-wrap" style={{ minWidth: 190, maxWidth: 260 }}>
+            <Search size={13} className="ac-search-ico" aria-hidden="true" />
+            <input
+              type="text"
+              className="ac-search"
+              placeholder="Search skills…"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <span className="ac-pill ac-mono">{filteredSkills.length} shown</span>
         </div>
-
-        <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', display: 'flex', gap: 10, alignItems: 'center' }}>
-          <input
-            type="text"
-            className="pcms-search"
-            placeholder="Search skills by name..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            style={{ flex: 1 }}
-          />
-          <span style={{ fontSize: 11.5, color: 'var(--pcms-muted)', whiteSpace: 'nowrap' }}>{filteredSkills.length} matches</span>
+        <div className="ac-bar-right">
+          <button type="button" className="ac-btn is-primary" onClick={() => openModal()}>
+            <Plus size={12.5} /> Add Skill
+          </button>
         </div>
+      </div>
 
+      <div className="ac-kpis">
+        <div className="ac-kpi">
+          <div className="ac-kpi-top"><span className="ac-kpi-label">Total Skills</span><Layers size={13} color="#6366F1" /></div>
+          <div className="ac-kpi-val">{skills.length}</div>
+        </div>
+        <div className="ac-kpi">
+          <div className="ac-kpi-top"><span className="ac-kpi-label">Featured</span><Star size={13} color="#F59E0B" /></div>
+          <div className="ac-kpi-val">{skills.filter(s => s.is_featured).length}</div>
+        </div>
+        <div className="ac-kpi">
+          <div className="ac-kpi-top"><span className="ac-kpi-label">Avg Proficiency</span><Briefcase size={13} color="#10B981" /></div>
+          <div className="ac-kpi-val">{Math.round(skills.reduce((a, b) => a + (b.proficiency_level || 0), 0) / (skills.length || 1))}%</div>
+        </div>
+      </div>
+
+      <section className="ac-card">
         {skills.length === 0 ? (
-          <EmptyState icon="ti-star" title="No skills yet" description="Click '+ Add Skill' to build your inventory." />
+          <EmptyState icon="ti-star" title="No skills yet" description="Click 'Add Skill' to build your inventory." />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 28, padding: '20px 22px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '12px 14px' }}>
             {allCategories.map(cat => {
               const catSkills = groupedSkills[cat] || [];
               if (catSkills.length === 0) return null;
@@ -183,45 +191,66 @@ export default function SkillsPanel() {
 
               return (
                 <div key={cat}>
-                  <div onClick={() => toggleCategory(cat)} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none', marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid var(--pcms-line)' }}>
-                    {isCollapsed ? <ChevronRight size={15} color="var(--pcms-muted)" /> : <ChevronDown size={15} color="var(--pcms-accent)" />}
-                    <h3 style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--pcms-text)', textTransform: 'capitalize', letterSpacing: '0.2px' }}>{displayCatName}</h3>
-                    <span style={{ padding: '2px 8px', borderRadius: 12, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)', color: 'var(--pcms-muted)', fontSize: 10, fontWeight: 700 }}>{catSkills.length}</span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleCategory(cat)}
+                    style={{
+                      width: '100%', border: 0, background: 'transparent',
+                      display: 'flex', alignItems: 'center', gap: 7,
+                      cursor: 'pointer', userSelect: 'none', fontFamily: 'inherit',
+                      marginBottom: isCollapsed ? 0 : 8, padding: '4px 2px 6px',
+                      borderBottom: '1px solid var(--pcms-line)',
+                    }}
+                  >
+                    {isCollapsed ? <ChevronRight size={13} color="var(--pcms-muted)" /> : <ChevronDown size={13} color="var(--pcms-accent)" />}
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--pcms-text)', textTransform: 'capitalize' }}>{displayCatName}</span>
+                    <span className="ac-mono" style={{ fontSize: 10.5, color: 'var(--pcms-muted)', marginLeft: 'auto' }}>{catSkills.length}</span>
+                  </button>
 
                   {!isCollapsed && (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))', gap: 8 }}>
                       {catSkills.map(skill => {
                         const pct = skill.proficiency_level || 0;
                         const color = barColor(pct);
                         return (
-                          <div key={skill.id} style={{ background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)', borderRadius: 10, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', transition: 'all 0.2s' }}>
-                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                <div style={{ width: 36, height: 36, borderRadius: 10, flexShrink: 0, background: `${color}18`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                  {skill.icon_class ? <i className={`ti ti-${skill.icon_class}`} style={{ fontSize: 19, color }} /> : <Star size={17} color={color} />}
-                                </div>
-                                <div>
-                                  <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: 'var(--pcms-text)', lineHeight: 1.2 }}>
-                                    {skill.name} {skill.is_featured && <Star size={12} color="#F59E0B" style={{ fill: '#F59E0B', marginLeft: 4, verticalAlign: 'text-top' }} />}
-                                  </p>
-                                  <span style={{ display: 'inline-block', marginTop: 3, fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', padding: '2px 7px', borderRadius: 99, background: `${color}18`, color }}>
-                                    {skill.level_label || 'Intermediate'}
-                                  </span>
+                          <div
+                            key={skill.id}
+                            style={{
+                              background: 'var(--pcms-panel-2)',
+                              border: '1px solid var(--pcms-line)',
+                              borderRadius: 9,
+                              padding: '10px 11px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 8,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                                <span className="ac-mono" style={{ width: 26, height: 26, borderRadius: 7, flexShrink: 0, background: `${color}16`, color, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, fontWeight: 700 }}>
+                                  {(skill.name || '?').slice(0, 2).toUpperCase()}
+                                </span>
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--pcms-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 4 }}>
+                                    <span>{skill.name}</span>
+                                    {skill.is_featured && <Star size={10.5} color="#F59E0B" fill="#F59E0B" />}
+                                  </div>
+                                  <span style={{ fontSize: 10, color: 'var(--pcms-muted)' }}>{skill.level_label || 'Intermediate'}</span>
                                 </div>
                               </div>
-                              <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                                <button onClick={() => openModal(skill)} title="Edit" className="pcms-icon-btn edit"><Edit3 size={13} /></button>
-                                <button onClick={() => handleDelete(skill.id, skill.name)} title="Delete" className="pcms-icon-btn danger"><Trash2 size={13} /></button>
+                              <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+                                <button type="button" onClick={() => openModal(skill)} title="Edit" className="ac-icon-btn" style={{ width: 24, height: 24, border: 'none', background: 'transparent' }}><Edit3 size={12} /></button>
+                                <button type="button" onClick={() => handleDelete(skill.id, skill.name)} title="Delete" className="ac-icon-btn is-danger" style={{ width: 24, height: 24, border: 'none', background: 'transparent' }}><Trash2 size={12} /></button>
                               </div>
                             </div>
                             <div>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, fontSize: 11, fontWeight: 600 }}><span style={{ color: 'var(--pcms-muted)' }}>Proficiency</span><span style={{ color }}>{pct}%</span></div>
-                              <div style={{ width: '100%', height: 5, background: 'var(--pcms-line)', borderRadius: 99, overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 99 }} /></div>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 14, paddingTop: 10, borderTop: '1px solid var(--pcms-line)' }}>
-                              <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--pcms-muted)' }}><Briefcase size={11} /> {skill.years_experience || 0} yrs</span>
-                              <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--pcms-muted)' }}><Layers size={11} /> {skill.project_count || 0} projs</span>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 10.5 }}>
+                                <span className="ac-mono" style={{ color: 'var(--pcms-muted)' }}>{skill.years_experience || 0}y · {skill.project_count || 0}p</span>
+                                <span className="ac-mono" style={{ color, fontWeight: 600 }}>{pct}%</span>
+                              </div>
+                              <div style={{ width: '100%', height: 4, background: 'var(--pcms-line)', borderRadius: 99, overflow: 'hidden' }}>
+                                <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 99 }} />
+                              </div>
                             </div>
                           </div>
                         );
@@ -233,7 +262,7 @@ export default function SkillsPanel() {
             })}
           </div>
         )}
-      </PanelCard>
+      </section>
 
       {isModalOpen && (
         <div style={modalOverlay} onClick={closeModal}>
@@ -370,6 +399,6 @@ export default function SkillsPanel() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

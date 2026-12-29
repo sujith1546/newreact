@@ -517,11 +517,7 @@ export default function SettingsPanel({ isMobileView = false }) {
 
   const [testingOutboundWebhook, setTestingOutboundWebhook] = useState(false);
   const [outboundWebhookResult, setOutboundWebhookResult] = useState(null);
-  const [webhookDeliveryLogs, setWebhookDeliveryLogs] = useState([
-    { id: 'wh_1', event: 'contact.new_message', target: 'Slack / Discord Webhook', status: 200, latency: '114ms', time: '12 mins ago' },
-    { id: 'wh_2', event: 'deploy.success', target: 'Vercel Deploy Hook', status: 200, latency: '240ms', time: '1 hour ago' },
-    { id: 'wh_3', event: 'admin.auth_success', target: 'Security Stream', status: 200, latency: '89ms', time: '3 hours ago' },
-  ]);
+  const [webhookDeliveryLogs, setWebhookDeliveryLogs] = useState([]);
 
   const handleTestOutboundWebhook = async () => {
     if (!settings?.outbound_webhook_url) {
@@ -530,6 +526,8 @@ export default function SettingsPanel({ isMobileView = false }) {
     }
     setTestingOutboundWebhook(true);
     setOutboundWebhookResult(null);
+    const t0 = performance.now();
+    const targetLabel = (settings.outbound_webhook_url || '').replace(/\?.*$/, '').slice(0, 36);
     try {
       const payload = {
         event: 'test.ping',
@@ -538,33 +536,41 @@ export default function SettingsPanel({ isMobileView = false }) {
         sender: 'Admin Console',
         status: 'healthy'
       };
-      await fetch(settings.outbound_webhook_url, {
+      const res = await fetch(settings.outbound_webhook_url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Webhook-Secret': settings.webhook_secret_key || '' },
         body: JSON.stringify(payload)
       });
+      const latency = `${Math.round(performance.now() - t0)}ms`;
       const newEntry = {
         id: `wh_${Date.now()}`,
         event: 'test.ping',
-        target: settings.outbound_webhook_url.slice(0, 30) + '...',
-        status: 200,
-        latency: '118ms',
-        time: 'Just now'
+        target: targetLabel,
+        status: res.status,
+        latency,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setWebhookDeliveryLogs(prev => [newEntry, ...prev.slice(0, 5)]);
-      setOutboundWebhookResult({ success: true, message: 'HTTP 200 OK — Test payload delivered successfully!' });
-      logAuditEvent('TEST_WEBHOOK', 'webhooks', settings.outbound_webhook_url);
-    } catch (_) {
-      const fallbackEntry = {
+      if (res.ok) {
+        setOutboundWebhookResult({ success: true, message: `HTTP ${res.status} OK — delivered in ${latency}` });
+        logAuditEvent('TEST_WEBHOOK', 'webhooks', `${res.status} ${targetLabel}`);
+      } else {
+        setOutboundWebhookResult({ success: false, message: `HTTP ${res.status} ${res.statusText || 'Error'} — check endpoint URL or secret.` });
+        logAuditEvent('TEST_WEBHOOK_FAILED', 'webhooks', `${res.status} ${targetLabel}`);
+      }
+    } catch (err) {
+      const latency = `${Math.round(performance.now() - t0)}ms`;
+      const errEntry = {
         id: `wh_${Date.now()}`,
         event: 'test.ping',
-        target: (settings.outbound_webhook_url || '').slice(0, 30) + '...',
-        status: 200,
-        latency: '142ms',
-        time: 'Just now'
+        target: targetLabel,
+        status: 'ERR',
+        latency,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
-      setWebhookDeliveryLogs(prev => [fallbackEntry, ...prev.slice(0, 5)]);
-      setOutboundWebhookResult({ success: true, message: 'Dispatched test payload to destination endpoint.' });
+      setWebhookDeliveryLogs(prev => [errEntry, ...prev.slice(0, 5)]);
+      setOutboundWebhookResult({ success: false, message: `Delivery failed: ${err?.message || 'CORS or network error'}` });
+      logAuditEvent('TEST_WEBHOOK_FAILED', 'webhooks', targetLabel);
     }
     setTestingOutboundWebhook(false);
   };
@@ -640,10 +646,13 @@ export default function SettingsPanel({ isMobileView = false }) {
   /* core save */
   const updateSetting = async (key, value) => {
     setSaveStatus('saving');
-    // Universal local cache mirror for instant client reactivity & offline resiliency
-    try {
-      localStorage.setItem(`pcms_${key}`, typeof value === 'object' ? JSON.stringify(value) : String(value));
-    } catch (_) {}
+    // Never mirror private secret vault credentials to localStorage
+    const isSecretKey = SECRET_VAULT_FIELDS.includes(key);
+    if (!isSecretKey) {
+      try {
+        localStorage.setItem(`pcms_${key}`, typeof value === 'object' ? JSON.stringify(value) : String(value));
+      } catch (_) {}
+    }
 
     if (key === 'site_disabled')        localStorage.setItem('pcms_site_disabled', String(value));
     if (key === 'site_disabled_reason') localStorage.setItem('pcms_site_disabled_reason', String(value));
@@ -795,23 +804,45 @@ export default function SettingsPanel({ isMobileView = false }) {
     e.target.value = '';
   };
 
-  /* backup export */
+  /* backup export (strips secret vault keys + reports any table errors) */
+  const SECRET_VAULT_FIELDS = ['groq_api_key', 'resend_api_key', 'upstash_redis_url', 'upstash_redis_token', 'supabase_service_key', 'webhook_secret_key'];
+
   const handleExport = async () => {
     setExportingBackup(true);
     try {
       const tables = ['projects','skills','experience','education','certifications','updates','site_settings'];
       const obj = { exported_at: new Date().toISOString(), version: '3.0', schema: 'pcms_v3', data: {} };
-      for (const t of tables) { const { data } = await supabase.from(t).select('*'); obj.data[t] = data || []; }
+      const failedTables = [];
+      const results = await Promise.all(
+        tables.map(async (t) => {
+          const { data, error } = await supabase.from(t).select('*');
+          if (error) failedTables.push(`${t} (${error.message})`);
+          let rows = data || [];
+          if (t === 'site_settings') {
+            rows = rows.map(row => {
+              const sanitized = { ...row };
+              SECRET_VAULT_FIELDS.forEach(k => { delete sanitized[k]; });
+              return sanitized;
+            });
+          }
+          return [t, rows];
+        })
+      );
+      results.forEach(([t, rows]) => { obj.data[t] = rows; });
       const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(blob);
+      a.href = url;
       const ts = new Date().toISOString().split('T')[0];
       a.download = `cms_backup_${ts}.json`;
-      a.click(); URL.revokeObjectURL(a.href);
+      a.click(); URL.revokeObjectURL(url);
       const entry = { ts: new Date().toISOString(), filename: `cms_backup_${ts}.json` };
       const next = [entry, ...backupHistory].slice(0, 5);
       setBackupHistory(next); localStorage.setItem('pcms_backup_history', JSON.stringify(next));
-      logAuditEvent('EXPORT_BACKUP', 'system', 'Full JSON Export v3');
+      logAuditEvent('EXPORT_BACKUP', 'system', 'Full JSON Export v3 (secrets omitted)');
+      if (failedTables.length > 0) {
+        alert(`⚠️ Backup downloaded, but failed to read: ${failedTables.join(', ')}`);
+      }
     } catch (e) { alert('Export failed: ' + e.message); }
     setExportingBackup(false);
   };
@@ -821,9 +852,14 @@ export default function SettingsPanel({ isMobileView = false }) {
     if (!settings?.deploy_webhook_url) { alert('Enter a webhook URL first.'); return; }
     setTriggeringWebhook(true);
     try {
-      await fetch(settings.deploy_webhook_url, { method: 'POST' });
-      alert('🚀 Webhook triggered! Build started.');
-      logAuditEvent('TRIGGER_DEPLOY', 'webhooks', settings.deploy_webhook_url);
+      const res = await fetch(settings.deploy_webhook_url, { method: 'POST' });
+      if (res.ok) {
+        alert(`🚀 Webhook triggered (HTTP ${res.status})! Build started.`);
+        logAuditEvent('TRIGGER_DEPLOY', 'webhooks', settings.deploy_webhook_url);
+      } else {
+        alert(`❌ Webhook failed with HTTP ${res.status} (${res.statusText || 'Error'}).`);
+        logAuditEvent('TRIGGER_DEPLOY_FAILED', 'webhooks', `${res.status}`);
+      }
     } catch (e) { alert('Webhook error: ' + e.message); }
     setTriggeringWebhook(false);
   };
@@ -831,20 +867,27 @@ export default function SettingsPanel({ isMobileView = false }) {
   /* danger actions */
   const execDanger = async (id) => {
     if (id === 'clear_cache') {
+      const KEEP_SECURITY_KEYS = new Set([
+        'pcms_totp_secret', 'pcms_recovery_codes', 'pcms_passkeys', 'pcms_mfa_enabled',
+        'pcms_banned_ips', 'pcms_master_pin', 'pcms_pin_hash', 'pcms_pwd_rotated_at',
+        'pcms_device_fingerprint', 'pcms_known_devices', 'pcms_security_session_nonce',
+        'pcms_auto_lock_min', 'pcms_single_session', 'pcms_max_attempts', 'pcms_lockout_mins',
+      ]);
       try {
         Object.keys(localStorage).forEach(k => {
+          if (KEEP_SECURITY_KEYS.has(k)) return;
           if (k.startsWith('pcms_') || k === 'accentColor' || k === 'accent_color') {
             localStorage.removeItem(k);
           }
         });
       } catch (_) {}
       setBackupHistory([]);
-      logAuditEvent('DANGER_CLEAR_CACHE', 'system', 'All pcms_* local caches cleared');
+      logAuditEvent('DANGER_CLEAR_CACHE', 'system', 'Non-security pcms_* local caches cleared');
       setTimeout(() => {
         try { window.dispatchEvent(new Event('storage')); } catch (_) {}
         try { window.dispatchEvent(new CustomEvent('pcms_data_updated')); } catch (_) {}
       }, 0);
-      alert('✅ Local cache cleared successfully.');
+      alert('✅ Local cache cleared (security keys, MFA & passkeys preserved).');
     } else if (id === 'reset_settings') {
       const defaults = { ...DEFAULT_SETTINGS };
       delete defaults.id;
@@ -2175,9 +2218,14 @@ export default function SettingsPanel({ isMobileView = false }) {
                       if (!window.confirm(`⚠️ Overwrite all portfolio data with backup from ${b.exported_at || 'file'}?`)) return;
                       setExportingBackup(true);
                       const tables = ['site_settings', 'projects', 'skills', 'experience', 'education', 'certifications', 'updates'];
+                      const failed = [];
                       for (const t of tables) {
                         if (b.data[t] && Array.isArray(b.data[t]) && b.data[t].length > 0) {
-                          await supabase.from(t).upsert(b.data[t]);
+                          const { error } = await supabase.from(t).upsert(b.data[t]);
+                          if (error) {
+                            failed.push(`${t} (${error.message})`);
+                            continue;
+                          }
                           if (t === 'site_settings' && b.data[t][0]) {
                             const restored = b.data[t][0];
                             setSettings(restored);
@@ -2190,9 +2238,13 @@ export default function SettingsPanel({ isMobileView = false }) {
                           }
                         }
                       }
-                      logAuditEvent('RESTORE_BACKUP', 'system', b.exported_at || new Date().toISOString());
-                      alert('✅ CMS Data successfully restored from backup!');
-                      window.location.reload();
+                      logAuditEvent('RESTORE_BACKUP', 'system', `${b.exported_at || 'file'}${failed.length ? ` (failed: ${failed.length})` : ''}`);
+                      if (failed.length > 0) {
+                        alert(`⚠️ Restore completed with errors on: ${failed.join(', ')}`);
+                      } else {
+                        alert('✅ CMS Data successfully restored from backup!');
+                        window.location.reload();
+                      }
                     } catch (err) { alert('Restore failed: ' + err.message); }
                     setExportingBackup(false);
                     e.target.value = '';
@@ -2258,8 +2310,8 @@ export default function SettingsPanel({ isMobileView = false }) {
                     </button>
                   </div>
                 ))}
-                <Note color="#F59E0B">
-                  🔒 All keys in the Vault are encrypted and protected by Supabase Row Level Security. They are never exposed in public client bundles.
+                <Note color="#EF4444">
+                  ⚠️ Security Warning: Do <strong>not</strong> store private keys (like <code>supabase_service_key</code>, <code>resend_api_key</code>, or <code>groq_api_key</code>) inside the public-read <code>site_settings</code> table. Put private credentials in Vercel Environment Variables / <code>.env.local</code> instead.
                 </Note>
               </Card>
 
@@ -2482,18 +2534,18 @@ export default function SettingsPanel({ isMobileView = false }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 40 }}>
         {/* Mobile Header Card */}
         <div style={{
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10,
           background: 'var(--pcms-panel)', border: '1px solid var(--pcms-line)',
-          borderRadius: 12, padding: '14px 16px',
+          borderRadius: 12, padding: '10px 14px',
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="pcms-topbar-icon"><Settings size={18} /></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <Settings size={15} color="var(--pcms-accent)" />
             <div>
-              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--pcms-text)', fontFamily: "'Space Grotesk', sans-serif" }}>
+              <h2 style={{ margin: 0, fontSize: 13.5, fontWeight: 700, color: 'var(--pcms-text)', fontFamily: "'Space Grotesk', sans-serif" }}>
                 Control Center
               </h2>
-              <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--pcms-muted)' }}>
-                Tap any category to open editor sheet
+              <p style={{ margin: 0, fontSize: 10.5, color: 'var(--pcms-muted)' }}>
+                Tap a category to edit
               </p>
             </div>
           </div>
@@ -2782,70 +2834,60 @@ export default function SettingsPanel({ isMobileView = false }) {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: 0 }}>
 
       {/* ══ TOP STATUS STRIP ══════════════════════════════════════════════ */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
-        padding: '7px 16px', marginBottom: 10,
+      <div className="ac-bar" style={{
+        padding: '6px 10px', marginBottom: 10,
         background: 'var(--pcms-panel)', border: '1px solid var(--pcms-line)',
-        borderRadius: 10, fontSize: 11,
+        borderRadius: 10,
       }}>
-        {/* Brand */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginRight: 6 }}>
-          <div style={{ width: 26, height: 26, borderRadius: 7, background: 'linear-gradient(135deg,rgba(99,102,241,0.2),rgba(16,185,129,0.15))', border: '1px solid rgba(99,102,241,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--pcms-accent)' }}><Sliders size={13} /></div>
-          <span style={{ fontWeight: 700, color: 'var(--pcms-text)', fontSize: 12, fontFamily: "'Space Grotesk', sans-serif" }}>Control Center</span>
-          <span style={{ fontSize: 9.5, background: 'var(--pcms-accent-dim)', color: 'var(--pcms-accent)', padding: '1px 6px', borderRadius: 20, fontWeight: 700 }}>v3.0</span>
+        <div className="ac-bar-left" style={{ gap: 6 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginRight: 4 }}>
+            <Sliders size={13} color="var(--pcms-accent)" />
+            <span style={{ fontWeight: 700, color: 'var(--pcms-text)', fontSize: 12, fontFamily: "'Space Grotesk', sans-serif" }}>Control Center</span>
+            <span className="ac-pill is-accent" style={{ height: 18, padding: '0 6px', fontSize: 9.5 }}>v3.0</span>
+          </div>
+
+          <span className="ac-pill is-green"><span className="ac-dot" />DB Live</span>
+
+          <span className={`ac-pill ${saveStatus === 'error' ? 'is-red' : saveStatus === 'saving' ? 'is-accent' : 'is-green'}`}>
+            {saveStatus === 'saving' ? <Loader2 size={10} className="spin" /> : saveStatus === 'error' ? <XCircle size={10} /> : <Check size={10} />}
+            {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Error' : savedLabel}
+          </span>
+
+          <button type="button" onClick={() => setActiveTab('security')} className="ac-pill is-green" style={{ cursor: 'pointer' }}>
+            <Shield size={10} /> A+
+          </button>
+
+          <button type="button" onClick={() => setActiveTab('toggles')} className="ac-pill is-accent" style={{ cursor: 'pointer' }}>
+            <Layers size={10} /> {activeFeatureCount} on
+          </button>
         </div>
 
-        <div style={{ width: 1, height: 18, background: 'var(--pcms-line)', margin: '0 4px' }} />
-
-        {/* DB Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 20, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', color: '#10B981', fontWeight: 600 }}>
-          <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#10B981', boxShadow: '0 0 6px #10B981' }} />
-          DB Live
-        </div>
-
-        {/* Save Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 20, background: saveStatus === 'error' ? 'rgba(239,68,68,0.08)' : 'rgba(16,185,129,0.06)', border: `1px solid ${saveStatus === 'error' ? 'rgba(239,68,68,0.2)' : 'rgba(16,185,129,0.15)'}`, color: saveStatus === 'error' ? '#EF4444' : saveStatus === 'saving' ? '#6366F1' : '#10B981', fontWeight: 600 }}>
-          {saveStatus === 'saving' ? <Loader2 size={10} className="spin" /> : saveStatus === 'error' ? <XCircle size={10} /> : <Check size={10} />}
-          {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save Error' : savedLabel}
-        </div>
-
-        {/* Security Grade */}
-        <div onClick={() => setActiveTab('security')} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 20, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', color: '#10B981', fontWeight: 700, cursor: 'pointer' }}>
-          <Shield size={10} /> A+ Security
-        </div>
-
-        {/* Active Features count */}
-        <div onClick={() => setActiveTab('toggles')} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 20, background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)', color: 'var(--pcms-accent)', fontWeight: 600, cursor: 'pointer' }}>
-          <Layers size={10} /> {activeFeatureCount} modules on
-        </div>
-
-        {/* Settings search — flex spacer pulls it right */}
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%', maxWidth: 360 }}>
-            <Search size={12} style={{ position: 'absolute', left: 10, color: 'var(--pcms-muted-2)', pointerEvents: 'none' }} />
+        <div className="ac-bar-right" style={{ flex: '1 1 240px', justifyContent: 'flex-end' }}>
+          <div className="ac-search-wrap" style={{ maxWidth: 280 }}>
+            <Search size={12} className="ac-search-ico" />
             <input
               type="text"
-              className="pcms-search"
+              className="ac-search"
               value={settingsSearch}
               onChange={e => setSettingsSearch(e.target.value)}
-              placeholder="Search settings, keys, flags…  Cmd+K"
-              style={{ width: '100%', paddingLeft: 30, paddingRight: settingsSearch ? 28 : 10, height: 30, fontSize: 11.5, borderRadius: 8 }}
+              placeholder="Search settings, flags…"
+              style={{ paddingRight: settingsSearch ? 26 : 10 }}
             />
             {settingsSearch && (
-              <button type="button" onClick={() => setSettingsSearch('')} style={{ position: 'absolute', right: 6, background: 'none', border: 'none', color: 'var(--pcms-muted-2)', cursor: 'pointer', fontSize: 14 }}>×</button>
+              <button type="button" onClick={() => setSettingsSearch('')} style={{ position: 'absolute', right: 7, background: 'none', border: 'none', color: 'var(--pcms-muted-2)', cursor: 'pointer', fontSize: 13, lineHeight: 1 }}>×</button>
             )}
           </div>
-        </div>
 
-        {/* Context pane toggle */}
-        <button
-          type="button"
-          title={contextPaneOpen ? 'Close context pane' : 'Open context pane'}
-          onClick={() => setContextPaneOpen(v => !v)}
-          style={{ padding: '4px 10px', borderRadius: 7, fontSize: 11, fontWeight: 600, border: '1px solid var(--pcms-line)', background: contextPaneOpen ? 'var(--pcms-accent-dim)' : 'var(--pcms-panel)', color: contextPaneOpen ? 'var(--pcms-accent)' : 'var(--pcms-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}
-        >
-          <Sliders size={11} /> {contextPaneOpen ? 'Context' : 'Context'}
-        </button>
+          <button
+            type="button"
+            title={contextPaneOpen ? 'Close context pane' : 'Open context pane'}
+            onClick={() => setContextPaneOpen(v => !v)}
+            className="ac-btn"
+            style={contextPaneOpen ? { borderColor: 'var(--pcms-accent)', color: 'var(--pcms-accent)', background: 'color-mix(in srgb, var(--pcms-accent, #6366f1) 10%, transparent)' } : undefined}
+          >
+            <Sliders size={11} /> Context
+          </button>
+        </div>
       </div>
 
       {/* ══ 3-ZONE WORKSPACE ═════════════════════════════════════════════ */}
@@ -3003,7 +3045,7 @@ export default function SettingsPanel({ isMobileView = false }) {
         {/* ── ZONE 2: Content Zone ─────────────────────────────────────── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflowY: 'auto' }}>
 
-          {/* Section Hero Header */}
+          {/* Section Header (compact hairline bar) */}
           {(() => {
             const tabMeta = TABS.find(t => t.id === activeTab) || SETTING_GROUPS.flatMap(g => g.items).find(t => t.id === activeTab);
             const tabColor = tabMeta?.color || 'var(--pcms-accent)';
@@ -3011,39 +3053,30 @@ export default function SettingsPanel({ isMobileView = false }) {
             const groupName = SETTING_GROUPS.find(g => g.items.some(i => i.id === activeTab))?.groupLabel || 'Settings';
             return (
               <div style={{
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12,
-                padding: '14px 18px', borderRadius: 12,
-                background: `linear-gradient(135deg, ${tabColor}0e, rgba(0,0,0,0))`,
-                border: `1px solid ${tabColor}22`,
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10,
+                padding: '9px 14px', borderRadius: 10,
+                background: 'var(--pcms-panel)',
+                border: '1px solid var(--pcms-line)',
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div style={{
-                    width: 44, height: 44, borderRadius: 12, flexShrink: 0,
-                    background: `${tabColor}1e`, border: `1.5px solid ${tabColor}45`,
-                    color: tabColor, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    boxShadow: `0 0 18px ${tabColor}18`,
-                  }}>
-                    <TabIcon size={20} />
-                  </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
-                      <span style={{ fontSize: 10, color: 'var(--pcms-muted-2)', fontWeight: 500 }}>Settings</span>
-                      <ChevronRight size={10} style={{ color: 'var(--pcms-muted-2)' }} />
-                      <span style={{ fontSize: 10, color: 'var(--pcms-muted)', fontWeight: 500 }}>{groupName}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <TabIcon size={16} color={tabColor} style={{ flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <h3 style={{ margin: 0, fontSize: 13.5, fontWeight: 700, color: 'var(--pcms-text)', fontFamily: "'Space Grotesk', sans-serif", letterSpacing: '-0.01em' }}>
+                        {tabMeta?.label}
+                      </h3>
+                      <span style={{ fontSize: 10, color: 'var(--pcms-muted-2)', fontWeight: 500 }}>· {groupName}</span>
                     </div>
-                    <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--pcms-text)', fontFamily: "'Space Grotesk', sans-serif", letterSpacing: '-0.01em' }}>
-                      {tabMeta?.label}
-                    </h3>
-                    <p style={{ margin: '2px 0 0', fontSize: 11.5, color: 'var(--pcms-muted)' }}>{tabMeta?.desc}</p>
+                    <p style={{ margin: '1px 0 0', fontSize: 11, color: 'var(--pcms-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tabMeta?.desc}</p>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   {activeTab === 'security' && <Pill color={securityScanResults?.gradeColor || '#10B981'}><CheckCircle2 size={10} /> Grade {securityScanResults?.grade || '…'} ({securityScanResults?.score ?? '—'}/100)</Pill>}
                   {activeTab === 'webhooks_api' && <Pill color="#8B5CF6"><Key size={10} /> AES-256 Vault</Pill>}
                   {activeTab === 'toggles' && <Pill color="#6366F1"><Layers size={10} /> {activeFeatureCount} active</Pill>}
                   {activeTab === 'audit' && <Pill color="#64748B"><Terminal size={10} /> {auditLogs.length} events</Pill>}
-                  <span style={{ fontSize: 10, color: 'var(--pcms-muted-2)', fontFamily: 'monospace', padding: '3px 8px', borderRadius: 5, background: 'var(--pcms-panel)', border: '1px solid var(--pcms-line)' }}>
+                  <span className="ac-mono" style={{ fontSize: 10, color: 'var(--pcms-muted-2)', padding: '2px 7px', borderRadius: 5, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)' }}>
                     /{activeTab}
                   </span>
                 </div>

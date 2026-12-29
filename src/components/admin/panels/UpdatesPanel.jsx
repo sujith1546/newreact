@@ -70,14 +70,15 @@ export default function UpdatesPanel() {
     try {
       const { data, error } = await supabase.from('updates').select('*').order('created_at', { ascending: false });
       if (!error && data) remoteList = data;
-    } catch {}
+    } catch { }
 
-    const combined = [...localItems];
-    remoteList.forEach(r => {
-      if (!combined.some(c => String(c.id) === String(r.id))) {
-        combined.push(r);
-      }
-    });
+    // Remote Supabase rows take precedence over stale localStorage copies
+    const mergedMap = new Map();
+    localItems.forEach(item => mergedMap.set(String(item.id), item));
+    remoteList.forEach(item => mergedMap.set(String(item.id), item));
+    const combined = Array.from(mergedMap.values()).sort(
+      (a, b) => new Date(b.created_at || b.date || 0) - new Date(a.created_at || a.date || 0)
+    );
 
     setUpdates(combined);
     setLoading(false);
@@ -86,29 +87,38 @@ export default function UpdatesPanel() {
   const deleteUpdate = async (id, title) => {
     if (!window.confirm(`Delete "${title || 'Release'}"? This cannot be undone.`)) return;
 
+    let remoteErr = null;
     try {
-      await supabase.from('updates').delete().eq('id', id);
-    } catch {}
+      const { error } = await supabase.from('updates').delete().eq('id', id);
+      if (error) remoteErr = error;
+    } catch (e) { remoteErr = e; }
 
     const nextList = updates.filter(u => String(u.id) !== String(id));
     setUpdates(nextList);
     setLocalUpdates(nextList);
     notifyDataMutation('updates', 'DELETE', { id, title });
-    showToast(`Deleted successfully`, 'error');
+    showToast(remoteErr ? `Removed locally (DB sync warning: ${remoteErr.message})` : 'Deleted successfully', remoteErr ? 'error' : 'error');
   };
 
   const togglePublished = async (update) => {
     const nextVal = !update.published;
+    let remoteErr = null;
+    try {
+      const { error } = await supabase.from('updates').update({ published: nextVal }).eq('id', update.id);
+      if (error) remoteErr = error;
+    } catch (e) { remoteErr = e; }
+
     const nextList = updates.map(u => String(u.id) === String(update.id) ? { ...u, published: nextVal } : u);
     setUpdates(nextList);
     setLocalUpdates(nextList);
     notifyDataMutation('updates', 'UPDATE', { ...update, published: nextVal });
 
-    try {
-      await supabase.from('updates').update({ published: nextVal }).eq('id', update.id);
-    } catch {}
-
-    showToast(nextVal ? 'Release published live' : 'Release saved to draft mode');
+    showToast(
+      remoteErr
+        ? `Updated locally (DB sync warning: ${remoteErr.message})`
+        : nextVal ? 'Release published live' : 'Release saved to draft mode',
+      remoteErr ? 'error' : 'success'
+    );
   };
 
   const openModal = (update = null) => {
@@ -148,9 +158,9 @@ export default function UpdatesPanel() {
       const items = (auditLogs && auditLogs.length > 0)
         ? auditLogs.map(l => `[${l.action?.includes('INSERT') ? 'Feature' : 'Improvement'}] ${(l.entity_type || 'System').replace(/_/g, ' ').toUpperCase()}: ${(l.action || '').replace(/_/g, ' ')}`)
         : [
-            '[Feature] Core modular system updates & performance optimizations.',
-            '[Sync] Database state synchronized with live portfolio tables.'
-          ];
+          '[Feature] Core modular system updates & performance optimizations.',
+          '[Sync] Database state synchronized with live portfolio tables.'
+        ];
 
       setEditingUpdate(null);
       setFormData({
@@ -180,8 +190,7 @@ export default function UpdatesPanel() {
     if (!formData.title.trim()) { showToast('Release title is required', 'error'); return; }
     setSaving(true);
 
-    const payload = {
-      id: editingUpdate ? editingUpdate.id : 'up_' + Date.now(),
+    const dbFields = {
       version: formData.version || 'v1.0.0',
       label: formData.title.trim(),
       title: formData.title.trim(),
@@ -191,29 +200,29 @@ export default function UpdatesPanel() {
       description: formData.description || '',
       date: formData.date || new Date().toISOString().split('T')[0],
       items: formData.items.filter(i => i.trim()),
-      created_at: editingUpdate?.created_at || new Date().toISOString()
     };
 
-    // Try Supabase sync
+    const payload = {
+      id: editingUpdate ? editingUpdate.id : 'up_' + Date.now(),
+      ...dbFields,
+      created_at: editingUpdate?.created_at || new Date().toISOString(),
+    };
+
+    // Sync to Supabase without sending immutable PK/created_at in UPDATE body
+    let remoteErr = null;
     try {
       if (editingUpdate) {
-        const { data, error } = await supabase.from('updates').update(payload).eq('id', editingUpdate.id).select().single();
-        if (!error && data) payload.id = data.id;
+        const { data, error } = await supabase.from('updates').update(dbFields).eq('id', editingUpdate.id).select().single();
+        if (error) remoteErr = error;
+        else if (data) payload.id = data.id;
       } else {
-        const { data, error } = await supabase.from('updates').insert([{
-          version: payload.version,
-          label: payload.label,
-          title: payload.title,
-          category: payload.category,
-          impact: payload.impact,
-          published: payload.published,
-          description: payload.description,
-          date: payload.date,
-          items: payload.items
-        }]).select().single();
-        if (!error && data) payload.id = data.id;
+        const { data, error } = await supabase.from('updates').insert([dbFields]).select().single();
+        if (error) remoteErr = error;
+        else if (data) payload.id = data.id;
       }
-    } catch {}
+    } catch (e) {
+      remoteErr = e;
+    }
 
     let nextList;
     if (editingUpdate) {
@@ -225,7 +234,11 @@ export default function UpdatesPanel() {
     setUpdates(nextList);
     setLocalUpdates(nextList);
     notifyDataMutation('updates', editingUpdate ? 'UPDATE' : 'INSERT', payload);
-    showToast(editingUpdate ? 'Release updated successfully' : 'Release published successfully');
+    if (remoteErr) {
+      showToast(`Saved locally only (DB error: ${remoteErr.message})`, 'error');
+    } else {
+      showToast(editingUpdate ? 'Release updated successfully' : 'Release published successfully');
+    }
     closeModal();
     setSaving(false);
   };
@@ -277,55 +290,38 @@ export default function UpdatesPanel() {
       )}
 
       <PanelCard title="Release Changelog" action={{ label: 'New Release', icon: 'ti-plus', onClick: () => openModal() }}>
-        {/* Stats bar */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', borderBottom: '1px solid var(--pcms-line)' }}>
+        {/* Compact stats strip */}
+        <div className="ac-kpis" style={{ border: 'none', borderBottom: '1px solid var(--pcms-line)', borderRadius: 0 }}>
           {[
-            { label: 'Total Releases', val: updates.length, color: '#6366F1' },
+            { label: 'Total Releases', val: updates.length },
             { label: 'Published', val: updates.filter(u => u.published !== false).length, color: '#10B981' },
-            { label: 'Total Changes', val: updates.reduce((a, u) => a + (u.items?.length || 0), 0), color: '#3B82F6' },
-            { label: 'User Reactions', val: totalReactionsCount, color: '#EC4899' },
+            { label: 'Changes', val: updates.reduce((a, u) => a + (u.items?.length || 0), 0) },
+            { label: 'Reactions', val: totalReactionsCount },
           ].map(s => (
-            <div key={s.label} style={{ padding: '14px 18px', borderRight: '1px solid var(--pcms-line)' }}>
-              <p style={{ margin: 0, fontSize: 10, color: 'var(--pcms-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{s.label}</p>
-              <p style={{ margin: '3px 0 0', fontSize: 19, fontWeight: 800, color: s.color }}>{s.val}</p>
+            <div key={s.label} className="ac-kpi">
+              <span className="ac-kpi-label">{s.label}</span>
+              <span className="ac-kpi-val" style={{ fontSize: 19, color: s.color }}>{s.val}</span>
             </div>
           ))}
         </div>
 
-        {/* Search toolbar & Auto-Synthesize Action */}
-        <div style={{ padding: '12px 18px', borderBottom: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1, minWidth: 260 }}>
+        {/* Compact Search toolbar & Auto-Synthesize Action */}
+        <div className="ac-bar" style={{ padding: '10px 14px', borderBottom: '1px solid var(--pcms-line)' }}>
+          <div className="ac-bar-left" style={{ flex: 1 }}>
             <input
               type="text"
-              style={inputStyle}
-              placeholder="Search by version, title, or change bullet..."
+              className="ac-search"
+              placeholder="Search version, title, or bullet…"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
+              style={{ maxWidth: 280, paddingLeft: 10 }}
             />
-            <span style={{ fontSize: 11.5, color: 'var(--pcms-muted)', whiteSpace: 'nowrap' }}>{filteredUpdates.length} / {updates.length} entries</span>
+            <span className="ac-pill ac-mono">{filteredUpdates.length} / {updates.length}</span>
           </div>
 
-          <button
-            type="button"
-            onClick={autoGenerateFromRecentActivity}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 14px',
-              borderRadius: 8,
-              background: 'rgba(59, 130, 246, 0.12)',
-              border: '1px solid rgba(59, 130, 246, 0.3)',
-              color: 'var(--primary-blue, #3b82f6)',
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <Zap size={13} />
-            <span>✨ Auto-Synthesize Release</span>
+          <button type="button" onClick={autoGenerateFromRecentActivity} className="ac-btn">
+            <Zap size={12.5} color="var(--pcms-accent, #6366f1)" />
+            <span>Auto-Synthesize</span>
           </button>
         </div>
 

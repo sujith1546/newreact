@@ -91,12 +91,15 @@ export default function ExperiencePanel() {
 
     setSaving(true);
     const payload = {
-      ...formData,
-      end_date: formData.is_current ? null : formData.end_date,
-      display_order: parseInt(formData.display_order) || 0,
-      description_bullets: formData.description_bullets.filter(b => b.trim()),
+      role: formData.role.trim(),
+      company: formData.company.trim(),
+      start_date: formData.start_date.trim(),
+      end_date: formData.is_current ? null : (formData.end_date?.trim() || null),
+      logo_url: formData.logo_url?.trim() || null,
+      is_education: Boolean(formData.is_education),
+      display_order: parseInt(formData.display_order, 10) || 0,
+      description_bullets: (formData.description_bullets || []).filter(b => b && b.trim()),
     };
-    delete payload.is_current; 
 
     if (editingExp) {
       const { data, error } = await supabase.from('experience').update(payload).eq('id', editingExp.id).select().single();
@@ -105,7 +108,7 @@ export default function ExperiencePanel() {
         notifyDataMutation('experience', 'UPDATE', data);
         showToast('Experience updated successfully');
         closeModal();
-      } else showToast('Failed to save', 'error');
+      } else showToast(error?.message || 'Failed to save', 'error');
     } else {
       const { data, error } = await supabase.from('experience').insert([payload]).select().single();
       if (!error && data) {
@@ -113,7 +116,7 @@ export default function ExperiencePanel() {
         notifyDataMutation('experience', 'INSERT', data);
         showToast('Experience added successfully');
         closeModal();
-      } else showToast('Failed to create', 'error');
+      } else showToast(error?.message || 'Failed to create', 'error');
     }
     setSaving(false);
   };
@@ -134,65 +137,65 @@ export default function ExperiencePanel() {
   const inputStyle = { ...styles.input, background: 'var(--pcms-panel)' };
 
   return (
-    <>
+    <div className="ac-page">
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 9999, background: toast.type === 'error' ? '#ef4444' : '#10b981', color: '#fff', padding: '12px 20px', borderRadius: 10, fontSize: 13, fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }}>
+        <div style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 9999, background: toast.type === 'error' ? '#ef4444' : '#10b981', color: '#fff', padding: '8px 14px', borderRadius: 8, fontSize: 12, fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,0.25)' }}>
           {toast.msg}
         </div>
       )}
 
-      <PanelCard title="Experience Timeline" action={{ label: "Add Experience", icon: "ti-plus", onClick: () => openModal() }}>
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <p className="ac-desc">Work history &amp; timeline order</p>
+          <span className="ac-pill ac-mono">{experiences.length} entries</span>
+        </div>
+        <div className="ac-bar-right">
+          <button type="button" className="ac-btn is-primary" onClick={() => openModal()}>
+            <Plus size={12.5} /> Add Experience
+          </button>
+        </div>
+      </div>
+
+      <section className="ac-card">
         {experiences.length === 0 ? (
-          <EmptyState icon="ti-id-badge" title="No experience entries" description="Click '+ Add Experience' to log your work history." />
+          <EmptyState icon="ti-id-badge" title="No experience entries" description="Click 'Add Experience' to log your work history." />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={{ ...styles.th, width: '60px' }}>Logo</th>
-                  <th style={styles.th}>Role & Company</th>
-                  <th style={styles.th}>Dates</th>
-                  <th style={styles.th}>Order</th>
-                  <th style={{ ...styles.th, textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {experiences.map((exp, i) => (
-                  <tr key={exp.id} style={{ background: i % 2 === 0 ? 'transparent' : 'var(--pcms-panel-2)' }}>
-                    <td style={styles.td}>
-                      <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                        {exp.logo_url ? <img src={exp.logo_url} alt="logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={(e) => { e.target.style.display='none'; e.target.parentElement.innerHTML = '<i class="ti ti-briefcase" style="color:var(--pcms-muted); font-size: 18px;"></i>'; }} /> : <Briefcase size={18} color="var(--pcms-muted)" />}
+          <div style={{ padding: '4px 14px' }}>
+            {experiences.map((exp) => {
+              const tenure = calculateTenure(exp.start_date, exp.end_date, !exp.end_date);
+              return (
+                <div key={exp.id} className="ac-row" style={{ padding: '10px 0' }}>
+                  <div className="ac-row-main" style={{ gap: 10 }}>
+                    <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
+                      {exp.logo_url ? <img src={exp.logo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <Briefcase size={15} color="var(--pcms-muted)" />}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--pcms-text)' }}>{exp.role}</span>
+                        {exp.is_education && <span className="ac-pill is-accent" style={{ height: 18, fontSize: 9.5 }}>Edu</span>}
                       </div>
-                    </td>
-                    <td style={styles.td}>
-                      <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--pcms-text)' }}>{exp.role}</div>
-                      <div style={{ fontSize: 12, color: 'var(--pcms-muted)', display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-                        {exp.company}
-                        {exp.is_education && <span style={{ padding: '2px 6px', borderRadius: 4, background: 'var(--pcms-accent-dim)', color: 'var(--pcms-accent)', fontSize: 10, fontWeight: 700, textTransform: 'uppercase' }}>Edu</span>}
+                      <div style={{ fontSize: 11.5, color: 'var(--pcms-muted)', marginTop: 1 }}>{exp.company}</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                    <div style={{ textAlign: 'right' }}>
+                      <div className="ac-mono" style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>
+                        {exp.start_date} → {exp.end_date ? exp.end_date : <span style={{ color: '#10B981', fontWeight: 600 }}>Present</span>}
                       </div>
-                    </td>
-                    <td style={{ ...styles.td, color: 'var(--pcms-muted)', fontSize: 12 }}>
-                      <div>{exp.start_date} <span style={{ color: 'var(--pcms-muted)' }}>→</span> {exp.end_date ? exp.end_date : <span style={{ color: '#10B981', fontWeight: 600 }}>Present</span>}</div>
-                      {calculateTenure(exp.start_date, exp.end_date, !exp.end_date) && (
-                        <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--pcms-accent)', background: 'var(--pcms-accent-dim)', padding: '1px 6px', borderRadius: 4, display: 'inline-block', marginTop: 3 }}>
-                          ⏱️ {calculateTenure(exp.start_date, exp.end_date, !exp.end_date)}
-                        </span>
-                      )}
-                    </td>
-                    <td style={{ ...styles.td, color: 'var(--pcms-muted)' }}>{exp.display_order}</td>
-                    <td style={{ ...styles.td, textAlign: 'right' }}>
-                      <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
-                        <button onClick={() => openModal(exp)} className="pcms-icon-btn edit" title="Edit"><Edit3 size={14} /></button>
-                        <button onClick={() => handleDelete(exp.id, exp.role)} className="pcms-icon-btn danger" title="Delete"><Trash2 size={14} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      {tenure && <span className="ac-mono" style={{ fontSize: 10, color: 'var(--pcms-muted-2)' }}>{tenure}</span>}
+                    </div>
+                    <span className="ac-pill ac-mono" style={{ height: 20, fontSize: 10 }}>#{exp.display_order}</span>
+                    <div style={{ display: 'flex', gap: 2 }}>
+                      <button type="button" onClick={() => openModal(exp)} className="ac-icon-btn" style={{ width: 26, height: 26, border: 'none', background: 'transparent' }} title="Edit"><Edit3 size={13} /></button>
+                      <button type="button" onClick={() => handleDelete(exp.id, exp.role)} className="ac-icon-btn is-danger" style={{ width: 26, height: 26, border: 'none', background: 'transparent' }} title="Delete"><Trash2 size={13} /></button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
-      </PanelCard>
+      </section>
 
       {isModalOpen && (
         <div style={modalOverlay} onClick={closeModal}>
@@ -291,7 +294,7 @@ export default function ExperiencePanel() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

@@ -19,25 +19,26 @@ import AdminCommandPalette from '../shared/AdminCommandPalette';
 
 const TAB_TO_CATEGORY = {
   home: 'home',
-  analytics: 'home',
   messages: 'inbox',
-  chats: 'inbox',
   crm: 'inbox',
-  notifications: 'inbox',
+  chats: 'inbox',
+  copilot: 'inbox',
+  notifications: 'system',
   projects: 'content',
-  copilot: 'content',
   updates: 'content',
   skills: 'content',
   experience: 'content',
   education: 'content',
   certifications: 'content',
+  moments: 'content',
+  theme: 'content',
+  theme_studio: 'content',
   preview: 'content',
-  theme: 'system',
-  theme_studio: 'system',
-  health: 'system',
   settings: 'system',
   auth_security: 'system',
   diagnostics: 'system',
+  analytics: 'system',
+  health: 'system',
 };
 
 const SPEED_DIAL_ACTIONS = [
@@ -139,7 +140,7 @@ export default function MobileShell() {
         // Push to notification log
         setNotifications((prev) => [{
           id: Date.now(),
-          icon: '🔄',
+          kind: 'sync',
           label: `${label} was updated`,
           time: Date.now(),
           route: null,
@@ -297,9 +298,9 @@ export default function MobileShell() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '12px 16px',
-        background: 'var(--bg-primary, #0f1115)',
-        borderBottom: '1px solid var(--border-color, rgba(255,255,255,0.1))',
+        padding: '10px 14px',
+        background: 'var(--pcms-panel)',
+        borderBottom: '1px solid var(--pcms-line)',
         position: 'relative',
         zIndex: 100,
         flexShrink: 0,
@@ -307,20 +308,20 @@ export default function MobileShell() {
         width: '100%',
       }}>
         {/* Left: Subtitle & Greeting */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
           <div style={{
-            fontSize: 10,
+            fontSize: 9.5,
             fontWeight: 600,
             textTransform: 'uppercase',
             letterSpacing: '0.06em',
-            color: 'var(--text-muted, #94a3b8)',
+            color: 'var(--pcms-muted)',
           }}>
             {getDateStr()}
           </div>
           <div style={{
-            fontSize: 15,
+            fontSize: 14.5,
             fontWeight: 700,
-            color: 'var(--text-primary, #ffffff)',
+            color: 'var(--pcms-text)',
             lineHeight: 1.25,
             letterSpacing: '-0.02em',
             overflow: 'hidden',
@@ -331,69 +332,58 @@ export default function MobileShell() {
           </div>
         </div>
 
-        {/* Right: Telemetry Pill, Notification Bell, Avatar Menu */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        {/* Right: Telemetry Pill, Search, Bell, Avatar */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
           {/* Realtime Live Latency Pill */}
           <motion.button
             whileTap={{ scale: 0.94 }}
             onClick={handleIntelligentRefresh}
             type="button"
-            title="Sync & Diagnostics"
+            title="Sync database"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 5,
-              padding: '4px 9px',
-              borderRadius: 20,
-              background: 'var(--bg-secondary, rgba(255,255,255,0.06))',
-              border: '1px solid var(--border-color, rgba(255,255,255,0.12))',
-              color: 'var(--text-secondary, #cbd5e1)',
-              fontSize: 11,
+              height: 28,
+              padding: '0 8px',
+              borderRadius: 999,
+              background: 'var(--pcms-panel-2)',
+              border: '1px solid var(--pcms-line)',
+              color: 'var(--pcms-muted)',
+              fontSize: 10.5,
               fontWeight: 600,
               cursor: 'pointer',
+              fontFamily: 'inherit',
             }}
           >
             <span style={{
               width: 6,
               height: 6,
               borderRadius: '50%',
-              background: '#10b981',
-              boxShadow: '0 0 6px #10b981',
+              background: stats.dbLatencyMs != null && stats.dbLatencyMs > 1200 ? '#f59e0b' : '#10b981',
             }} />
-            <span style={{ fontFeatureSettings: '"tnum"' }}>18ms</span>
-            {stats.unreadMessages > 0 && (
-              <span style={{
-                background: '#ef4444',
-                color: '#ffffff',
-                fontSize: 9,
-                fontWeight: 800,
-                padding: '1px 5px',
-                borderRadius: 8,
-                marginLeft: 2,
-              }}>
-                {stats.unreadMessages}
-              </span>
-            )}
+            <span style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--pcms-text)' }}>
+              {stats.dbLatencyMs != null ? `${stats.dbLatencyMs}ms` : 'Live'}
+            </span>
           </motion.button>
 
           {/* Quick Search Command Palette Trigger */}
           <motion.button
-            whileTap={{ scale: 0.88 }}
+            whileTap={{ scale: 0.9 }}
             onClick={() => { haptic.light(); setIsCommandPaletteOpen(true); }}
             aria-label="Quick Search (Command Palette)"
             style={{
               position: 'relative',
-              width: 34,
-              height: 34,
-              borderRadius: '50%',
-              background: 'var(--bg-secondary, rgba(255,255,255,0.06))',
-              border: '1px solid var(--border-color, rgba(255,255,255,0.12))',
+              width: 32,
+              height: 32,
+              borderRadius: 9,
+              background: 'var(--pcms-panel-2)',
+              border: '1px solid var(--pcms-line)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: 'var(--text-secondary, #cbd5e1)',
-              transition: 'background 0.15s, border-color 0.15s',
+              color: 'var(--pcms-text)',
             }}
           >
             <Search size={14} />
@@ -401,37 +391,36 @@ export default function MobileShell() {
 
           {/* Notification Bell */}
           <motion.button
-            whileTap={{ scale: 0.88 }}
+            whileTap={{ scale: 0.9 }}
             onClick={() => { haptic.light(); setNotifRead(true); setIsNotifOpen(v => !v); }}
             aria-label="Notification centre"
             style={{
               position: 'relative',
-              width: 34,
-              height: 34,
-              borderRadius: '50%',
-              background: 'var(--bg-secondary, rgba(255,255,255,0.06))',
-              border: '1px solid var(--border-color, rgba(255,255,255,0.12))',
+              width: 32,
+              height: 32,
+              borderRadius: 9,
+              background: 'var(--pcms-panel-2)',
+              border: '1px solid var(--pcms-line)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: 'var(--text-secondary, #cbd5e1)',
-              transition: 'background 0.15s, border-color 0.15s',
+              color: 'var(--pcms-text)',
             }}
           >
             <Bell size={14} />
-            {!notifRead && notifications.length > 0 && (
+            {(!notifRead && notifications.length > 0) || stats.unreadMessages > 0 ? (
               <span style={{
                 position: 'absolute',
-                top: 3,
-                right: 3,
-                width: 7,
-                height: 7,
+                top: 5,
+                right: 5,
+                width: 6,
+                height: 6,
                 borderRadius: '50%',
                 background: '#ef4444',
-                border: '1.5px solid var(--bg-primary, #0f1115)',
+                border: '1.5px solid var(--pcms-panel-2)',
               }} />
-            )}
+            ) : null}
           </motion.button>
 
           {/* User Profile Avatar with dropdown */}
@@ -441,19 +430,19 @@ export default function MobileShell() {
               onClick={() => setIsAvatarMenuOpen(v => !v)}
               aria-label="Account menu"
               style={{
-                width: 34,
-                height: 34,
-                borderRadius: '50%',
-                background: 'linear-gradient(135deg, var(--primary-blue, #3b82f6), #6366f1)',
-                border: '1.5px solid var(--border-color, rgba(255,255,255,0.2))',
-                color: '#ffffff',
-                fontSize: 12,
+                width: 32,
+                height: 32,
+                borderRadius: 9,
+                background: 'var(--pcms-text)',
+                border: '1px solid var(--pcms-line)',
+                color: 'var(--pcms-bg)',
+                fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 2px 8px rgba(59, 130, 246, 0.25)',
+                fontFamily: 'inherit',
               }}
             >
               {initials}
@@ -462,26 +451,26 @@ export default function MobileShell() {
             <AnimatePresence>
               {isAvatarMenuOpen && (
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.94, y: -4 }}
+                  initial={{ opacity: 0, scale: 0.95, y: -4 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.94, y: -4 }}
-                  transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                  exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                  transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
                   style={{
                     position: 'absolute',
-                    top: 42,
+                    top: 38,
                     right: 0,
-                    width: 210,
-                    background: 'var(--bg-secondary, #18191d)',
-                    border: '1px solid var(--border-color, rgba(255,255,255,0.12))',
-                    borderRadius: 14,
-                    boxShadow: '0 16px 36px rgba(0,0,0,0.35)',
+                    width: 212,
+                    background: 'var(--pcms-panel)',
+                    border: '1px solid var(--pcms-line)',
+                    borderRadius: 12,
+                    boxShadow: '0 14px 32px rgba(0,0,0,0.22)',
                     overflow: 'hidden',
                     zIndex: 9500,
                   }}
                 >
-                  <div style={{ padding: '12px 14px 10px', borderBottom: '1px solid var(--border-color, rgba(255,255,255,0.08))' }}>
-                    <div style={{ fontSize: 10, color: 'var(--text-muted)', fontWeight: 500, marginBottom: 2 }}>Signed in as</div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--pcms-line)' }}>
+                    <div style={{ fontSize: 10, color: 'var(--pcms-muted)', fontWeight: 500, marginBottom: 1 }}>Signed in as</div>
+                    <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--pcms-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {user?.email || 'admin@portfolio.com'}
                     </div>
                   </div>
@@ -489,13 +478,14 @@ export default function MobileShell() {
                     type="button"
                     onClick={() => { toggleTheme(); setIsAvatarMenuOpen(false); }}
                     style={{
-                      width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                      padding: '10px 14px', background: 'transparent', border: 'none',
-                      color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 500,
-                      cursor: 'pointer', textAlign: 'left',
+                      width: '100%', display: 'flex', alignItems: 'center', gap: 9,
+                      padding: '9px 12px', background: 'transparent', border: 'none',
+                      borderBottom: '1px solid var(--pcms-line)',
+                      color: 'var(--pcms-text)', fontSize: 12, fontWeight: 500,
+                      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
                     }}
                   >
-                    {theme === 'dark' ? <Sun size={15} color="#f59e0b" /> : <Moon size={15} color="#3b82f6" />}
+                    {theme === 'dark' ? <Sun size={14} color="#f59e0b" /> : <Moon size={14} color="#3b82f6" />}
                     <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
                   </button>
                   <button
@@ -505,39 +495,41 @@ export default function MobileShell() {
                       window.dispatchEvent(new CustomEvent('pcms_set_device_mode', { detail: { mode: 'desktop' } }));
                     }}
                     style={{
-                      width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                      padding: '10px 14px', background: 'transparent', border: 'none',
-                      color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 500,
-                      cursor: 'pointer', textAlign: 'left',
+                      width: '100%', display: 'flex', alignItems: 'center', gap: 9,
+                      padding: '9px 12px', background: 'transparent', border: 'none',
+                      borderBottom: '1px solid var(--pcms-line)',
+                      color: 'var(--pcms-text)', fontSize: 12, fontWeight: 500,
+                      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
                     }}
                   >
-                    <Monitor size={15} color="var(--primary-blue, #3b82f6)" />
+                    <Monitor size={14} color="var(--pcms-muted)" />
                     <span>Switch to Desktop View</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => { setIsAvatarMenuOpen(false); lockSession('manual'); }}
                     style={{
-                      width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                      padding: '10px 14px', background: 'transparent', border: 'none',
-                      color: 'var(--text-primary)', fontSize: 12.5, fontWeight: 500,
-                      cursor: 'pointer', textAlign: 'left',
+                      width: '100%', display: 'flex', alignItems: 'center', gap: 9,
+                      padding: '9px 12px', background: 'transparent', border: 'none',
+                      borderBottom: '1px solid var(--pcms-line)',
+                      color: 'var(--pcms-text)', fontSize: 12, fontWeight: 500,
+                      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
                     }}
                   >
-                    <ShieldCheck size={15} color="var(--primary-blue, #3b82f6)" />
+                    <ShieldCheck size={14} color="var(--pcms-muted)" />
                     <span>Lock Screen</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleLogout}
                     style={{
-                      width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                      padding: '10px 14px 12px', background: 'transparent', border: 'none',
-                      color: '#ef4444', fontSize: 12.5, fontWeight: 600,
-                      cursor: 'pointer', textAlign: 'left',
+                      width: '100%', display: 'flex', alignItems: 'center', gap: 9,
+                      padding: '9px 12px', background: 'transparent', border: 'none',
+                      color: '#ef4444', fontSize: 12, fontWeight: 600,
+                      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
                     }}
                   >
-                    <LogOut size={15} color="#ef4444" />
+                    <LogOut size={14} color="#ef4444" />
                     <span>Log Out</span>
                   </button>
                 </motion.div>
@@ -557,7 +549,7 @@ export default function MobileShell() {
               exit={{ opacity: 0 }}
               onClick={() => setIsNotifOpen(false)}
               style={{
-                position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+                position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.48)',
                 backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', zIndex: 10100,
               }}
             />
@@ -565,72 +557,108 @@ export default function MobileShell() {
               initial={{ y: '100%', opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: '100%', opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 350, damping: 32 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
               style={{
                 position: 'fixed', bottom: 0, left: 0, right: 0,
                 borderRadius: '20px 20px 0 0',
-                background: 'var(--bg-secondary, #18191d)',
-                border: '1px solid var(--border-color, rgba(255,255,255,0.12))',
+                background: 'var(--pcms-panel)',
+                border: '1px solid var(--pcms-line)',
                 borderBottom: 'none',
-                zIndex: 10101, padding: '12px 16px 36px',
+                zIndex: 10101, padding: '10px 14px calc(28px + env(safe-area-inset-bottom, 0px))',
                 maxHeight: '72vh', overflowY: 'auto',
-                boxShadow: '0 -10px 30px rgba(0,0,0,0.4)',
+                boxShadow: '0 -10px 30px rgba(0,0,0,0.22)',
               }}
             >
               {/* Drag Handle */}
-              <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--border-strong, rgba(255,255,255,0.2))', margin: '0 auto 12px' }} />
-              
+              <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--pcms-line)', margin: '0 auto 12px' }} />
+
               {/* Header */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Bell size={15} style={{ color: 'var(--primary-blue, #3b82f6)' }} />
-                  <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Notifications</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <Bell size={14} style={{ color: 'var(--pcms-text)' }} />
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--pcms-text)' }}>Notifications</span>
                   {notifications.length > 0 && (
-                    <span style={{ fontSize: 10, fontWeight: 800, background: '#ef4444', color: '#fff', padding: '1px 6px', borderRadius: 8 }}>
-                      {notifications.length}
-                    </span>
+                    <span className="am-badge-count">{notifications.length}</span>
                   )}
                 </div>
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setNotifications([]); setNotifRead(true); }}
+                    style={{ background: 'transparent', border: 'none', fontSize: 11, fontWeight: 600, color: 'var(--pcms-muted)', cursor: 'pointer', fontFamily: 'inherit' }}
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              {stats.unreadMessages > 0 && (
                 <button
                   type="button"
-                  onClick={() => { setNotifications([]); setNotifRead(true); }}
-                  style={{ background: 'transparent', border: 'none', fontSize: 11, fontWeight: 600, color: 'var(--primary-blue, #3b82f6)', cursor: 'pointer' }}
+                  onClick={() => { setIsNotifOpen(false); navigate('/admin/dashboard/messages'); }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '9px 11px',
+                    marginBottom: 10,
+                    borderRadius: 10,
+                    background: 'rgba(239, 68, 68, 0.08)',
+                    border: '1px solid rgba(239, 68, 68, 0.25)',
+                    color: 'var(--pcms-text)',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                  }}
                 >
-                  Clear all
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <MessageSquare size={13} color="#ef4444" />
+                    <span>{stats.unreadMessages} unread {stats.unreadMessages === 1 ? 'inquiry' : 'inquiries'}</span>
+                  </span>
+                  <span style={{ fontSize: 11, color: '#ef4444' }}>Open →</span>
                 </button>
-              </div>
+              )}
 
               {/* Notification list */}
               {notifications.length === 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 0', gap: 6 }}>
-                  <div style={{ fontSize: 28 }}>🔔</div>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>All caught up!</span>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)', opacity: 0.8 }}>Database events synchronize here in real time</span>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '22px 0', gap: 6 }}>
+                  <Bell size={24} color="var(--pcms-muted)" />
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--pcms-text)' }}>All caught up</span>
+                  <span style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>Realtime table events appear here.</span>
                 </div>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  borderRadius: 10,
+                  border: '1px solid var(--pcms-line)',
+                  background: 'var(--pcms-panel-2)',
+                  overflow: 'hidden',
+                }}>
                   {notifications.map((notif, i) => {
                     const secs = Math.floor((Date.now() - notif.time) / 1000);
                     const timeStr = secs < 60 ? 'Just now' : secs < 3600 ? `${Math.floor(secs / 60)}m ago` : `${Math.floor(secs / 3600)}h ago`;
                     return (
                       <motion.div
                         key={notif.id}
-                        initial={{ opacity: 0, x: -8 }}
+                        initial={{ opacity: 0, x: -6 }}
                         animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.03 }}
+                        transition={{ delay: i * 0.025 }}
                         style={{
-                          display: 'flex', alignItems: 'center', gap: 10,
-                          padding: '10px 12px', borderRadius: 12,
-                          background: 'var(--bg-primary, rgba(255,255,255,0.03))',
-                          border: '1px solid var(--border-color, rgba(255,255,255,0.08))',
+                          display: 'flex', alignItems: 'center', gap: 9,
+                          padding: '9px 11px',
+                          borderBottom: i === notifications.length - 1 ? 'none' : '1px solid var(--pcms-line)',
                         }}
                       >
-                        <div style={{ fontSize: 16, flexShrink: 0 }}>{notif.icon}</div>
+                        <RefreshCw size={12.5} color="var(--pcms-muted)" style={{ flexShrink: 0 }} />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--pcms-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {notif.label}
                           </div>
-                          <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 2 }}>{timeStr}</div>
+                          <div style={{ fontSize: 10, color: 'var(--pcms-muted)', marginTop: 1 }}>{timeStr}</div>
                         </div>
                       </motion.div>
                     );
@@ -687,9 +715,9 @@ export default function MobileShell() {
                 position: 'fixed',
                 inset: 0,
                 zIndex: 9990,
-                background: 'rgba(0, 0, 0, 0.65)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
+                background: 'rgba(0, 0, 0, 0.48)',
+                backdropFilter: 'blur(8px)',
+                WebkitBackdropFilter: 'blur(8px)',
               }}
             />
 
@@ -712,19 +740,19 @@ export default function MobileShell() {
               transition={{ type: 'spring', damping: 30, stiffness: 350, mass: 0.85 }}
               style={{
                 position: 'fixed',
-                bottom: 'max(76px, calc(68px + env(safe-area-inset-bottom, 12px)))',
+                bottom: 'max(74px, calc(68px + env(safe-area-inset-bottom, 10px)))',
                 left: 12,
                 right: 12,
                 width: 'calc(100% - 24px)',
-                maxWidth: 'calc(100% - 24px)',
+                maxWidth: 440,
                 margin: '0 auto',
                 zIndex: 9995,
                 display: 'flex',
                 flexDirection: 'column',
-                background: 'var(--bg-secondary, #18191d)',
-                border: '1px solid var(--border-color, rgba(255,255,255,0.12))',
-                borderRadius: 22,
-                boxShadow: '0 20px 48px rgba(0,0,0,0.5)',
+                background: 'var(--pcms-panel)',
+                border: '1px solid var(--pcms-line)',
+                borderRadius: 18,
+                boxShadow: '0 20px 44px rgba(0,0,0,0.28)',
                 maxHeight: 'min(520px, 78vh)',
                 overflow: 'hidden',
               }}
@@ -733,7 +761,7 @@ export default function MobileShell() {
               <div
                 onPointerDown={(e) => speedDialDragControls.start(e)}
                 style={{
-                  padding: '12px 0 6px',
+                  padding: '10px 0 4px',
                   display: 'flex',
                   justifyContent: 'center',
                   cursor: 'grab',
@@ -746,7 +774,7 @@ export default function MobileShell() {
                     width: 36,
                     height: 4,
                     borderRadius: 2,
-                    background: 'var(--border-strong, rgba(255, 255, 255, 0.2))',
+                    background: 'var(--pcms-line)',
                   }}
                 />
               </div>
@@ -754,52 +782,53 @@ export default function MobileShell() {
               {/* Header */}
               <div
                 style={{
-                  padding: '6px 16px 12px',
-                  borderBottom: '1px solid var(--border-color, rgba(255,255,255,0.08))',
+                  padding: '6px 14px 10px',
+                  borderBottom: '1px solid var(--pcms-line)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   flexShrink: 0,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
                   <div
                     style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 10,
-                      background: 'var(--primary-blue-subtle, rgba(59, 130, 246, 0.12))',
-                      border: '1px solid rgba(59, 130, 246, 0.25)',
-                      color: 'var(--primary-blue, #3b82f6)',
+                      width: 28,
+                      height: 28,
+                      borderRadius: 8,
+                      background: 'var(--pcms-panel-2)',
+                      border: '1px solid var(--pcms-line)',
+                      color: 'var(--pcms-text)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <Sparkles size={16} />
+                    <Sparkles size={14} />
                   </div>
                   <div>
-                    <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
+                    <h3 style={{ margin: 0, fontSize: 13.5, fontWeight: 700, color: 'var(--pcms-text)', letterSpacing: '-0.015em' }}>
                       Quick Actions
                     </h3>
-                    <p style={{ margin: '1px 0 0', fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 500 }}>
-                      Fast shortcuts & cloud sync
+                    <p style={{ margin: '1px 0 0', fontSize: 10.5, color: 'var(--pcms-muted)', fontWeight: 500 }}>
+                      Shortcuts & cloud sync
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsSpeedDialOpen(false)}
+                  aria-label="Close quick actions"
                   style={{
                     width: 28,
                     height: 28,
                     borderRadius: '50%',
-                    background: 'var(--bg-primary, rgba(255,255,255,0.08))',
-                    border: '1px solid var(--border-color, rgba(255,255,255,0.1))',
+                    background: 'var(--pcms-panel-2)',
+                    border: '1px solid var(--pcms-line)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: 'var(--text-muted)',
+                    color: 'var(--pcms-muted)',
                     cursor: 'pointer',
                   }}
                 >
@@ -829,8 +858,8 @@ export default function MobileShell() {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10b981', boxShadow: '0 0 8px #10b981' }} />
-                          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                          <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10b981' }} />
+                          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--pcms-text)' }}>
                             New Updates Available
                           </span>
                         </div>
@@ -851,32 +880,25 @@ export default function MobileShell() {
                             justifyContent: 'center',
                             gap: 6,
                             padding: '8px 12px',
-                            borderRadius: 10,
+                            borderRadius: 9,
                             background: '#10b981',
                             border: 'none',
                             color: '#ffffff',
-                            fontSize: 12,
+                            fontSize: 11.5,
                             fontWeight: 600,
                             cursor: 'pointer',
+                            fontFamily: 'inherit',
                           }}
                         >
-                          <RefreshCw size={13} className={isFullReloading ? 'spinning' : ''} />
+                          <RefreshCw size={12.5} className={isFullReloading ? 'spinning' : ''} />
                           <span>{isFullReloading ? 'Reloading...' : 'Reload & Apply'}</span>
                         </motion.button>
                         <motion.button
                           whileTap={{ scale: 0.95 }}
                           onClick={handleIntelligentRefresh}
                           disabled={isSyncing}
-                          style={{
-                            padding: '8px 12px',
-                            borderRadius: 10,
-                            background: 'var(--bg-primary)',
-                            border: '1px solid var(--border-color)',
-                            color: 'var(--text-primary)',
-                            fontSize: 12,
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                          }}
+                          className="ac-btn"
+                          style={{ height: 34, padding: '0 12px', fontSize: 11.5 }}
                         >
                           {isSyncing ? 'Syncing...' : 'Soft Sync'}
                         </motion.button>
@@ -889,24 +911,25 @@ export default function MobileShell() {
                 <motion.div
                   layout
                   style={{
-                    padding: '10px 12px',
-                    borderRadius: 14,
-                    background: 'var(--bg-primary, rgba(255,255,255,0.03))',
-                    border: '1px solid var(--border-color, rgba(255,255,255,0.08))',
+                    padding: '9px 11px',
+                    borderRadius: 11,
+                    background: 'var(--pcms-panel-2)',
+                    border: '1px solid var(--pcms-line)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 10,
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
                     <div
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 10,
-                        background: 'var(--primary-blue-subtle, rgba(59, 130, 246, 0.12))',
-                        color: 'var(--primary-blue, #3b82f6)',
+                        width: 28,
+                        height: 28,
+                        borderRadius: 8,
+                        background: 'var(--pcms-panel)',
+                        border: '1px solid var(--pcms-line)',
+                        color: syncFeedback === 'success' ? '#10b981' : 'var(--pcms-text)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -916,56 +939,36 @@ export default function MobileShell() {
                       <motion.div
                         animate={isSyncing ? { rotate: 360 } : { rotate: 0 }}
                         transition={isSyncing ? { repeat: Infinity, duration: 0.75, ease: 'linear' } : {}}
+                        style={{ display: 'flex' }}
                       >
                         {syncFeedback === 'success' ? (
-                          <CheckCircle2 size={16} color="#10b981" />
+                          <CheckCircle2 size={14} color="#10b981" />
                         ) : (
-                          <RefreshCw size={15} />
+                          <RefreshCw size={13.5} />
                         )}
                       </motion.div>
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--pcms-text)' }}>
                           {syncFeedback === 'success' ? 'Synchronized' : 'Cloud Sync Connected'}
                         </span>
-                        <span style={{
-                          fontSize: 8.5,
-                          fontWeight: 700,
-                          background: 'rgba(16, 185, 129, 0.12)',
-                          color: '#10b981',
-                          border: '1px solid rgba(16, 185, 129, 0.25)',
-                          padding: '1px 5px',
-                          borderRadius: 6,
-                          textTransform: 'uppercase',
-                        }}>
+                        <span className="ac-pill is-green" style={{ height: 16, fontSize: 8.5, padding: '0 5px' }}>
                           Active
                         </span>
                       </div>
-                      <p style={{ margin: '1px 0 0', fontSize: 10, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {formatSyncTime(lastSyncedAt)} • Realtime socket
+                      <p style={{ margin: '1px 0 0', fontSize: 10, color: 'var(--pcms-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {formatSyncTime(lastSyncedAt)} · Realtime socket
                       </p>
                     </div>
                   </div>
 
                   <motion.button
-                    whileTap={{ scale: 0.92 }}
+                    whileTap={{ scale: 0.94 }}
                     onClick={handleIntelligentRefresh}
                     disabled={isSyncing}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '6px 11px',
-                      borderRadius: 10,
-                      background: 'var(--bg-secondary)',
-                      border: '1px solid var(--border-color)',
-                      color: 'var(--text-primary)',
-                      fontSize: 11,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
+                    className="ac-btn"
+                    style={{ height: 28, padding: '0 10px', fontSize: 11, flexShrink: 0 }}
                   >
                     <RefreshCw size={11} className={isSyncing ? 'spinning' : ''} />
                     <span>Sync</span>
@@ -974,24 +977,24 @@ export default function MobileShell() {
 
                 {/* 3. Section Title */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px' }}>
-                  <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
-                    Quick Actions & Navigate
+                  <span style={{ fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--pcms-muted)' }}>
+                    Jump To
                   </span>
-                  <span style={{ fontSize: 9.5, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 3 }}>
+                  <span style={{ fontSize: 10, color: 'var(--pcms-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
                     <Activity size={10} color="#10b981" />
-                    Live
+                    {stats.dbLatencyMs != null ? `${stats.dbLatencyMs}ms` : 'Live'}
                   </span>
                 </div>
 
-                {/* 4. Refined 2x3 Interactive Action Tiles */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
+                {/* 4. Compact 2-Column Action Grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 7 }}>
                   {SPEED_DIAL_ACTIONS.map((action, idx) => (
                     <motion.button
                       key={action.label}
-                      whileTap={{ scale: 0.94 }}
-                      initial={{ opacity: 0, y: 8 }}
+                      whileTap={{ scale: 0.96 }}
+                      initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.02 }}
+                      transition={{ delay: idx * 0.018 }}
                       onClick={() => {
                         haptic.light();
                         setIsSpeedDialOpen(false);
@@ -999,39 +1002,39 @@ export default function MobileShell() {
                       }}
                       style={{
                         display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: 6,
-                        padding: '11px 12px',
-                        borderRadius: 14,
-                        background: 'var(--bg-primary, rgba(255,255,255,0.03))',
-                        border: '1px solid var(--border-color, rgba(255,255,255,0.08))',
-                        color: 'var(--text-primary)',
+                        alignItems: 'center',
+                        gap: 9,
+                        padding: '9px 10px',
+                        borderRadius: 11,
+                        background: 'var(--pcms-panel-2)',
+                        border: '1px solid var(--pcms-line)',
+                        color: 'var(--pcms-text)',
                         cursor: 'pointer',
                         textAlign: 'left',
-                        transition: 'border-color 0.15s ease',
+                        fontFamily: 'inherit',
                       }}
                     >
                       <div
                         style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 9,
-                          background: 'var(--primary-blue-subtle, rgba(59, 130, 246, 0.12))',
-                          border: '1px solid rgba(59, 130, 246, 0.2)',
-                          color: 'var(--primary-blue, #3b82f6)',
+                          width: 28,
+                          height: 28,
+                          borderRadius: 8,
+                          background: 'var(--pcms-panel)',
+                          border: '1px solid var(--pcms-line)',
+                          color: 'var(--pcms-text)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
+                          flexShrink: 0,
                         }}
                       >
-                        <action.icon size={16} />
+                        <action.icon size={14} />
                       </div>
-                      <div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--pcms-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {action.label}
                         </div>
-                        <div style={{ fontSize: 9.5, color: 'var(--text-muted)', marginTop: 1 }}>
+                        <div style={{ fontSize: 9.5, color: 'var(--pcms-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {action.subtitle}
                         </div>
                       </div>
@@ -1046,9 +1049,9 @@ export default function MobileShell() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '8px 12px',
-                    borderRadius: 12,
-                    background: 'var(--bg-primary, rgba(255,255,255,0.02))',
-                    border: '1px solid var(--border-color, rgba(255,255,255,0.06))',
+                    borderRadius: 10,
+                    background: 'var(--pcms-panel-2)',
+                    border: '1px solid var(--pcms-line)',
                   }}
                 >
                   <button
@@ -1063,17 +1066,18 @@ export default function MobileShell() {
                       gap: 6,
                       background: 'transparent',
                       border: 'none',
-                      color: 'var(--text-primary)',
+                      color: 'var(--pcms-text)',
                       fontSize: 11,
                       fontWeight: 600,
                       cursor: 'pointer',
+                      fontFamily: 'inherit',
                     }}
                   >
                     {theme === 'dark' ? <Sun size={13} color="#f59e0b" /> : <Moon size={13} color="#3b82f6" />}
                     <span>{theme === 'dark' ? 'Light' : 'Dark'} Mode</span>
                   </button>
 
-                  <div style={{ width: 1, height: 12, background: 'var(--border-color)' }} />
+                  <div style={{ width: 1, height: 12, background: 'var(--pcms-line)' }} />
 
                   <button
                     type="button"
@@ -1088,10 +1092,11 @@ export default function MobileShell() {
                       gap: 5,
                       background: 'transparent',
                       border: 'none',
-                      color: 'var(--primary-blue, #3b82f6)',
+                      color: 'var(--pcms-text)',
                       fontSize: 11,
                       fontWeight: 600,
                       cursor: 'pointer',
+                      fontFamily: 'inherit',
                     }}
                   >
                     <ExternalLink size={12} />

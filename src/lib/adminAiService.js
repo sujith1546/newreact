@@ -1,19 +1,19 @@
-import Groq from "groq-sdk";
 import { supabase } from "./supabaseClient";
 
 /**
- * Helper to get a ready-to-use Groq client instance
+ * Calls server-proxied /api/admin-ai so GROQ_API_KEY is never bundled into client JS.
  */
-function getGroqClient() {
-  const localVaultKey = typeof window !== 'undefined' ? localStorage.getItem('pcms_groq_api_key') : '';
-  const effectiveKey = localVaultKey || (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_GROQ_API_KEY : '');
-
-  if (!effectiveKey) return null;
-
-  return new Groq({
-    apiKey: effectiveKey,
-    dangerouslyAllowBrowser: true,
+async function callAdminAi({ systemPrompt, prompt, temperature = 0.35, maxTokens = 200 }) {
+  const resp = await fetch("/api/admin-ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ systemPrompt, prompt, temperature, maxTokens }),
   });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data?.error || "AI proxy unavailable. Configure GROQ_API_KEY on the server.");
+  }
+  return (data?.text || "").trim();
 }
 
 /**
@@ -21,11 +21,6 @@ function getGroqClient() {
  * Transforms rough bullet points or draft text into high-impact, recruiter-focused descriptions.
  */
 export async function polishProjectDescription(title, roughNotes) {
-  const client = getGroqClient();
-  if (!client) {
-    throw new Error("Groq API key not found. Please set VITE_GROQ_API_KEY or configure it in Settings → Webhooks & Vault.");
-  }
-
   const prompt = `You are an elite tech resume and portfolio copywriter for a Senior Data Scientist & Full-Stack Developer.
 Rewrite and elevate this project description into a punchy, high-impact 2 to 3 sentence summary suitable for top recruiters and hiring managers.
 
@@ -38,17 +33,12 @@ Requirements:
 2. Keep it between 40 and 65 words.
 3. Return ONLY the polished plain text description without quotes, intro phrases, or markdown headers.`;
 
-  const completion = await client.chat.completions.create({
-    messages: [
-      { role: "system", content: "You are an expert technical copywriter for executive tech portfolios." },
-      { role: "user", content: prompt }
-    ],
-    model: "llama-3.1-8b-instant",
+  return callAdminAi({
+    systemPrompt: "You are an expert technical copywriter for executive tech portfolios.",
+    prompt,
     temperature: 0.4,
-    max_tokens: 150,
+    maxTokens: 150,
   });
-
-  return completion.choices[0]?.message?.content?.trim() || "";
 }
 
 /**
@@ -56,14 +46,6 @@ Requirements:
  * Suggests the most accurate tech stack tags for a project based on its title and description.
  */
 export async function suggestTechStack(title, description) {
-  const client = getGroqClient();
-  if (!client) {
-    // Fallback heuristic if no API key is available
-    const common = ['React', 'TypeScript', 'Node.js', 'Python', 'Supabase', 'PyTorch', 'TailwindCSS', 'PostgreSQL', 'Docker', 'FastAPI'];
-    const text = `${title} ${description}`.toLowerCase();
-    return common.filter(t => text.includes(t.toLowerCase())).slice(0, 5);
-  }
-
   const prompt = `Analyze this software/data science project and suggest 4 to 6 concise, industry-standard technology stack tags.
 
 Project Title: "${title}"
@@ -71,32 +53,28 @@ Description: "${description}"
 
 Output requirement: Return ONLY a comma-separated list of tags (e.g. "Python, PyTorch, FastAPI, ChromaDB, Docker"). Do not include any explanations or punctuation.`;
 
-  const completion = await client.chat.completions.create({
-    messages: [
-      { role: "system", content: "You are a tech stack classifier that only returns comma-separated tags." },
-      { role: "user", content: prompt }
-    ],
-    model: "llama-3.1-8b-instant",
-    temperature: 0.2,
-    max_tokens: 60,
-  });
-
-  const raw = completion.choices[0]?.message?.content || "";
-  return raw
-    .split(',')
-    .map(t => t.trim().replace(/^['"-]+|['"-]+$/g, ''))
-    .filter(t => t.length > 0 && t.length < 25);
+  try {
+    const raw = await callAdminAi({
+      systemPrompt: "You are a tech stack classifier that only returns comma-separated tags.",
+      prompt,
+      temperature: 0.2,
+      maxTokens: 60,
+    });
+    return raw
+      .split(',')
+      .map(t => t.trim().replace(/^['"-]+|['"-]+$/g, ''))
+      .filter(t => t.length > 0 && t.length < 25);
+  } catch {
+    const common = ['React', 'TypeScript', 'Node.js', 'Python', 'Supabase', 'PyTorch', 'TailwindCSS', 'PostgreSQL', 'Docker', 'FastAPI'];
+    const text = `${title} ${description}`.toLowerCase();
+    return common.filter(t => text.includes(t.toLowerCase())).slice(0, 5);
+  }
 }
 
 /**
  * AI-powered Changelog & Site Update Drafter
  */
 export async function draftSiteUpdate(bulletPoint) {
-  const client = getGroqClient();
-  if (!client) {
-    throw new Error("Groq API key not configured.");
-  }
-
   const prompt = `Draft a concise, engaging public portfolio update announcement based on this milestone:
 "${bulletPoint}"
 
@@ -105,17 +83,12 @@ Requirements:
 - Sound professional, innovative, and driven.
 - Return ONLY the update text.`;
 
-  const completion = await client.chat.completions.create({
-    messages: [
-      { role: "system", content: "You write sleek product changelog updates for developer portfolios." },
-      { role: "user", content: prompt }
-    ],
-    model: "llama-3.1-8b-instant",
+  return callAdminAi({
+    systemPrompt: "You write sleek product changelog updates for developer portfolios.",
+    prompt,
     temperature: 0.5,
-    max_tokens: 100,
+    maxTokens: 100,
   });
-
-  return completion.choices[0]?.message?.content?.trim() || "";
 }
 
 /**

@@ -3,6 +3,7 @@
  * Uses Web Crypto API for anonymous, privacy-preserving device identification.
  */
 
+import { supabase } from './supabaseClient';
 const FINGERPRINT_KEY = 'pcms_device_fingerprint';
 const KNOWN_DEVICES_KEY = 'pcms_known_devices';
 const SESSION_NONCE_KEY = 'pcms_security_session_nonce';
@@ -70,6 +71,7 @@ export async function registerCurrentDevice() {
   });
 
   try {
+    localStorage.setItem(FINGERPRINT_KEY, fp);
     localStorage.setItem(KNOWN_DEVICES_KEY, JSON.stringify(known));
   } catch (_) {}
 
@@ -113,18 +115,25 @@ export async function checkDeviceAnomaly() {
  * Generates a new cryptographically random nonce in localStorage.
  * Other tabs or remote sessions that check the nonce will be kicked out.
  */
-export function terminateAllRemoteSessions() {
+export async function terminateAllRemoteSessions() {
   const newNonce = `nonce_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+  let remoteError = null;
   try {
+    const { error } = await supabase.auth.signOut({ scope: 'others' });
+    if (error) remoteError = error;
+  } catch (e) {
+    remoteError = e;
+  }
+  try {
+    const currentFp = await getDeviceFingerprint();
+    localStorage.setItem(FINGERPRINT_KEY, currentFp);
     localStorage.setItem(SESSION_NONCE_KEY, newNonce);
-    // Keep only current device in known devices
-    const currentFp = localStorage.getItem(FINGERPRINT_KEY);
     const known = getKnownDevices().filter(d => d.id === currentFp || d.current);
     localStorage.setItem(KNOWN_DEVICES_KEY, JSON.stringify(known));
   } catch (_) {}
 
   window.dispatchEvent(new CustomEvent('pcms_sessions_revoked', { detail: { newNonce } }));
-  return { success: true, newNonce, timestamp: new Date().toISOString() };
+  return { success: !remoteError, error: remoteError?.message || null, newNonce, timestamp: new Date().toISOString() };
 }
 
 function detectDeviceOS() {
@@ -138,10 +147,11 @@ function detectDeviceOS() {
   else if (ua.includes('iPhone') || ua.includes('iPad')) os = 'Apple iOS';
 
   let browser = 'Browser';
-  if (ua.includes('Chrome')) browser = 'Chrome';
-  else if (ua.includes('Safari')) browser = 'Safari';
+  // Check Edge/Edg before Chrome because Chromium Edge UA contains "Chrome"
+  if (ua.includes('Edg/') || ua.includes('Edge')) browser = 'Edge';
   else if (ua.includes('Firefox')) browser = 'Firefox';
-  else if (ua.includes('Edge')) browser = 'Edge';
+  else if (ua.includes('Chrome')) browser = 'Chrome';
+  else if (ua.includes('Safari')) browser = 'Safari';
 
   return `${os} (${browser})`;
 }

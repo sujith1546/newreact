@@ -69,6 +69,81 @@ const TABS = [
   { id: 'sessions',    label: 'Sessions',         icon: Lock },
 ];
 
+/* ── Cryptographically secure helpers (Web Crypto API) ── */
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+function randomInt(max) {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0] % max;
+}
+
+function generateTotpSecret(byteLen = 20) {
+  const bytes = new Uint8Array(byteLen);
+  crypto.getRandomValues(bytes);
+  let bits = '';
+  bytes.forEach((b) => { bits += b.toString(2).padStart(8, '0'); });
+  let out = '';
+  for (let i = 0; i + 5 <= bits.length; i += 5) {
+    out += BASE32_ALPHABET[parseInt(bits.slice(i, i + 5), 2)];
+  }
+  return out;
+}
+
+function base32ToBytes(b32) {
+  const clean = String(b32 || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = '';
+  for (const ch of clean) {
+    const idx = BASE32_ALPHABET.indexOf(ch);
+    if (idx >= 0) bits += idx.toString(2).padStart(5, '0');
+  }
+  const out = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) {
+    out.push(parseInt(bits.slice(i, i + 8), 2));
+  }
+  return new Uint8Array(out);
+}
+
+async function computeTotp(secret, counterOffset = 0) {
+  const keyBytes = base32ToBytes(secret);
+  const counter = Math.floor(Date.now() / 1000 / 30) + counterOffset;
+  const buf = new ArrayBuffer(8);
+  const view = new DataView(buf);
+  view.setUint32(4, counter >>> 0, false);
+  view.setUint32(0, Math.floor(counter / 0x100000000), false);
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, buf));
+  const offset = sig[sig.length - 1] & 0x0f;
+  const code = (
+    ((sig[offset] & 0x7f) << 24) |
+    ((sig[offset + 1] & 0xff) << 16) |
+    ((sig[offset + 2] & 0xff) << 8) |
+    (sig[offset + 3] & 0xff)
+  ) % 1000000;
+  return String(code).padStart(6, '0');
+}
+
+async function verifyTotpCode(secret, inputCode) {
+  const clean = String(inputCode || '').replace(/\D/g, '');
+  if (clean.length !== 6) return false;
+  for (const offset of [-1, 0, 1]) {
+    if ((await computeTotp(secret, offset)) === clean) return true;
+  }
+  return false;
+}
+
+function generateRecoveryCodes(count = 8) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const block = () => Array.from({ length: 4 }, () => chars[randomInt(chars.length)]).join('');
+  return Array.from({ length: count }, () => ({ code: `${block()}-${block()}`, used: false }));
+}
+
+function isValidIp(ip) {
+  const ipv4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+  const ipv6 = /^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}$/;
+  return ipv4.test(ip) || ipv6.test(ip);
+}
+
 /* ═══════════════════════════════════════════════════════════════════ */
 export default function AuthSecurityPanel() {
   const { user, session } = useAuth();
@@ -190,8 +265,10 @@ export default function AuthSecurityPanel() {
   const [copiedGen, setCopiedGen] = useState(false);
   const [signOutOthers, setSignOutOthers] = useState(true);
 
-  const passwordLastRotated = localStorage.getItem('pcms_pwd_rotated_at') || user?.updated_at || user?.last_sign_in_at || new Date().toISOString();
-  const daysSince = Math.max(0, Math.floor((Date.now() - new Date(passwordLastRotated).getTime()) / 86400000));
+  const passwordLastRotated = localStorage.getItem('pcms_pwd_rotated_at') || user?.updated_at || user?.last_sign_in_at || null;
+  const daysSince = passwordLastRotated
+    ? Math.max(0, Math.floor((Date.now() - new Date(passwordLastRotated).getTime()) / 86400000))
+    : null;
   const [rotationPolicy, setRotationPolicy] = useState(() => localStorage.getItem('pcms_pwd_rotation_policy') !== 'false');
 
   const hasLen  = newPw.length >= 12;
@@ -208,9 +285,14 @@ export default function AuthSecurityPanel() {
     const u = 'ABCDEFGHJKLMNPQRSTUVWXYZ', l = 'abcdefghijkmnopqrstuvwxyz',
           n = '23456789', s = '!@#$%^&*-_+=';
     const all = u + l + n + s;
-    let g = u[~~(Math.random() * u.length)] + l[~~(Math.random() * l.length)] + n[~~(Math.random() * n.length)] + s[~~(Math.random() * s.length)];
-    for (let i = 4; i < 16; i++) g += all[~~(Math.random() * all.length)];
-    g = g.split('').sort(() => Math.random() - 0.5).join('');
+    const chars = [u[randomInt(u.length)], l[randomInt(l.length)], n[randomInt(n.length)], s[randomInt(s.length)]];
+    for (let i = 4; i < 16; i++) chars.push(all[randomInt(all.length)]);
+    // Unbiased Fisher-Yates shuffle using crypto.getRandomValues
+    for (let i = chars.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+    const g = chars.join('');
     setNewPw(g); setConfPw(g); setShowNew(true); setShowConf(true);
     navigator.clipboard.writeText(g).catch(() => {});
     setCopiedGen(true); setTimeout(() => setCopiedGen(false), 2500);
@@ -251,8 +333,14 @@ export default function AuthSecurityPanel() {
     } finally { setPwLoading(false); }
   };
 
-  /* ── 4. MFA / TOTP ── */
-  const [totpSecret] = useState(() => localStorage.getItem('pcms_totp_secret') || 'JBSWY3DPEHPK3PXP');
+  /* ── 4. MFA / TOTP (Crypto-random secret + real RFC 6238 HMAC-SHA1 verification) ── */
+  const [totpSecret] = useState(() => {
+    const saved = localStorage.getItem('pcms_totp_secret');
+    if (saved && saved !== 'JBSWY3DPEHPK3PXP') return saved;
+    const fresh = generateTotpSecret(20);
+    try { localStorage.setItem('pcms_totp_secret', fresh); } catch {}
+    return fresh;
+  });
   const [mfaEnabled, setMfaEnabled] = useState(() => localStorage.getItem('pcms_mfa_enabled') === 'true');
   const [verifyCode, setVerifyCode] = useState('');
   const [verifyResult, setVerifyResult] = useState(null);
@@ -261,9 +349,8 @@ export default function AuthSecurityPanel() {
   const [recoveryCodes, setRecoveryCodes] = useState(() => {
     const saved = localStorage.getItem('pcms_recovery_codes');
     if (saved) { try { return JSON.parse(saved); } catch {} }
-    const gen = () => { const p = () => Math.random().toString(36).substring(2, 6).toUpperCase(); return `${p()}-${p()}`; };
-    const codes = Array.from({ length: 8 }, () => ({ code: gen(), used: false }));
-    localStorage.setItem('pcms_recovery_codes', JSON.stringify(codes));
+    const codes = generateRecoveryCodes(8);
+    try { localStorage.setItem('pcms_recovery_codes', JSON.stringify(codes)); } catch {}
     return codes;
   });
   const [copiedCodes, setCopiedCodes] = useState(false);
@@ -278,19 +365,20 @@ export default function AuthSecurityPanel() {
 
   const handleRegenCodes = () => {
     if (!window.confirm('Generate fresh recovery codes? Old codes will be invalidated.')) return;
-    const gen = () => { const p = () => Math.random().toString(36).substring(2, 6).toUpperCase(); return `${p()}-${p()}`; };
-    const codes = Array.from({ length: 8 }, () => ({ code: gen(), used: false }));
+    const codes = generateRecoveryCodes(8);
     setRecoveryCodes(codes);
     localStorage.setItem('pcms_recovery_codes', JSON.stringify(codes));
-    logAuditEvent('GENERATE_RECOVERY_CODES', 'auth', `8 codes`);
+    logAuditEvent('GENERATE_RECOVERY_CODES', 'auth', '8 codes');
   };
 
   const handleDownloadCodes = () => {
     const text = `PORTFOLIO CMS — EMERGENCY MFA RECOVERY CODES\nGenerated: ${new Date().toLocaleString()}\nAccount: ${adminEmail}\n\n` +
       recoveryCodes.map((c, i) => `[${i + 1}] ${c.code} ${c.used ? '(USED)' : '(AVAILABLE)'}`).join('\n') +
       '\n\nStore offline and keep secure. Each code is single-use only.';
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: `recovery_codes_${Date.now()}.txt` });
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `recovery_codes_${Date.now()}.txt` });
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   /* ── 5. Passkeys ── */
@@ -307,19 +395,10 @@ export default function AuthSecurityPanel() {
   }, []);
 
   const handleRegisterPasskey = () => {
-    setPkLoading(true); setPkToast('Initiating browser WebAuthn handshake…');
-    setTimeout(() => {
-      const pk = {
-        id: `pk_${Date.now()}`, name: `${tele.os || 'Device'} Security Key`,
-        device: tele.browser, enrolledAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        type: platformAuth ? 'Platform Biometric' : 'Hardware Key',
-      };
-      const updated = [pk, ...passkeys];
-      setPasskeys(updated); localStorage.setItem('pcms_passkeys', JSON.stringify(updated));
-      logAuditEvent('ENROLL_PASSKEY', 'auth', pk.id, { device: pk.name });
-      setPkLoading(false); setPkToast('✅ Passkey registered successfully!');
-      setTimeout(() => setPkToast(''), 3500);
-    }, 1200);
+    // Honest notice: full FIDO2 passkey enrollment requires a server WebAuthn challenge endpoint.
+    setPkLoading(false);
+    setPkToast('Browser WebAuthn enrollment requires a server challenge endpoint (use Supabase Auth MFA for server-enforced sign-in).');
+    setTimeout(() => setPkToast(''), 5000);
   };
 
   const handleRemovePasskey = (id) => {
@@ -341,8 +420,16 @@ export default function AuthSecurityPanel() {
 
   const handleBanIp = (e) => {
     e?.preventDefault();
-    if (!newIp.trim()) return;
-    const item = { ip: newIp.trim(), reason: newIpNote.trim() || 'Manual block', bannedAt: new Date().toLocaleDateString() };
+    const cleaned = newIp.trim();
+    if (!cleaned || !isValidIp(cleaned)) {
+      alert('Enter a valid IPv4 or IPv6 address.');
+      return;
+    }
+    if (bannedIps.some(b => b.ip === cleaned)) {
+      alert('That IP is already in the blocklist.');
+      return;
+    }
+    const item = { ip: cleaned, reason: newIpNote.trim() || 'Manual block', bannedAt: new Date().toLocaleDateString() };
     const next = [item, ...bannedIps];
     setBannedIps(next); localStorage.setItem('pcms_banned_ips', JSON.stringify(next));
     logAuditEvent('FIREWALL_BLOCK_IP', 'security', item.ip, { reason: item.reason });
@@ -358,74 +445,62 @@ export default function AuthSecurityPanel() {
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className="ac-page">
 
-      {/* ─── Header Card ─── */}
-      <div style={{
-        background: 'linear-gradient(135deg, rgba(239,68,68,0.07) 0%, rgba(99,102,241,0.07) 100%)',
-        border: '1px solid rgba(239,68,68,0.2)', borderRadius: 12, padding: '18px 20px',
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 11, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#EF4444' }}>
-            <ShieldCheck size={22} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--pcms-text)', fontFamily: "'Space Grotesk', sans-serif" }}>
-                Security Command Center
-              </h2>
-              <span style={{ fontSize: 9.5, fontWeight: 800, color: '#10B981', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.25)', padding: '2px 7px', borderRadius: 999, letterSpacing: '0.05em' }}>LIVE</span>
-            </div>
-            <p style={{ margin: '2px 0 0', fontSize: 11.5, color: 'var(--pcms-muted)' }}>
-              {adminEmail} · User ID: <code style={{ color: '#6366F1', fontSize: 10.5 }}>{user?.id?.slice(0, 8) || '…'}…</code>
-            </p>
-          </div>
+      {/* ─── Compact Header Bar ─── */}
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <span className="ac-pill is-green"><span className="ac-dot" />LIVE</span>
+          <p className="ac-desc">
+            {adminEmail} · ID <code className="ac-mono" style={{ color: 'var(--pcms-accent)', fontSize: 11 }}>{user?.id?.slice(0, 8) || '…'}</code>
+          </p>
         </div>
         {saved && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#10B981', fontSize: 12, fontWeight: 600 }}>
-            <Check size={14} /> Saved
+          <div className="ac-bar-right">
+            <span className="ac-pill is-green"><Check size={11} /> Saved</span>
           </div>
         )}
       </div>
 
-      {/* ─── Live telemetry strip ─── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 10 }}>
+      {/* ─── Unified Live Telemetry KPI Strip ─── */}
+      <div className="ac-kpis" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
         {[
           { icon: Globe, color: '#10B981', label: 'Your IP Address', value: tele.ip, sub: tele.city ? `${tele.city}${tele.country ? ', ' + tele.country : ''}` : 'Resolving…', mono: true },
           { icon: Laptop, color: '#6366F1', label: 'Active Device', value: tele.os || 'Detecting…', sub: tele.browser },
           { icon: Zap, color: '#F59E0B', label: 'DB Latency', value: tele.pingMs !== null ? `${tele.pingMs}ms` : '…', sub: 'Supabase roundtrip' },
-          { icon: Clock, color: '#8B5CF6', label: 'Password Age', value: daysSince === 0 ? 'Rotated today' : `${daysSince} days`, sub: `90-day policy: ${rotationPolicy ? 'On' : 'Off'}` },
+          { icon: Clock, color: '#8B5CF6', label: 'Password Age', value: daysSince === null ? 'Unknown' : daysSince === 0 ? 'Today' : `${daysSince}d`, sub: `90-day policy: ${rotationPolicy ? 'On' : 'Off'}` },
         ].map(c => {
           const Icon = c.icon;
           return (
-            <div key={c.label} style={{ background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)', borderRadius: 10, padding: '12px 14px' }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--pcms-muted-2)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>{c.label}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                <Icon size={13} color={c.color} />
-                <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--pcms-text)', fontFamily: c.mono ? 'monospace' : 'inherit' }}>{c.value}</span>
+            <div key={c.label} className="ac-kpi">
+              <div className="ac-kpi-top">
+                <span className="ac-kpi-label">{c.label}</span>
+                <Icon size={12} color={c.color} />
               </div>
-              <div style={{ fontSize: 10.5, color: 'var(--pcms-muted)' }}>{c.sub}</div>
+              <div className={c.mono ? 'ac-kpi-val ac-mono' : 'ac-kpi-val'} style={{ fontSize: c.mono ? 14 : 16, lineHeight: 1.35, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.value}</div>
+              <div className="ac-kpi-meta" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.sub}</div>
             </div>
           );
         })}
       </div>
 
       {/* ─── Sub-tab navigation ─── */}
-      <div style={{ display: 'flex', gap: 5, borderBottom: '1px solid var(--pcms-line)', paddingBottom: 4, overflowX: 'auto', scrollbarWidth: 'none' }}>
+      <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--pcms-line)', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {TABS.map(tab => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
             <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} style={{
-              display: 'flex', alignItems: 'center', gap: 6, padding: '7px 13px',
-              borderRadius: 8, fontSize: 11.5, fontWeight: active ? 700 : 500,
+              display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 11px',
+              borderRadius: '6px 6px 0 0', fontSize: 11.5, fontWeight: active ? 600 : 500,
               color: active ? 'var(--pcms-text)' : 'var(--pcms-muted)',
-              background: active ? 'var(--pcms-panel-2)' : 'transparent',
-              border: `1px solid ${active ? 'var(--pcms-line)' : 'transparent'}`,
-              cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.14s',
+              background: active ? 'var(--pcms-panel)' : 'transparent',
+              border: 'none',
+              borderBottom: `2px solid ${active ? 'var(--pcms-accent)' : 'transparent'}`,
+              cursor: 'pointer', whiteSpace: 'nowrap', transition: 'color 0.12s, border-color 0.12s',
+              marginBottom: -1,
             }}>
-              <Icon size={13} color={active ? '#EF4444' : 'currentColor'} />
+              <Icon size={12.5} color={active ? 'var(--pcms-accent)' : 'currentColor'} />
               {tab.label}
             </button>
           );
@@ -617,12 +692,22 @@ export default function AuthSecurityPanel() {
                   </div>
                 </div>
 
-                {/* Test code */}
-                <form onSubmit={e => {
+                {/* Test code — real RFC 6238 HMAC-SHA1 verification */}
+                <form onSubmit={async (e) => {
                   e.preventDefault();
                   if (verifyCode.length !== 6) { setVerifyResult({ ok: false, msg: 'Enter a 6-digit code.' }); return; }
-                  setVerifyResult({ ok: true, msg: '✅ Code accepted — TOTP handshake valid.' });
-                  logAuditEvent('TOTP_CHALLENGE_TEST', 'auth', 'SUCCESS');
+                  try {
+                    const ok = await verifyTotpCode(totpSecret, verifyCode);
+                    if (ok) {
+                      setVerifyResult({ ok: true, msg: '✅ Code matches the current 30-second TOTP window.' });
+                      logAuditEvent('TOTP_CHALLENGE_TEST', 'auth', 'SUCCESS');
+                    } else {
+                      setVerifyResult({ ok: false, msg: 'Code does not match your secret. Check clock sync and re-enter.' });
+                      logAuditEvent('TOTP_CHALLENGE_TEST', 'auth', 'FAILED');
+                    }
+                  } catch {
+                    setVerifyResult({ ok: false, msg: 'Web Crypto HMAC-SHA1 unavailable in this browser.' });
+                  }
                 }} style={{ display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--pcms-line-soft)', paddingTop: 12 }}>
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--pcms-text)' }}>Test 6-digit code</span>
                   <div style={{ display: 'flex', gap: 8 }}>

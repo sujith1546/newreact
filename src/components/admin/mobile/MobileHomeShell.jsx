@@ -1,379 +1,262 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Briefcase, MessageSquare, Zap, Star,
-  ArrowRight, ChevronRight, Users, Activity, Eye, RefreshCw
+  Briefcase, MessageSquare, Zap, Star, BarChart3, Activity,
+  Sparkles, Palette, Bug, AlertCircle, ArrowRight, Loader2, ExternalLink
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useDashboardStats } from '../shared/useDashboardStats';
+import { fetchCached } from '../shared/adminQueryCache';
+import { subscribeDiagnostics } from '../../../core/diagnostics/diagnosticsEngine';
 import { supabase } from '../../../lib/supabaseClient';
 import haptic from '../../../lib/haptics';
 
-// ── Executive Stat Card Component ──
-function StatCard({ icon: Icon, label, value, sub, route, delay }) {
-  const navigate = useNavigate();
-  return (
-    <motion.button
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      whileTap={{ scale: 0.96 }}
-      onClick={() => { haptic.light(); if (route) navigate(route); }}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        gap: 12,
-        padding: '13px 13px 11px',
-        borderRadius: 16,
-        background: 'var(--bg-secondary, #18191d)',
-        border: '1px solid var(--border-color, rgba(255,255,255,0.1))',
-        boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-        cursor: 'pointer',
-        textAlign: 'left',
-        width: '100%',
-        boxSizing: 'border-box',
-        position: 'relative',
-        transition: 'border-color 0.15s ease',
-      }}
-    >
-      {/* Top Row: Icon & Chevron */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-        <div style={{
-          width: 30,
-          height: 30,
-          borderRadius: 9,
-          background: 'var(--primary-blue-subtle, rgba(59, 130, 246, 0.12))',
-          border: '1px solid rgba(59, 130, 246, 0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: 'var(--primary-blue, #3b82f6)',
-          flexShrink: 0,
-        }}>
-          <Icon size={15} />
-        </div>
-        <ChevronRight size={13} style={{ color: 'var(--text-muted, #64748b)', opacity: 0.6 }} />
-      </div>
-
-      {/* Value & Label */}
-      <div>
-        <div style={{
-          fontSize: 22,
-          fontWeight: 700,
-          color: 'var(--text-primary, #ffffff)',
-          lineHeight: 1.1,
-          letterSpacing: '-0.03em',
-        }}>
-          {value}
-        </div>
-        <div style={{
-          fontSize: 11,
-          fontWeight: 600,
-          color: 'var(--text-muted, #94a3b8)',
-          marginTop: 3,
-        }}>
-          {label}
-        </div>
-        {sub && (
-          <div style={{
-            fontSize: 9.5,
-            color: 'var(--text-secondary, #cbd5e1)',
-            fontWeight: 500,
-            marginTop: 4,
-          }}>
-            {sub}
-          </div>
-        )}
-      </div>
-    </motion.button>
-  );
+function timeAgo(ts) {
+  if (!ts) return '';
+  const mins = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
 }
 
-// ── Activity Feed Item ──
-function ActivityItem({ icon, label, time, delay }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, x: -6 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ delay, duration: 0.2 }}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: '8px 0',
-        borderBottom: '1px solid var(--border-color, rgba(255,255,255,0.06))',
-      }}
-    >
-      <div style={{
-        width: 28,
-        height: 28,
-        borderRadius: 8,
-        background: 'var(--bg-primary, rgba(255,255,255,0.04))',
-        border: '1px solid var(--border-color, rgba(255,255,255,0.1))',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-        color: 'var(--primary-blue, #3b82f6)',
-      }}>
-        {icon}
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{
-          fontSize: 12,
-          fontWeight: 600,
-          color: 'var(--text-primary, #ffffff)',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-        }}>
-          {label}
-        </div>
-        <div style={{ fontSize: 10, color: 'var(--text-muted, #64748b)', marginTop: 1 }}>{time}</div>
-      </div>
-    </motion.div>
-  );
-}
-
-// ── Main MobileHomeShell Component ──
 export default function MobileHomeShell() {
   const navigate = useNavigate();
   const stats = useDashboardStats();
-  const [recentMessages, setRecentMessages] = useState([]);
-  const [recentProjects, setRecentProjects] = useState([]);
+  const [recentItems, setRecentItems] = useState([]);
   const [loadingFeed, setLoadingFeed] = useState(true);
+  const [bugCount, setBugCount] = useState(0);
 
-  const fetchFeedData = useCallback(async () => {
-    setLoadingFeed(true);
+  useEffect(() => {
+    return subscribeDiagnostics((state) => {
+      setBugCount((state?.issues || []).filter((i) => !i.resolved).length);
+    });
+  }, []);
+
+  const fetchFeedData = useCallback(async (force = false) => {
     try {
-      const [msgs, projs] = await Promise.all([
-        supabase
-          .from('contact_messages')
-          .select('id, name, email, message, created_at')
-          .order('created_at', { ascending: false })
-          .limit(3),
-        supabase
-          .from('projects')
-          .select('id, title, created_at')
-          .order('created_at', { ascending: false })
-          .limit(2),
-      ]);
-      setRecentMessages(msgs.data || []);
-      setRecentProjects(projs.data || []);
-    } catch (_) {}
+      const feed = await fetchCached(
+        'mobile:home_feed',
+        async () => {
+          const [msgs, projs] = await Promise.all([
+            supabase
+              .from('contact_messages')
+              .select('id, name, email, is_read, created_at')
+              .order('created_at', { ascending: false })
+              .limit(4),
+            supabase
+              .from('projects')
+              .select('id, title, created_at')
+              .order('created_at', { ascending: false })
+              .limit(3),
+          ]);
+          return [
+            ...(msgs.data || []).map((m) => ({
+              id: `msg-${m.id}`,
+              title: m.name || m.email || 'Inquiry',
+              sub: m.is_read ? 'Message' : 'Unread inquiry',
+              ts: m.created_at,
+              color: m.is_read ? '#64748b' : '#6366f1',
+              route: '/admin/dashboard/messages',
+            })),
+            ...(projs.data || []).map((p) => ({
+              id: `proj-${p.id}`,
+              title: p.title || 'Project',
+              sub: 'Project',
+              ts: p.created_at,
+              color: '#10b981',
+              route: '/admin/dashboard/projects',
+            })),
+          ].sort((a, b) => new Date(b.ts) - new Date(a.ts)).slice(0, 6);
+        },
+        { ttlMs: 25_000, force }
+      );
+      setRecentItems(feed || []);
+    } catch {}
     setLoadingFeed(false);
   }, []);
 
   useEffect(() => {
-    fetchFeedData();
-    window.addEventListener('pcms_force_refresh', fetchFeedData);
-    window.addEventListener('pcms_data_updated', fetchFeedData);
+    fetchFeedData(false);
+    const refresh = () => fetchFeedData(true);
+    window.addEventListener('pcms_force_refresh', refresh);
+    window.addEventListener('pcms_data_updated', refresh);
     return () => {
-      window.removeEventListener('pcms_force_refresh', fetchFeedData);
-      window.removeEventListener('pcms_data_updated', fetchFeedData);
+      window.removeEventListener('pcms_force_refresh', refresh);
+      window.removeEventListener('pcms_data_updated', refresh);
     };
   }, [fetchFeedData]);
 
-  // Build activity feed from recent data
-  const activityFeed = [
-    ...recentMessages.map((m) => ({
-      key: `msg-${m.id}`,
-      icon: <MessageSquare size={13} />,
-      label: `Message from ${m.name || m.email || 'Visitor'}`,
-      time: formatRelativeTime(m.created_at),
-    })),
-    ...recentProjects.map((p) => ({
-      key: `proj-${p.id}`,
-      icon: <Briefcase size={13} />,
-      label: `Project: ${p.title}`,
-      time: formatRelativeTime(p.created_at),
-    })),
+  const go = (route) => {
+    haptic.light();
+    navigate(route);
+  };
+
+  const kpis = [
+    { label: 'Unread', value: stats.unreadMessages, sub: `${stats.totalMessages} total`, icon: MessageSquare, color: '#6366f1', route: '/admin/dashboard/messages' },
+    { label: 'Projects', value: stats.projectCount, sub: 'Portfolio builds', icon: Briefcase, color: '#10b981', route: '/admin/dashboard/projects' },
+    { label: 'Updates', value: stats.updateCount, sub: `${stats.sessionCount} AI chats`, icon: Zap, color: '#f59e0b', route: '/admin/dashboard/updates' },
+    { label: 'Skills', value: stats.skillCount, sub: `${stats.certCount} certs`, icon: Star, color: '#ec4899', route: '/admin/dashboard/skills' },
   ];
 
-  const STAT_CARDS = [
-    {
-      icon: Briefcase,
-      label: 'Projects',
-      value: stats.loading ? '–' : stats.projectCount,
-      sub: 'Showcased apps',
-      route: '/admin/dashboard/projects',
-    },
-    {
-      icon: MessageSquare,
-      label: 'Unread',
-      value: stats.loading ? '–' : stats.unreadMessages,
-      sub: stats.unreadMessages > 0 ? 'Pending reply' : 'All caught up',
+  const quickActions = [
+    { label: 'Analytics', icon: BarChart3, color: '#10b981', route: '/admin/dashboard/analytics' },
+    { label: 'Health', icon: Activity, color: '#06b6d4', route: '/admin/dashboard/health' },
+    { label: 'Co-Pilot', icon: Sparkles, color: '#8b5cf6', route: '/admin/dashboard/copilot' },
+    { label: 'Theme', icon: Palette, color: '#ec4899', route: '/admin/dashboard/theme_studio' },
+    { label: 'Bug Radar', icon: Bug, color: '#f43f5e', route: '/admin/dashboard/diagnostics' },
+    { label: 'Live Site', icon: ExternalLink, color: '#64748b', href: '/' },
+  ];
+
+  const alerts = [
+    stats.unreadMessages > 0 && {
+      label: stats.unreadMessages === 1 ? '1 unread inquiry' : `${stats.unreadMessages} unread inquiries`,
+      color: '#d97706',
       route: '/admin/dashboard/messages',
     },
-    {
-      icon: Zap,
-      label: 'Updates',
-      value: stats.loading ? '–' : stats.updateCount,
-      sub: 'Published posts',
-      route: '/admin/dashboard/updates',
+    bugCount > 0 && {
+      label: bugCount === 1 ? '1 active diagnostic issue' : `${bugCount} active diagnostic issues`,
+      color: '#ef4444',
+      route: '/admin/dashboard/diagnostics',
     },
-    {
-      icon: Star,
-      label: 'Skills',
-      value: stats.loading ? '–' : stats.skillCount,
-      sub: 'Core tech stack',
-      route: '/admin/dashboard/skills',
-    },
-  ];
-
-  const QUICK_LAUNCH = [
-    { label: 'Projects', icon: Briefcase, route: '/admin/dashboard/projects' },
-    { label: 'Messages', icon: MessageSquare, route: '/admin/dashboard/messages' },
-    { label: 'Updates', icon: Zap, route: '/admin/dashboard/updates' },
-    { label: 'Skills', icon: Star, route: '/admin/dashboard/skills' },
-    { label: 'Preview', icon: Eye, route: '/admin/dashboard/preview' },
-    { label: 'Sessions', icon: Users, route: '/admin/dashboard/home' },
-  ];
+  ].filter(Boolean);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, width: '100%', boxSizing: 'border-box' }}>
-
-      {/* ── STAT CARD GRID ── */}
-      <section>
-        <SectionHeader icon={<Activity size={12} style={{ color: 'var(--primary-blue, #3b82f6)' }} />} title="Overview" />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-          {STAT_CARDS.map((card, i) => (
-            <StatCard key={card.label} {...card} delay={i * 0.03} />
-          ))}
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+    >
+      {/* Status Banner */}
+      <div className="ac-bar" style={{ padding: '0 2px' }}>
+        <div className="ac-bar-left" style={{ gap: 6 }}>
+          <span className="ac-pill is-green">
+            <span className="ac-dot" /> Live
+          </span>
+          {stats.dbLatencyMs != null && (
+            <span className="ac-pill ac-mono">{stats.dbLatencyMs}ms</span>
+          )}
         </div>
-      </section>
+        <span style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>
+          {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+        </span>
+      </div>
 
-      {/* ── QUICK LAUNCH GRID ── */}
-      <section>
-        <SectionHeader icon={<Zap size={12} style={{ color: 'var(--primary-blue, #3b82f6)' }} />} title="Quick Launch" />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-          {QUICK_LAUNCH.map((item, i) => (
-            <motion.button
-              key={item.label}
-              initial={{ opacity: 0, scale: 0.92 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.08 + i * 0.02, duration: 0.2 }}
-              whileTap={{ scale: 0.94 }}
-              onClick={() => { haptic.light(); navigate(item.route); }}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 6,
-                padding: '11px 6px',
-                borderRadius: 14,
-                background: 'var(--bg-secondary, #18191d)',
-                border: '1px solid var(--border-color, rgba(255,255,255,0.1))',
-                cursor: 'pointer',
-                color: 'var(--text-primary)',
-                boxSizing: 'border-box',
-              }}
-            >
-              <div style={{
-                width: 32,
-                height: 32,
-                borderRadius: 9,
-                background: 'var(--bg-primary, rgba(255,255,255,0.04))',
-                border: '1px solid var(--border-color, rgba(255,255,255,0.1))',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--primary-blue, #3b82f6)',
-              }}>
-                <item.icon size={15} />
-              </div>
-              <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--text-primary)' }}>{item.label}</span>
-            </motion.button>
-          ))}
-        </div>
-      </section>
-
-      {/* ── RECENT ACTIVITY FEED ── */}
-      <section>
-        <SectionHeader
-          icon={<Activity size={12} style={{ color: 'var(--primary-blue, #3b82f6)' }} />}
-          title="Recent Activity"
-          action={
+      {/* Attention Strip */}
+      {alerts.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {alerts.map((a) => (
             <button
+              key={a.label}
               type="button"
-              onClick={() => { haptic.light(); navigate('/admin/dashboard/messages'); }}
+              onClick={() => go(a.route)}
               style={{
-                display: 'flex', alignItems: 'center', gap: 3,
-                background: 'transparent', border: 'none',
-                fontSize: 10.5, fontWeight: 600, color: 'var(--primary-blue, #3b82f6)', cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: '9px 12px',
+                borderRadius: 10,
+                border: `1px solid ${a.color}38`,
+                background: `${a.color}12`,
+                color: a.color,
+                fontSize: 12,
+                fontWeight: 600,
+                fontFamily: 'inherit',
+                cursor: 'pointer',
               }}
             >
-              View all <ArrowRight size={10} />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                <AlertCircle size={13.5} />
+                {a.label}
+              </span>
+              <ArrowRight size={13} />
             </button>
-          }
-        />
-        <div style={{
-          padding: '8px 14px',
-          borderRadius: 16,
-          background: 'var(--bg-secondary, #18191d)',
-          border: '1px solid var(--border-color, rgba(255,255,255,0.1))',
-          boxSizing: 'border-box',
-        }}>
-          {loadingFeed ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
-              <RefreshCw size={15} color="var(--text-muted)" className="spinning" />
+          ))}
+        </div>
+      )}
+
+      {/* Unified 2x2 KPI Strip */}
+      <section className="am-kpis" aria-label="Overview metrics">
+        {kpis.map(({ label, value, sub, icon: Icon, color, route }) => (
+          <button key={label} type="button" className="am-kpi" onClick={() => go(route)}>
+            <div className="ac-kpi-top">
+              <span className="ac-kpi-label">{label}</span>
+              <Icon size={13} color={color} strokeWidth={2} />
             </div>
-          ) : activityFeed.length === 0 ? (
-            <EmptyFeedState />
+            <div className="ac-kpi-val" style={{ fontSize: 22 }}>
+              {stats.loading ? <Loader2 size={15} className="spin" color="var(--pcms-accent)" /> : value}
+            </div>
+            <div className="ac-kpi-meta">{sub}</div>
+          </button>
+        ))}
+      </section>
+
+      {/* Compact 3x2 Quick Actions */}
+      <section className="ac-card">
+        <div className="ac-card-head">
+          <span className="ac-card-title">Quick Actions</span>
+        </div>
+        <div className="ac-card-body">
+          <div className="am-qa-grid">
+            {quickActions.map(({ label, icon: Icon, color, route, href }) => (
+              href ? (
+                <a key={label} href={href} target="_blank" rel="noreferrer" className="am-qa-btn" style={{ textDecoration: 'none' }}>
+                  <Icon size={16} color={color} strokeWidth={1.9} />
+                  <span>{label}</span>
+                </a>
+              ) : (
+                <button key={label} type="button" className="am-qa-btn" onClick={() => go(route)}>
+                  <Icon size={16} color={color} strokeWidth={1.9} />
+                  <span>{label}</span>
+                </button>
+              )
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Flat Hairline Recent Activity */}
+      <section className="ac-card">
+        <div className="ac-card-head">
+          <span className="ac-card-title">Recent Activity</span>
+          <button
+            type="button"
+            onClick={() => go('/admin/dashboard/messages')}
+            style={{ border: 0, background: 'none', color: 'var(--pcms-accent)', fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: 0 }}
+          >
+            Inbox →
+          </button>
+        </div>
+        <div className="ac-card-body" style={{ paddingTop: 2, paddingBottom: 2, gap: 0 }}>
+          {loadingFeed ? (
+            <div className="ac-loading" style={{ padding: 20 }}><Loader2 size={16} className="spin" /></div>
+          ) : recentItems.length === 0 ? (
+            <div className="ac-empty" style={{ padding: 20 }}>No recent activity.</div>
           ) : (
-            activityFeed.map(({ key, ...itemProps }, i) => (
-              <ActivityItem key={key} {...itemProps} delay={i * 0.04} />
+            recentItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="ac-row"
+                onClick={() => go(item.route)}
+                style={{ width: '100%', border: 0, borderBottom: '1px solid var(--pcms-line)', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', padding: '9px 0' }}
+              >
+                <span className="ac-row-main">
+                  <span className="ac-dot" style={{ color: item.color }} aria-hidden="true" />
+                  <span style={{ textAlign: 'left', minWidth: 0 }}>
+                    <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--pcms-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</span>
+                    <span style={{ display: 'block', fontSize: 10.5, color: 'var(--pcms-muted)' }}>{item.sub}</span>
+                  </span>
+                </span>
+                <span className="ac-mono" style={{ fontSize: 10.5, color: 'var(--pcms-muted-2)', flexShrink: 0 }}>{timeAgo(item.ts)}</span>
+              </button>
             ))
           )}
         </div>
       </section>
-    </div>
+    </motion.div>
   );
-}
-
-// ── Helpers ──
-function SectionHeader({ icon, title, action }) {
-  return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: 8,
-      padding: '0 2px',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-        {icon}
-        <span style={{
-          fontSize: 10.5,
-          fontWeight: 700,
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-          color: 'var(--text-muted, #94a3b8)',
-        }}>
-          {title}
-        </span>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-function EmptyFeedState() {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 0 10px', gap: 4 }}>
-      <div style={{ fontSize: 24 }}>📭</div>
-      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>No recent activity</span>
-      <span style={{ fontSize: 10, color: 'var(--text-muted)', opacity: 0.8 }}>Events synchronize in real time</span>
-    </div>
-  );
-}
-
-function formatRelativeTime(isoString) {
-  if (!isoString) return 'Recently';
-  const seconds = Math.floor((Date.now() - new Date(isoString).getTime()) / 1000);
-  if (seconds < 60) return 'Just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86400)}d ago`;
 }

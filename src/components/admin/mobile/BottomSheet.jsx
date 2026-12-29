@@ -85,7 +85,7 @@ export default function BottomSheet({ isOpen, onClose, title, children }) {
             style={{
               position: 'fixed',
               inset: 0,
-              background: 'rgba(0, 0, 0, 0.7)',
+              background: 'rgba(0, 0, 0, 0.48)',
               backdropFilter: 'blur(8px)',
               WebkitBackdropFilter: 'blur(8px)',
               zIndex: 10000,
@@ -117,15 +117,15 @@ export default function BottomSheet({ isOpen, onClose, title, children }) {
               left: 0,
               right: 0,
               zIndex: 10001,
-              background: 'var(--pcms-panel, #121215)',
-              borderTop: '1px solid var(--pcms-line, rgba(255, 255, 255, 0.15))',
-              borderRadius: '24px 24px 0 0',
+              background: 'var(--pcms-panel)',
+              borderTop: '1px solid var(--pcms-line)',
+              borderRadius: '20px 20px 0 0',
               maxHeight: '88vh',
               display: 'flex',
               flexDirection: 'column',
-              boxShadow: '0 -12px 40px rgba(0, 0, 0, 0.6)',
+              boxShadow: '0 -12px 36px rgba(0, 0, 0, 0.24)',
               overflow: 'hidden',
-              paddingBottom: 'calc(24px + env(safe-area-inset-bottom, 16px))',
+              paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 12px))',
             }}
             role="dialog"
             aria-modal="true"
@@ -149,21 +149,21 @@ export default function BottomSheet({ isOpen, onClose, title, children }) {
                 flexShrink: 0
               }}
             >
-              <div className="admin-sheet-handle" style={{ width: 38, height: 5, borderRadius: 3, background: 'rgba(255, 255, 255, 0.25)' }} />
+              <div className="admin-sheet-handle" style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--pcms-line)', opacity: 0.9 }} />
             </div>
 
             {/* Header */}
-            <div className="admin-sheet-header" style={{ padding: '8px 20px 14px', borderBottom: '1px solid var(--pcms-line-soft, rgba(255, 255, 255, 0.08))', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+            <div className="admin-sheet-header" style={{ padding: '6px 16px 12px', borderBottom: '1px solid var(--pcms-line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
               {title ? (
-                <h3 id="sheet-title" className="admin-sheet-title" style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--pcms-text, #ffffff)', fontFamily: "'Space Grotesk', sans-serif" }}>{title}</h3>
+                <h3 id="sheet-title" className="admin-sheet-title" style={{ margin: 0, fontSize: 14.5, fontWeight: 700, color: 'var(--pcms-text)', letterSpacing: '-0.015em' }}>{title}</h3>
               ) : <div />}
               <button
                 className="admin-sheet-close-btn"
                 onClick={onClose}
                 aria-label="Close dialog"
-                style={{ background: 'rgba(255, 255, 255, 0.08)', border: 'none', borderRadius: '50%', width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--pcms-muted, #a1a1aa)', cursor: 'pointer' }}
+                style={{ background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)', borderRadius: '50%', width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--pcms-muted)', cursor: 'pointer' }}
               >
-                <X size={18} />
+                <X size={15} />
               </button>
             </div>
 

@@ -251,13 +251,21 @@ export function initDiagnosticsTelemetry() {
     });
   });
 
-  // 3. Wrap console.error to catch component and library logs
+  // 3. Wrap console.error to catch component and library logs (with re-entrancy & circular-JSON guards)
   const origConsoleError = console.error;
+  let inConsoleHook = false;
+  const safeFormatArg = (a) => {
+    if (typeof a !== 'object' || a === null) return String(a);
+    if (a.message) return String(a.message);
+    try { return JSON.stringify(a); } catch { return Object.prototype.toString.call(a); }
+  };
   console.error = function (...args) {
     origConsoleError.apply(console, args);
+    if (inConsoleHook) return;
+    inConsoleHook = true;
 
     try {
-      const msg = args.map((a) => (typeof a === 'object' ? (a?.message || JSON.stringify(a)) : String(a))).join(' ');
+      const msg = args.map(safeFormatArg).join(' ');
 
       // Filter out noisy development-only HMR or React internal warnings
       if (
@@ -267,7 +275,8 @@ export function initDiagnosticsTelemetry() {
         msg.includes('chrome-extension') ||
         msg.includes('Failed to fetch dynamically imported module') ||
         msg.includes('[ErrorBoundary]') ||
-        msg.includes('Failed to load resource')
+        msg.includes('Failed to load resource') ||
+        msg.includes('[DiagnosticsEngine]')
       ) {
         return;
       }
@@ -281,23 +290,34 @@ export function initDiagnosticsTelemetry() {
         stack: new Error().stack,
         fixActionLabel: 'Review Console Log',
       });
-    } catch (_) {}
+    } catch (_) {} finally {
+      inConsoleHook = false;
+    }
   };
 
-  // 4. Monkey-patch window.fetch to detect failed network requests
+  // 4. Monkey-patch window.fetch to detect failed network requests (redacting query strings/tokens)
   const origFetch = window.fetch;
+  const sanitizeUrl = (raw) => {
+    try {
+      const u = new URL(raw, window.location.origin);
+      return `${u.origin}${u.pathname}`;
+    } catch {
+      return String(raw || 'unknown-url').split('?')[0];
+    }
+  };
   window.fetch = async function (...args) {
-    const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || 'unknown-url';
+    const rawUrl = typeof args[0] === 'string' ? args[0] : args[0]?.url || 'unknown-url';
+    const safeUrl = sanitizeUrl(rawUrl);
     const method = (args[1]?.method || 'GET').toUpperCase();
 
     // Whitelist optional/transient/local endpoints that should not generate error noise
     const isIgnoredUrl =
-      url.includes('/api/health') ||
-      url.includes('/kb_gaps') ||
-      url.includes('api.github.com') ||
-      url.includes('localhost:5173/@vite') ||
-      url.includes('localhost:5173/src/') ||
-      url.includes('.hot-update.');
+      rawUrl.includes('/api/health') ||
+      rawUrl.includes('/kb_gaps') ||
+      rawUrl.includes('api.github.com') ||
+      rawUrl.includes('localhost:5173/@vite') ||
+      rawUrl.includes('localhost:5173/src/') ||
+      rawUrl.includes('.hot-update.');
 
     try {
       const response = await origFetch.apply(this, args);
@@ -308,7 +328,7 @@ export function initDiagnosticsTelemetry() {
           type: 'network',
           severity: response.status >= 500 ? 'critical' : 'error',
           title: `HTTP ${response.status} Request Failure`,
-          message: `${method} ${url} returned ${response.status} (${response.statusText || 'Error'})`,
+          message: `${method} ${safeUrl} returned ${response.status} (${response.statusText || 'Error'})`,
           source: 'window.fetch',
           fixActionLabel: 'Check Endpoint & CORS',
         });
@@ -316,13 +336,13 @@ export function initDiagnosticsTelemetry() {
 
       return response;
     } catch (err) {
-      // Network drop or CORS failure
-      if (!err.message?.includes('aborted') && !isIgnoredUrl) {
+      const errMsg = err?.message || String(err || 'Network error');
+      if (!errMsg.includes('aborted') && !isIgnoredUrl) {
         reportDiagnosticsIssue({
           type: 'network',
           severity: 'error',
           title: 'Network Request Failed',
-          message: `${method} ${url} failed to connect: ${err.message}`,
+          message: `${method} ${safeUrl} failed to connect: ${errMsg}`,
           source: 'window.fetch',
           fixActionLabel: 'Check Connection',
         });
@@ -506,8 +526,8 @@ export async function runComprehensiveDeepScan(progressCallback) {
         });
       }
 
-      // Check SEO & settings
-      const bio = settings.short_bio || settings.seo_description || (typeof document !== 'undefined' ? document.querySelector('meta[property="og:description"]')?.getAttribute('content') : '') || '';
+      // Check SEO & settings (match real `hero_tagline` column)
+      const bio = settings.hero_tagline || settings.short_bio || settings.seo_description || (typeof document !== 'undefined' ? document.querySelector('meta[property="og:description"]')?.getAttribute('content') : '') || '';
       if (!bio || bio.length < 20) {
         foundIssues.push({
           type: 'data',

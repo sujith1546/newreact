@@ -178,6 +178,27 @@ function localApiDevPlugin() {
           }
         }
 
+        if (url.startsWith('/api/admin-ai')) {
+          const buffers = [];
+          for await (const chunk of req) {
+            buffers.push(chunk);
+          }
+          const rawBody = Buffer.concat(buffers).toString('utf-8');
+          try {
+            req.body = rawBody ? JSON.parse(rawBody) : {};
+          } catch {
+            req.body = {};
+          }
+          res.setHeader('Content-Type', 'application/json');
+          try {
+            const mod = await import('./api/admin-ai.js');
+            return await mod.default(req, res);
+          } catch (err) {
+            res.statusCode = 500;
+            return res.end(JSON.stringify({ error: err?.message || 'Admin AI proxy failed' }));
+          }
+        }
+
         if (url.startsWith('/api/contact')) {
           const buffers = [];
           for await (const chunk of req) {

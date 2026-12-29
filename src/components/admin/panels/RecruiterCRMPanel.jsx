@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, Mail, X, Loader2, RefreshCw, Copy, Check } from 'lucide-react';
+import { Mail, X, Loader2, RefreshCw, Copy, Check } from 'lucide-react';
 import { supabase } from '../../../lib/supabaseClient';
 
 const COLUMNS = [
-  { key: 'new', label: 'New', color: '#6366F1', bg: 'rgba(99,102,241,0.08)' },
-  { key: 'reviewed', label: 'Reviewed', color: '#F59E0B', bg: 'rgba(245,158,11,0.08)' },
-  { key: 'contacted', label: 'Contacted', color: '#10B981', bg: 'rgba(16,185,129,0.08)' },
-  { key: 'closed', label: 'Closed', color: '#8896B3', bg: 'rgba(136,150,179,0.08)' },
+  { key: 'new', label: 'New', color: '#6366F1' },
+  { key: 'reviewed', label: 'Reviewed', color: '#F59E0B' },
+  { key: 'contacted', label: 'Contacted', color: '#10B981' },
+  { key: 'closed', label: 'Closed', color: '#64748B' },
 ];
 
 const EMAIL_TEMPLATES = [
@@ -41,18 +41,18 @@ function getPriorityScore(message) {
 }
 
 function getPriorityColor(score) {
-  return { 5: '#10B981', 4: '#6366F1', 3: '#F59E0B', 2: '#F97316', 1: '#8896B3' }[score] || '#8896B3';
+  return { 5: '#10B981', 4: '#6366F1', 3: '#F59E0B', 2: '#F97316', 1: '#64748B' }[score] || '#64748B';
 }
 
 function timeAgo(ts) {
   if (!ts) return '';
   const diff = Date.now() - new Date(ts).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
+  if (hrs < 24) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
 }
 
 function MessageCard({ msg, onSelect, onMove, isSelected }) {
@@ -61,36 +61,42 @@ function MessageCard({ msg, onSelect, onMove, isSelected }) {
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, scale: 0.96 }}
+      initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.94 }}
+      exit={{ opacity: 0, scale: 0.96 }}
       onClick={() => onSelect(msg)}
       style={{
-        padding: '10px 12px',
-        borderRadius: 10,
-        background: isSelected ? 'rgba(99,102,241,0.08)' : 'var(--pcms-panel)',
-        border: `1px solid ${isSelected ? 'rgba(99,102,241,0.35)' : 'var(--pcms-line)'}`,
+        padding: '9px 10px',
+        borderRadius: 8,
+        background: isSelected ? 'var(--pcms-panel-2)' : 'var(--pcms-panel)',
+        border: `1px solid ${isSelected ? 'var(--pcms-accent, #6366f1)' : 'var(--pcms-line)'}`,
         cursor: 'pointer',
-        marginBottom: 8,
-        transition: 'all 0.15s'
+        marginBottom: 6,
+        transition: 'border-color 0.14s ease, background-color 0.14s ease',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ width: 8, height: 8, borderRadius: '50%', background: scoreColor, flexShrink: 0 }} title={`Priority: ${score}/5`} />
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--pcms-text)' }}>{msg.name || 'Anonymous Recruiter'}</span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 3 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: scoreColor, flexShrink: 0 }} title={`Priority ${score}/5`} />
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--pcms-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {msg.name || 'Anonymous'}
+          </span>
         </div>
-        <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--pcms-muted)', background: 'var(--pcms-panel-2)', padding: '2px 6px', borderRadius: 6, flexShrink: 0 }}>{timeAgo(msg.created_at)}</span>
+        <span className="ac-mono" style={{ fontSize: 10, color: 'var(--pcms-muted-2)', flexShrink: 0 }}>{timeAgo(msg.created_at)}</span>
       </div>
-      <p style={{ margin: '0 0 6px', fontSize: 11, color: 'var(--pcms-muted)', lineHeight: 1.4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{msg.email}</p>
-      <p style={{ margin: '0 0 8px', fontSize: 12, color: 'var(--pcms-text)', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{msg.message}</p>
+      <div style={{ fontSize: 10.5, color: 'var(--pcms-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 4 }}>
+        {msg.email}
+      </div>
+      <p style={{ margin: '0 0 7px', fontSize: 11.5, color: 'var(--pcms-text)', opacity: 0.86, lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        {msg.message}
+      </p>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-        {COLUMNS.filter(c => c.key !== (msg.status || 'new')).map(c => (
+        {COLUMNS.filter(c => c.key !== (msg.status === 'replied' ? 'contacted' : (msg.status || 'new'))).map(c => (
           <button
             key={c.key}
             type="button"
             onClick={e => { e.stopPropagation(); onMove(msg.id, c.key); }}
-            style={{ fontSize: 10, padding: '2px 7px', borderRadius: 5, border: `1px solid ${c.color}40`, background: `${c.color}10`, color: c.color, cursor: 'pointer', fontWeight: 600 }}
+            style={{ fontSize: 9.5, padding: '2px 6px', borderRadius: 5, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', color: 'var(--pcms-muted)', cursor: 'pointer', fontWeight: 500 }}
           >
             → {c.label}
           </button>
@@ -109,28 +115,40 @@ export default function RecruiterCRMPanel() {
   const loadMessages = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.from('contact_messages').select('*').order('created_at', { ascending: false });
+      const { data } = await supabase
+        .from('contact_messages')
+        .select('id, name, email, message, status, is_read, is_archived, is_spam, created_at')
+        .order('created_at', { ascending: false });
       setMessages(data || []);
-    } catch (_) {}
+    } catch {}
     setLoading(false);
   };
 
-  useEffect(() => { loadMessages(); }, []);
+  useEffect(() => {
+    loadMessages();
+    const onRefresh = () => loadMessages();
+    window.addEventListener('pcms_force_refresh', onRefresh);
+    return () => window.removeEventListener('pcms_force_refresh', onRefresh);
+  }, []);
 
   const handleMove = async (id, newStatus) => {
     try {
-      await supabase.from('contact_messages').update({ status: newStatus }).eq('id', id);
-    } catch (_) {}
-    setMessages(prev => prev.map(m => m.id === id ? { ...m, status: newStatus } : m));
-    if (selected?.id === id) setSelected(prev => ({ ...prev, status: newStatus }));
+      const { error } = await supabase.from('contact_messages').update({ status: newStatus }).eq('id', id);
+      if (error) return;
+      setMessages(prev => prev.map(m => m.id === id ? { ...m, status: newStatus } : m));
+      if (selected?.id === id) setSelected(prev => ({ ...prev, status: newStatus }));
+      window.dispatchEvent(new CustomEvent('pcms_data_updated', { detail: { table: 'contact_messages' } }));
+    } catch {}
   };
 
   const handleMarkRead = async (id) => {
     try {
-      await supabase.from('contact_messages').update({ is_read: true }).eq('id', id);
-    } catch (_) {}
-    setMessages(prev => prev.map(m => m.id === id ? { ...m, is_read: true, read: true } : m));
-    if (selected?.id === id) setSelected(prev => ({ ...prev, is_read: true, read: true }));
+      const { error } = await supabase.from('contact_messages').update({ is_read: true }).eq('id', id);
+      if (error) return;
+      setMessages(prev => prev.map(m => m.id === id ? { ...m, is_read: true } : m));
+      if (selected?.id === id) setSelected(prev => ({ ...prev, is_read: true }));
+      window.dispatchEvent(new CustomEvent('pcms_data_updated', { detail: { table: 'contact_messages' } }));
+    } catch {}
   };
 
   const handleCopyTemplate = (template) => {
@@ -140,63 +158,57 @@ export default function RecruiterCRMPanel() {
     setTimeout(() => setCopiedTemplate(null), 2000);
   };
 
-  const columnMessages = (key) => messages.filter(m => (m.status || 'new') === key);
-  const totalNew = columnMessages('new').length;
-  const totalContacted = columnMessages('contacted').length;
+  const activeLeads = messages.filter(m => !m.is_archived && !m.is_spam);
+  const normalizeStage = (s) => (s === 'replied' ? 'contacted' : (s || 'new'));
+  const columnMessages = (key) => activeLeads.filter(m => normalizeStage(m.status) === key);
 
   if (loading) {
-    return <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><Loader2 size={24} className="spin" style={{ color: 'var(--pcms-accent)' }} /></div>;
+    return <div className="ac-loading"><Loader2 size={20} className="spin" /></div>;
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg, #6366F1, #8B5CF6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Users size={18} color="#fff" />
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--pcms-text)', fontFamily: "'Space Grotesk', sans-serif" }}>Recruiter CRM</h2>
-            <p style={{ margin: 0, fontSize: 12, color: 'var(--pcms-muted)' }}>Interactive candidate pipeline & lead management</p>
-          </div>
+    <div className="ac-page">
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <p className="ac-desc">Recruiter lead pipeline &amp; outreach templates</p>
+          <span className="ac-pill ac-mono">{activeLeads.length} active</span>
+          <span className="ac-pill is-accent ac-mono">{columnMessages('new').length} new</span>
+          <span className="ac-pill is-green ac-mono">{columnMessages('contacted').length} contacted</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ display: 'flex', gap: 8 }}>
-            {[
-              { label: 'Total Inbound', value: messages.length, color: '#6366F1' },
-              { label: 'Unreviewed', value: totalNew, color: '#EC4899' },
-              { label: 'Contacted', value: totalContacted, color: '#10B981' }
-            ].map(s => (
-              <div key={s.label} style={{ textAlign: 'center', padding: '6px 12px', borderRadius: 8, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: s.color }}>{s.value}</div>
-                <div style={{ fontSize: 10, color: 'var(--pcms-muted)', fontWeight: 600 }}>{s.label}</div>
-              </div>
-            ))}
-          </div>
-          <button type="button" onClick={loadMessages} style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', color: 'var(--pcms-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <RefreshCw size={14} />
+        <div className="ac-bar-right">
+          <button type="button" className="ac-icon-btn" onClick={loadMessages} title="Refresh leads" aria-label="Refresh">
+            <RefreshCw size={13} />
           </button>
         </div>
       </div>
 
-      {/* Kanban Layout */}
+      {/* Kanban */}
       <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10, flex: 1, minWidth: 0 }}>
           {COLUMNS.map(col => {
             const colMsgs = columnMessages(col.key);
             return (
-              <div key={col.key} style={{ background: col.bg, border: `1px solid ${col.color}30`, borderRadius: 12, padding: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: col.color }}>{col.label}</span>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: col.color, background: `${col.color}18`, width: 22, height: 22, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    {colMsgs.length}
+              <div
+                key={col.key}
+                style={{
+                  background: 'var(--pcms-panel-2)',
+                  border: '1px solid var(--pcms-line)',
+                  borderRadius: 10,
+                  padding: 8,
+                  minWidth: 0,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 4px 8px' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--pcms-text)' }}>
+                    <span className="ac-dot" style={{ color: col.color }} aria-hidden="true" />
+                    {col.label}
                   </span>
+                  <span className="ac-mono" style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--pcms-muted)' }}>{colMsgs.length}</span>
                 </div>
-                <div style={{ maxHeight: 440, overflowY: 'auto', scrollbarWidth: 'thin' }}>
+                <div style={{ maxHeight: 410, overflowY: 'auto', scrollbarWidth: 'thin' }}>
                   <AnimatePresence>
                     {colMsgs.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--pcms-muted)', fontSize: 11 }}>No items</div>
+                      <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--pcms-muted-2)', fontSize: 11 }}>Empty</div>
                     ) : (
                       colMsgs.map(msg => (
                         <MessageCard key={msg.id} msg={msg} onSelect={setSelected} onMove={handleMove} isSelected={selected?.id === msg.id} />
@@ -209,116 +221,102 @@ export default function RecruiterCRMPanel() {
           })}
         </div>
 
-        {/* Selected Drawer / Detail */}
         <AnimatePresence>
           {selected && (
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
+            <motion.aside
+              initial={{ opacity: 0, x: 14 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              style={{
-                width: 290,
-                flexShrink: 0,
-                background: 'var(--pcms-panel)',
-                border: '1px solid var(--pcms-line)',
-                borderRadius: 12,
-                overflow: 'hidden'
-              }}
+              exit={{ opacity: 0, x: 14 }}
+              className="ac-card"
+              style={{ width: 276, flexShrink: 0 }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', borderBottom: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)' }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--pcms-text)' }}>Lead Details</span>
-                <button type="button" onClick={() => setSelected(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--pcms-muted)', display: 'flex', alignItems: 'center' }}><X size={15} /></button>
+              <div className="ac-card-head">
+                <span className="ac-card-title">Lead Details</span>
+                <button type="button" className="ac-icon-btn" style={{ width: 24, height: 24, border: 'none', background: 'transparent' }} onClick={() => setSelected(null)} aria-label="Close details">
+                  <X size={14} />
+                </button>
               </div>
-              <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="ac-card-body">
                 <div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--pcms-text)', marginBottom: 2 }}>{selected.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--pcms-muted)' }}>{selected.email}</div>
-                  <div style={{ fontSize: 10, color: 'var(--pcms-muted)', marginTop: 4 }}>Received: {timeAgo(selected.created_at)}</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--pcms-text)' }}>{selected.name || 'Anonymous'}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--pcms-muted)', marginTop: 1 }}>{selected.email}</div>
+                  <div className="ac-mono" style={{ fontSize: 10, color: 'var(--pcms-muted-2)', marginTop: 3 }}>Received {timeAgo(selected.created_at)} ago</div>
                 </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                   {(() => {
                     const s = getPriorityScore(selected.message);
-                    return <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: `${getPriorityColor(s)}18`, color: getPriorityColor(s), border: `1px solid ${getPriorityColor(s)}40` }}>Priority {s}/5</span>;
+                    const c = getPriorityColor(s);
+                    return <span className="ac-pill" style={{ borderColor: `${c}40`, background: `${c}12`, color: c }}>P{s} Priority</span>;
                   })()}
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: selected.read ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)', color: selected.read ? '#10B981' : '#EF4444', border: `1px solid ${selected.read ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)'}` }}>
-                    {selected.read ? 'Read' : 'Unread'}
+                  <span className={`ac-pill ${selected.is_read ? 'is-green' : 'is-red'}`}>
+                    {selected.is_read ? 'Read' : 'Unread'}
                   </span>
+                  {selected.status === 'replied' && (
+                    <span className="ac-pill is-accent">Replied</span>
+                  )}
                 </div>
-                <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)', fontSize: 12, color: 'var(--pcms-text)', lineHeight: 1.6, maxHeight: 150, overflowY: 'auto' }}>
+                <div style={{ padding: '9px 11px', borderRadius: 8, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)', fontSize: 12, color: 'var(--pcms-text)', lineHeight: 1.5, maxHeight: 140, overflowY: 'auto' }}>
                   {selected.message}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 6 }}>
                   <a
-                    href={`mailto:${selected.email}?subject=Re: Inbound from portfolio`}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '9px', borderRadius: 8, background: '#6366F1', color: '#fff', textDecoration: 'none', fontSize: 12, fontWeight: 700 }}
+                    href={`mailto:${encodeURIComponent(selected.email || '')}?subject=${encodeURIComponent('Re: Inbound from portfolio')}&body=${encodeURIComponent(`Hi ${selected.name || 'there'},\n\n`)}`}
+                    className="ac-btn is-primary"
+                    style={{ flex: 1, justifyContent: 'center' }}
                   >
-                    <Mail size={13} /> Open Mail Client
+                    <Mail size={12.5} /> Reply
                   </a>
-                  {!selected.read && (
-                    <button
-                      type="button"
-                      onClick={() => handleMarkRead(selected.id)}
-                      style={{ padding: '8px', borderRadius: 8, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', color: 'var(--pcms-text)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
-                    >
-                      Mark as Read
-                    </button>
+                  {!selected.is_read && (
+                    <button type="button" className="ac-btn" onClick={() => handleMarkRead(selected.id)}>Mark Read</button>
                   )}
                 </div>
                 <div>
-                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--pcms-muted)', marginBottom: 6 }}>Update Pipeline Stage</div>
+                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--pcms-muted)', marginBottom: 5 }}>Move Stage</div>
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {COLUMNS.filter(c => c.key !== (selected.status || 'new')).map(c => (
-                      <button
-                        key={c.key}
-                        type="button"
-                        onClick={() => handleMove(selected.id, c.key)}
-                        style={{ fontSize: 11, padding: '4px 10px', borderRadius: 6, border: `1px solid ${c.color}40`, background: `${c.color}10`, color: c.color, cursor: 'pointer', fontWeight: 600 }}
-                      >
+                    {COLUMNS.filter(c => c.key !== normalizeStage(selected.status)).map(c => (
+                      <button key={c.key} type="button" className="ac-btn" style={{ height: 24, fontSize: 10.5, padding: '0 8px' }} onClick={() => handleMove(selected.id, c.key)}>
                         {c.label}
                       </button>
                     ))}
                   </div>
                 </div>
               </div>
-            </motion.div>
+            </motion.aside>
           )}
         </AnimatePresence>
       </div>
 
       {/* Response Templates */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="pcms-panel-card">
-        <div className="pcms-panel-header">
-          <div className="pcms-panel-title-row">
-            <div className="pcms-panel-icon" style={{ background: 'rgba(16,185,129,0.12)', color: '#10B981' }}><Mail size={15} /></div>
-            <div>
-              <div className="pcms-panel-title">Recruiter Email Templates</div>
-              <div className="pcms-panel-subtitle">Instant clipboard templates pre-formatted for outreach</div>
-            </div>
-          </div>
+      <section className="ac-card">
+        <div className="ac-card-head">
+          <span className="ac-card-title">
+            <Mail size={13} style={{ color: '#10B981' }} aria-hidden="true" />
+            Email Templates
+          </span>
+          <span className="ac-card-meta">One-click copy</span>
         </div>
-        <div className="pcms-panel-body">
+        <div className="ac-card-body">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
             {EMAIL_TEMPLATES.map(t => (
-              <div key={t.label} style={{ padding: '14px', borderRadius: 10, background: 'var(--pcms-panel-2)', border: `1px solid ${t.color}30` }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: t.color }}>{t.label}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyTemplate(t)}
-                    style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 6, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel)', color: copiedTemplate === t.label ? '#10B981' : 'var(--pcms-muted)', fontSize: 11, cursor: 'pointer' }}
-                  >
-                    {copiedTemplate === t.label ? <Check size={11} /> : <Copy size={11} />}
+              <div key={t.label} style={{ padding: '10px 12px', borderRadius: 9, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--pcms-text)' }}>
+                    <span className="ac-dot" style={{ color: t.color }} aria-hidden="true" />
+                    {t.label}
+                  </span>
+                  <button type="button" className="ac-btn" style={{ height: 23, fontSize: 10.5, padding: '0 7px' }} onClick={() => handleCopyTemplate(t)}>
+                    {copiedTemplate === t.label ? <Check size={11} color="#10B981" /> : <Copy size={11} />}
                     {copiedTemplate === t.label ? 'Copied' : 'Copy'}
                   </button>
                 </div>
-                <p style={{ margin: 0, fontSize: 11, color: 'var(--pcms-muted)', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                <p style={{ margin: 0, fontSize: 11, color: 'var(--pcms-muted)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                   {t.body}
                 </p>
               </div>
             ))}
           </div>
         </div>
-      </motion.div>
+      </section>
     </div>
   );
 }

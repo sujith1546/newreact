@@ -181,6 +181,11 @@ export default function MomentsPanel() {
           e.target.value = '';
         }
       };
+      reader.onerror = () => {
+        showToast('Failed to read selected image file', 'error');
+        setUploadingImage(false);
+        e.target.value = '';
+      };
       reader.readAsDataURL(file);
     } catch (err) {
       showToast(`Upload error: ${err.message}`, 'error');
@@ -215,8 +220,9 @@ export default function MomentsPanel() {
     };
 
     if (editingId) {
+      const { id: _ignoreId, ...updateFields } = payload;
       const { data, error } = await supabase
-        .from('moments').update(payload).eq('id', editingId).select().single();
+        .from('moments').update(updateFields).eq('id', editingId).select().single();
       if (!error && data) {
         setMoments(prev => prev.map(m => m.id === data.id ? data : m)
           .sort((a, b) => a.display_order - b.display_order));
@@ -261,20 +267,43 @@ export default function MomentsPanel() {
 
     const a = sorted[idx];
     const b = sorted[swapIdx];
-    const tmpOrder = a.display_order;
+    const hasDuplicateOrder = new Set(sorted.map(m => m.display_order)).size !== sorted.length;
+
+    if (hasDuplicateOrder) {
+      // Normalize all display_order values and swap idx/swapIdx atomically
+      const reordered = [...sorted];
+      [reordered[idx], reordered[swapIdx]] = [reordered[swapIdx], reordered[idx]];
+      const updates = reordered.map((m, i) => ({ ...m, display_order: (i + 1) * 10 }));
+      const results = await Promise.all(
+        updates.map(m => supabase.from('moments').update({ display_order: m.display_order }).eq('id', m.id))
+      );
+      const err = results.find(r => r.error)?.error;
+      if (err) {
+        showToast(err.message || 'Failed to reorder', 'error');
+        return;
+      }
+      setMoments(updates);
+      notifyDataMutation('moments', 'UPDATE', updates[swapIdx]);
+      return;
+    }
 
     const newA = { ...a, display_order: b.display_order };
-    const newB = { ...b, display_order: tmpOrder };
+    const newB = { ...b, display_order: a.display_order };
 
-    await Promise.all([
+    const [resA, resB] = await Promise.all([
       supabase.from('moments').update({ display_order: newA.display_order }).eq('id', newA.id),
       supabase.from('moments').update({ display_order: newB.display_order }).eq('id', newB.id),
     ]);
+    if (resA.error || resB.error) {
+      showToast(resA.error?.message || resB.error?.message || 'Failed to reorder', 'error');
+      return;
+    }
     setMoments(prev => prev.map(m => {
       if (m.id === newA.id) return newA;
       if (m.id === newB.id) return newB;
       return m;
-    }).sort((a, b) => a.display_order - b.display_order));
+    }).sort((x, y) => x.display_order - y.display_order));
+    notifyDataMutation('moments', 'UPDATE', newA);
   };
 
   /* ── Toggle Featured ──────────────────────────────────────────────────── */
@@ -290,8 +319,8 @@ export default function MomentsPanel() {
   /* ── Filtered List ────────────────────────────────────────────────────── */
   const filtered = moments
     .filter(m => filterType === 'all' || m.type === filterType)
-    .filter(m => !search || m.title.toLowerCase().includes(search.toLowerCase()) ||
-                            m.description?.toLowerCase().includes(search.toLowerCase()));
+    .filter(m => !search || (m.title || '').toLowerCase().includes(search.toLowerCase()) ||
+                            (m.description || '').toLowerCase().includes(search.toLowerCase()));
 
   /* ── Stats ────────────────────────────────────────────────────────────── */
   const stats = {
@@ -354,43 +383,40 @@ export default function MomentsPanel() {
         </div>
       )}
 
-      {/* ── Stats ─────────────────────────────────────────────────────────── */}
-      <div style={S.statsRow}>
-        <StatCard label="Total Moments"  value={stats.total}      icon={<Sparkles size={14} />} />
-        <StatCard label="Featured"       value={stats.featured}   icon={<Star size={14} />} />
-        <StatCard label="Milestones"     value={stats.milestones} icon={<Trophy size={14} />} />
-        <StatCard label="Photos"         value={stats.photos}     icon={<Camera size={14} />} />
+      {/* ── Compact Stats Strip ─────────────────────────────────────────── */}
+      <div className="ac-kpis" style={{ marginBottom: 12 }}>
+        <div className="ac-kpi"><div className="ac-kpi-top"><span className="ac-kpi-label">Moments</span><Sparkles size={13} color="#8B5CF6" /></div><div className="ac-kpi-val">{stats.total}</div></div>
+        <div className="ac-kpi"><div className="ac-kpi-top"><span className="ac-kpi-label">Featured</span><Star size={13} color="#F59E0B" /></div><div className="ac-kpi-val">{stats.featured}</div></div>
+        <div className="ac-kpi"><div className="ac-kpi-top"><span className="ac-kpi-label">Milestones</span><Trophy size={13} color="#10B981" /></div><div className="ac-kpi-val">{stats.milestones}</div></div>
+        <div className="ac-kpi"><div className="ac-kpi-top"><span className="ac-kpi-label">Photos</span><Camera size={13} color="#3B82F6" /></div><div className="ac-kpi-val">{stats.photos}</div></div>
       </div>
 
       {/* ── Main Panel ────────────────────────────────────────────────────── */}
-      <div style={S.panelCard}>
-        {/* Panel Header */}
-        <div style={S.panelHeader}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ ...S.panelTitle }}>Moments</span>
-            <span style={{ fontSize: 11, color: 'var(--pcms-muted)', background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line)', borderRadius: 20, padding: '2px 8px' }}>
-              {filtered.length} of {moments.length}
-            </span>
+      <div className="ac-card">
+        {/* Compact Panel Header */}
+        <div className="ac-bar" style={{ padding: '10px 14px', borderBottom: '1px solid var(--pcms-line)' }}>
+          <div className="ac-bar-left">
+            <span className="ac-card-title">Moments</span>
+            <span className="ac-pill ac-mono">{filtered.length} / {moments.length}</span>
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            {/* Search */}
+          <div className="ac-bar-right">
             <input
-              style={{ ...inputStyle, width: 160, padding: '5px 10px' }}
+              className="ac-search"
+              style={{ width: 170, paddingLeft: 10 }}
               placeholder="Search moments…"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
-            {/* Type filter */}
             <select
-              style={{ ...inputStyle, width: 130, padding: '5px 8px' }}
+              className="pcms-select"
               value={filterType}
               onChange={e => setFilterType(e.target.value)}
             >
               <option value="all">All types</option>
               {TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
-            <button style={S.panelAction} onClick={openAdd}>
-              <Plus size={13} /> Add Moment
+            <button type="button" className="ac-btn is-primary" onClick={openAdd}>
+              <Plus size={12.5} /> Add Moment
             </button>
           </div>
         </div>

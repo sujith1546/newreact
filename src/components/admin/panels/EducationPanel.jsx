@@ -75,33 +75,35 @@ export default function EducationPanel() {
     }
 
     setSaving(true);
+    const slugId = (formData.id || formData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')).trim() || `edu-${Date.now()}`;
     const payload = {
       ...formData,
-      id: formData.id || formData.title.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-      progress: parseInt(formData.progress) || 100,
-      display_order: parseInt(formData.display_order) || 0,
-      highlights: formData.highlights.filter(h => h.trim()),
-      back_stats: parsedStats
+      id: editingItem ? editingItem.id : slugId,
+      title: formData.title.trim(),
+      institution: formData.institution.trim(),
+      progress: Math.max(0, Math.min(100, parseInt(formData.progress, 10) || 100)),
+      display_order: parseInt(formData.display_order, 10) || 0,
+      highlights: (formData.highlights || []).filter(h => h && h.trim()),
+      back_stats: parsedStats,
     };
 
-    const isUpdate = edu.some(c => c.id === payload.id);
-
-    if (isUpdate) {
-      const { data, error } = await supabase.from('education').update(payload).eq('id', payload.id).select().single();
+    if (editingItem) {
+      const { id: _ignoreId, ...updateFields } = payload;
+      const { data, error } = await supabase.from('education').update(updateFields).eq('id', editingItem.id).select().single();
       if (!error && data) {
-        setEdu(edu.map(c => c.id === data.id ? data : c).sort((a,b) => a.display_order - b.display_order));
+        setEdu(edu.map(c => c.id === data.id ? data : c).sort((a, b) => a.display_order - b.display_order));
         notifyDataMutation('education', 'UPDATE', data);
         showToast('Education updated');
         closeModal();
-      } else showToast('Failed to update', 'error');
+      } else showToast(error?.message || 'Failed to update', 'error');
     } else {
       const { data, error } = await supabase.from('education').insert([payload]).select().single();
       if (!error && data) {
-        setEdu([...edu, data].sort((a,b) => a.display_order - b.display_order));
+        setEdu([...edu, data].sort((a, b) => a.display_order - b.display_order));
         notifyDataMutation('education', 'INSERT', data);
         showToast('Education added');
         closeModal();
-      } else showToast('Failed to add', 'error');
+      } else showToast(error?.message || 'Failed to add', 'error');
     }
     setSaving(false);
   };
@@ -122,49 +124,58 @@ export default function EducationPanel() {
   const inputStyle = { ...styles.input, background: 'var(--pcms-panel)' };
 
   return (
-    <>
+    <div className="ac-page">
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 9999, background: toast.type === 'error' ? '#ef4444' : '#10b981', color: '#fff', padding: '12px 20px', borderRadius: 10, fontSize: 13, fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }}>
+        <div style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 9999, background: toast.type === 'error' ? '#ef4444' : '#10b981', color: '#fff', padding: '8px 14px', borderRadius: 8, fontSize: 12, fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,0.25)' }}>
           {toast.msg}
         </div>
       )}
 
-      <PanelCard title="Education" action={{ label: "Add", icon: "ti-plus", onClick: () => openModal() }}>
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <p className="ac-desc">Academic journey &amp; scoring milestones</p>
+          <span className="ac-pill ac-mono">{edu.length} stages</span>
+        </div>
+        <div className="ac-bar-right">
+          <button type="button" className="ac-btn is-primary" onClick={() => openModal()}>
+            <Plus size={12.5} /> Add Education
+          </button>
+        </div>
+      </div>
+
+      <section className="ac-card">
         {edu.length === 0 ? (
           <EmptyState icon="ti-book" title="No education" description="Add your educational history." />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={styles.table}>
-              <thead><tr><th style={styles.th}>Degree / Title</th><th style={styles.th}>Institution</th><th style={styles.th}>Year</th><th style={{ ...styles.th, textAlign: 'right' }}>Actions</th></tr></thead>
-              <tbody>
-                {edu.map((item, i) => (
-                  <tr key={item.id} style={{ background: i % 2 === 0 ? 'transparent' : 'var(--pcms-panel-2)' }}>
-                    <td style={{ ...styles.td, fontWeight: 600, color: 'var(--pcms-text)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{ width: 10, height: 10, borderRadius: '50%', background: item.theme_color || '#EC4899' }} />
-                        <span>{item.title}</span>
-                        {item.score && (
-                          <span style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 7px', borderRadius: 4, background: 'rgba(236,72,153,0.12)', color: '#ec4899', border: '1px solid rgba(236,72,153,0.25)' }}>
-                            🎓 {item.score}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td style={{ ...styles.td, color: 'var(--pcms-muted)' }}>{item.institution}</td>
-                    <td style={{ ...styles.td, color: 'var(--pcms-muted)' }}>{item.year}</td>
-                    <td style={{ ...styles.td, textAlign: 'right' }}>
-                      <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
-                        <button onClick={() => openModal(item)} className="pcms-icon-btn edit"><Edit3 size={14} /></button>
-                        <button onClick={() => handleDelete(item.id, item.title)} className="pcms-icon-btn danger"><Trash2 size={14} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div style={{ padding: '4px 14px' }}>
+            {edu.map((item) => (
+              <div key={item.id} className="ac-row" style={{ padding: '10px 0' }}>
+                <div className="ac-row-main" style={{ gap: 10 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: item.theme_color || '#EC4899', flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--pcms-text)' }}>{item.title}</span>
+                      {item.score && (
+                        <span className="ac-pill ac-mono" style={{ height: 19, fontSize: 10, borderColor: `${item.theme_color || '#EC4899'}40`, color: item.theme_color || '#EC4899', background: `${item.theme_color || '#EC4899'}14` }}>
+                          {item.score}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--pcms-muted)', marginTop: 1 }}>{item.institution}</div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                  <span className="ac-mono" style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>{item.year}</span>
+                  <div style={{ display: 'flex', gap: 2 }}>
+                    <button type="button" onClick={() => openModal(item)} className="ac-icon-btn" style={{ width: 26, height: 26, border: 'none', background: 'transparent' }} title="Edit"><Edit3 size={13} /></button>
+                    <button type="button" onClick={() => handleDelete(item.id, item.title)} className="ac-icon-btn is-danger" style={{ width: 26, height: 26, border: 'none', background: 'transparent' }} title="Delete"><Trash2 size={13} /></button>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         )}
-      </PanelCard>
+      </section>
 
       {isModalOpen && (
         <div style={modalOverlay} onClick={closeModal}>
@@ -288,7 +299,7 @@ export default function EducationPanel() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

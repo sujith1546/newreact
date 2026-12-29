@@ -4,7 +4,7 @@ import {
   AlertOctagon, AlertTriangle, Info, CheckCircle2, RefreshCw,
   Download, Bug, ShieldCheck, Database, Search, Filter,
   Trash2, ExternalLink, Activity, Terminal, ChevronDown, ChevronUp,
-  Zap, Play, Check, X, ShieldAlert, Cpu
+  Zap, Play, Check, X, ShieldAlert, Cpu, Copy
 } from 'lucide-react';
 import {
   subscribeDiagnostics,
@@ -118,7 +118,7 @@ export default function DiagnosticsPanel() {
   const healthMeta = getHealthMeta(healthScore);
 
   return (
-    <div className="pcms-panel-container" style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 1400, margin: '0 auto' }}>
+    <div className="ac-page">
       {/* ── Toast Notification ── */}
       <AnimatePresence>
         {toastMessage && (
@@ -128,150 +128,78 @@ export default function DiagnosticsPanel() {
             exit={{ opacity: 0, y: -10, scale: 0.95 }}
             style={{
               position: 'fixed',
-              top: 24,
-              right: 24,
+              top: 20,
+              right: 20,
               zIndex: 9999,
               background: 'var(--pcms-panel)',
-              border: '1px solid var(--primary-blue, #3b82f6)',
-              boxShadow: '0 10px 25px rgba(0,0,0,0.35)',
-              padding: '10px 18px',
-              borderRadius: 12,
+              border: '1px solid var(--pcms-accent, #6366f1)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
+              padding: '8px 14px',
+              borderRadius: 9,
               color: 'var(--pcms-text)',
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: 600,
               display: 'flex',
               alignItems: 'center',
-              gap: 10,
+              gap: 8,
             }}
           >
-            <Zap size={16} color="var(--primary-blue, #3b82f6)" />
+            <Zap size={13} color="var(--pcms-accent, #6366f1)" />
             <span>{toastMessage}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── Header Bar ── */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        gap: 16,
-        flexWrap: 'wrap',
-      }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <h1 style={{
-              fontSize: 24,
-              fontWeight: 800,
-              fontFamily: "'Space Grotesk', sans-serif",
-              color: 'var(--pcms-text)',
-              letterSpacing: '-0.02em',
-              margin: 0,
-            }}>
-              Bug & Issue Diagnostics Radar
-            </h1>
-            <span style={{
-              fontSize: 10,
-              fontWeight: 800,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              padding: '3px 8px',
-              borderRadius: 20,
-              background: 'rgba(244, 63, 94, 0.12)',
-              color: '#f43f5e',
-              border: '1px solid rgba(244, 63, 94, 0.28)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-            }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#f43f5e', boxShadow: '0 0 6px #f43f5e' }} />
-              Live Telemetry
-            </span>
-          </div>
-          <p style={{
-            margin: 0,
-            fontSize: 13,
-            color: 'var(--pcms-muted)',
-            lineHeight: 1.5,
-          }}>
-            Real-time radar intercepting runtime errors, console exceptions, broken network calls, DOM flaws, and data completeness.
+      {/* ── Compact Header Bar ── */}
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <span className="ac-pill is-red"><span className="ac-dot" />Live Telemetry</span>
+          <p className="ac-desc">
+            Runtime errors, console exceptions, broken network calls, DOM flaws &amp; data completeness.
           </p>
         </div>
 
         {/* Global Action Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          {/* Deep Scan Trigger */}
-          <motion.button
-            whileTap={{ scale: 0.96 }}
+        <div className="ac-bar-right">
+          <button
             type="button"
             onClick={handleStartScan}
             disabled={diagState.isScanning}
-            className="pcms-pill-btn"
-            style={{
-              background: 'linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)',
-              color: '#ffffff',
-              border: 'none',
-              padding: '7px 15px',
-              fontWeight: 700,
-              boxShadow: '0 4px 14px rgba(59, 130, 246, 0.28)',
-            }}
+            className="ac-btn is-primary"
           >
-            <RefreshCw size={14} className={diagState.isScanning ? 'spin' : ''} />
-            <span>{diagState.isScanning ? 'Running Scan...' : 'Deep System Scan'}</span>
-          </motion.button>
+            <RefreshCw size={12} className={diagState.isScanning ? 'spin' : ''} />
+            <span>{diagState.isScanning ? 'Scanning…' : 'Deep Scan'}</span>
+          </button>
 
-          {/* Test Simulator dropdown */}
-          <div style={{ position: 'relative', display: 'inline-flex' }}>
-            <button
-              type="button"
-              onClick={() => handleSimulate('error')}
-              className="pcms-pill-btn"
-              title="Inject simulated error to test detection"
-              style={{
-                background: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid rgba(239, 68, 68, 0.25)',
-                color: '#ef4444',
-                fontSize: 12,
-              }}
-            >
-              <Bug size={13} />
-              <span>Simulate Error</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => handleSimulate('error')}
+            className="ac-btn is-danger"
+            title="Inject simulated error to test detection"
+          >
+            <Bug size={12} />
+            <span>Simulate</span>
+          </button>
 
-          {/* Export JSON Report */}
           <button
             type="button"
             onClick={exportDiagnosticsReport}
-            className="pcms-pill-btn"
+            className="ac-btn"
             title="Download full system diagnostic JSON report"
-            style={{
-              background: 'var(--pcms-panel-2)',
-              border: '1px solid var(--pcms-line)',
-              color: 'var(--pcms-text)',
-              fontSize: 12,
-            }}
           >
-            <Download size={13} />
-            <span>Export Report (.json)</span>
+            <Download size={12} />
+            <span>Export JSON</span>
           </button>
 
-          {/* Clear Resolved */}
           {counts.resolved > 0 && (
             <button
               type="button"
               onClick={() => clearAllIssues(true)}
-              className="pcms-pill-btn"
+              className="ac-btn"
               title="Purge resolved issues from history"
-              style={{
-                background: 'var(--pcms-panel-2)',
-                border: '1px solid var(--pcms-line)',
-                color: 'var(--pcms-muted)',
-                fontSize: 12,
-              }}
             >
-              <Trash2 size={13} />
-              <span>Clear Resolved ({counts.resolved})</span>
+              <Trash2 size={12} />
+              <span>Clear ({counts.resolved})</span>
             </button>
           )}
         </div>
@@ -282,38 +210,29 @@ export default function DiagnosticsPanel() {
         <motion.div
           initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          style={{
-            padding: '14px 18px',
-            borderRadius: 14,
-            background: 'var(--pcms-panel)',
-            border: '1px solid var(--pcms-line)',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
-          }}
+          className="ac-card"
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--pcms-text)' }}>
-              <RefreshCw size={14} className="spin" color="#3b82f6" />
-              <span>{diagState.scanStep || 'Executing Diagnostic Audit...'}</span>
+          <div className="ac-card-body" style={{ gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 600, color: 'var(--pcms-text)' }}>
+                <RefreshCw size={12} className="spin" color="var(--pcms-accent, #6366f1)" />
+                <span>{diagState.scanStep || 'Executing Diagnostic Audit…'}</span>
+              </div>
+              <span className="ac-mono" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--pcms-accent, #6366f1)' }}>
+                {diagState.scanProgress}%
+              </span>
             </div>
-            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary-blue, #3b82f6)' }}>
-              {diagState.scanProgress}%
-            </span>
-          </div>
-          <div style={{
-            height: 6,
-            borderRadius: 6,
-            background: 'var(--pcms-line)',
-            overflow: 'hidden',
-          }}>
-            <motion.div
-              style={{
-                height: '100%',
-                borderRadius: 6,
-                background: 'linear-gradient(90deg, #6366f1, #3b82f6, #06b6d4)',
-              }}
-              animate={{ width: `${diagState.scanProgress}%` }}
-              transition={{ duration: 0.3 }}
-            />
+            <div style={{ height: 4, borderRadius: 4, background: 'var(--pcms-line)', overflow: 'hidden' }}>
+              <motion.div
+                style={{
+                  height: '100%',
+                  borderRadius: 4,
+                  background: 'var(--pcms-accent, #6366f1)',
+                }}
+                animate={{ width: `${diagState.scanProgress}%` }}
+                transition={{ duration: 0.3 }}
+              />
+            </div>
           </div>
         </motion.div>
       )}
@@ -321,34 +240,33 @@ export default function DiagnosticsPanel() {
       {/* ── Metric Cards & Health Gauge Row ── */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: 14,
+        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+        gap: 10,
       }}>
         {/* Health Score Card */}
         <div style={{
-          padding: '16px 18px',
-          borderRadius: 16,
+          padding: '11px 14px',
+          borderRadius: 12,
           background: 'var(--pcms-panel)',
           border: '1px solid var(--pcms-line)',
           display: 'flex',
           alignItems: 'center',
-          gap: 16,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+          gap: 12,
         }}>
           {/* Radial Ring */}
-          <div style={{ position: 'relative', width: 64, height: 64, flexShrink: 0 }}>
-            <svg width="64" height="64" viewBox="0 0 64 64">
+          <div style={{ position: 'relative', width: 52, height: 52, flexShrink: 0 }}>
+            <svg width="52" height="52" viewBox="0 0 64 64">
               <circle
                 cx="32" cy="32" r="26"
                 fill="none"
                 stroke="var(--pcms-line)"
-                strokeWidth="5"
+                strokeWidth="5.5"
               />
               <motion.circle
                 cx="32" cy="32" r="26"
                 fill="none"
                 stroke={healthMeta.color}
-                strokeWidth="5"
+                strokeWidth="5.5"
                 strokeDasharray={2 * Math.PI * 26}
                 strokeDashoffset={2 * Math.PI * 26 * (1 - healthScore / 100)}
                 strokeLinecap="round"
@@ -365,14 +283,12 @@ export default function DiagnosticsPanel() {
               </text>
             </svg>
           </div>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--pcms-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              System Health
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: healthMeta.color, marginTop: 2 }}>
+          <div style={{ minWidth: 0 }}>
+            <div className="ac-kpi-label">System Health</div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: healthMeta.color, marginTop: 1 }}>
               {healthMeta.label}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--pcms-muted)', marginTop: 2 }}>
+            <div className="ac-kpi-meta">
               {counts.unresolved === 0 ? 'All 5 layers green' : `${counts.unresolved} active issue(s)`}
             </div>
           </div>
@@ -380,22 +296,21 @@ export default function DiagnosticsPanel() {
 
         {/* Critical & Errors */}
         <div style={{
-          padding: '16px 18px',
-          borderRadius: 16,
+          padding: '11px 14px',
+          borderRadius: 12,
           background: 'var(--pcms-panel)',
           border: '1px solid var(--pcms-line)',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'space-between',
+          justifyContent: 'center',
+          gap: 3,
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--pcms-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Critical & Errors
-            </span>
-            <AlertOctagon size={16} color="#ef4444" />
+          <div className="ac-kpi-top">
+            <span className="ac-kpi-label">Critical &amp; Errors</span>
+            <AlertOctagon size={13} color="#ef4444" />
           </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 10 }}>
-            <span style={{ fontSize: 26, fontWeight: 800, color: counts.critical + counts.error > 0 ? '#ef4444' : 'var(--pcms-text)' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+            <span className="ac-kpi-val" style={{ color: counts.critical + counts.error > 0 ? '#ef4444' : 'var(--pcms-text)' }}>
               {counts.critical + counts.error}
             </span>
             <span style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>
@@ -773,6 +688,23 @@ export default function DiagnosticsPanel() {
                     style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}
                     onClick={(e) => e.stopPropagation()}
                   >
+                    {/* Copy AI Fix Prompt */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const prompt = `Fix this runtime diagnostic issue in my React portfolio:\nTitle: ${issue.title}\nType: ${issue.type} | Severity: ${issue.severity}\nSource: ${issue.source}\nMessage: ${issue.message}${issue.stack ? `\nStack:\n${issue.stack}` : ''}`;
+                        navigator.clipboard?.writeText(prompt);
+                        setToastMessage('Copied AI fix prompt to clipboard');
+                        setTimeout(() => setToastMessage(null), 2200);
+                      }}
+                      className="ac-btn"
+                      title="Copy formatted diagnostic prompt for AI debugging"
+                      style={{ height: 26, padding: '0 8px', fontSize: 11 }}
+                    >
+                      <Copy size={11} />
+                      <span>AI Prompt</span>
+                    </button>
+
                     {/* 1-Click Fix Navigation Button */}
                     {issue.fixTab && !issue.resolved && (
                       <button

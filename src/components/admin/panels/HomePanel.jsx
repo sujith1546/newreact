@@ -5,23 +5,24 @@ import { useDashboardStats } from '../shared/useDashboardStats';
 import { useAuth } from '../../../context/AuthContext';
 import { motion } from 'framer-motion';
 import {
-  MessageSquare, Briefcase, FileText, Zap, Brain, Star,
-  Award, ArrowRight, TrendingUp, Globe, Shield, Activity,
-  Plus, ChevronRight, Loader2, RefreshCw, CheckCircle2, AlertCircle,
+  MessageSquare, Briefcase, Zap, Brain, Star,
+  ArrowRight, Globe, Shield, Activity,
+  Plus, Loader2, AlertCircle, ExternalLink,
   Sparkles, BarChart2, Users, Heart
 } from 'lucide-react';
 import RecruiterFunnelWidget from './RecruiterFunnelWidget';
 import SecurityShieldWidget from './SecurityShieldWidget';
-import { runPortfolioHealthAudit } from '../../../lib/adminAiService';
+import { fetchCached } from '../shared/adminQueryCache';
+import { subscribeDiagnostics } from '../../../core/diagnostics/diagnosticsEngine';
 
 /* ── Animated counter hook ── */
-function useCounter(end, duration = 1200, loading = false) {
+function useCounter(end, duration = 850, loading = false) {
   const [value, setValue] = useState(0);
   const startRef = useRef(null);
   const rafRef = useRef(null);
 
   useEffect(() => {
-    if (loading || end === 0) { setValue(end); return; }
+    if (loading || end === 0) { setValue(end); return undefined; }
     startRef.current = performance.now();
     const step = (now) => {
       const elapsed = now - startRef.current;
@@ -37,148 +38,489 @@ function useCounter(end, duration = 1200, loading = false) {
   return value;
 }
 
-/* ── Stat Card ── */
-function StatCard({ label, value, icon: Icon, gradient, delta, loading, onClick }) {
-  const animated = useCounter(value, 1000, loading);
+/* ── Compact KPI Cell ── */
+function KpiCell({ label, value, icon: Icon, color, delta, loading, onClick }) {
+  const animated = useCounter(value, 850, loading);
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      className="pcms-stat-card"
-      style={{ '--card-gradient': gradient, cursor: onClick ? 'pointer' : 'default' }}
-      onClick={onClick}
-    >
-      <div className="pcms-stat-top">
-        <p className="pcms-stat-label">{label}</p>
-        <div
-          className="pcms-stat-icon"
-          style={{
-            background: gradient.replace('linear-gradient(135deg,', 'linear-gradient(135deg,').replace('100%)', '100%)').replace('0%', '0%'),
-            backgroundImage: gradient,
-            opacity: 0.85
-          }}
-        >
-          <Icon size={17} color="#fff" strokeWidth={2} />
-        </div>
+    <button type="button" className="ah-kpi" onClick={onClick}>
+      <div className="ah-kpi-top">
+        <span className="ah-kpi-label">{label}</span>
+        <Icon size={13} style={{ color }} strokeWidth={2} aria-hidden="true" />
       </div>
-      <p className="pcms-stat-value">
-        {loading ? <Loader2 size={22} className="spin" style={{ color: 'var(--pcms-accent)' }} /> : animated}
-      </p>
-      {delta && <p className="pcms-stat-delta">{delta}</p>}
-    </motion.div>
+      <div className="ah-kpi-val">
+        {loading ? <Loader2 size={16} className="spin" style={{ color: 'var(--pcms-accent)' }} /> : animated}
+      </div>
+      {delta && <div className="ah-kpi-meta">{delta}</div>}
+    </button>
   );
 }
 
-/* ── Quick Action Button ── */
-function QuickAction({ icon: Icon, label, color, onClick }) {
-  return (
-    <motion.button
-      type="button"
-      whileTap={{ scale: 0.97 }}
-      whileHover={{ y: -1 }}
-      transition={{ duration: 0.12 }}
-      className="pcms-quick-action-btn"
-      onClick={onClick}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 9,
-        padding: '10px 12px',
-        borderRadius: 10,
-        background: 'var(--pcms-panel-2)',
-        border: '1px solid var(--pcms-line)',
-        cursor: 'pointer',
-        textAlign: 'left',
-        width: '100%',
-        transition: 'all 0.15s ease',
-      }}
-    >
-      <div style={{
-        width: 30,
-        height: 30,
-        borderRadius: 8,
-        background: `${color}18`,
-        color: color,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-      }}>
-        <Icon size={15} strokeWidth={2} />
-      </div>
-      <span style={{
-        fontSize: 12,
-        fontWeight: 600,
-        color: 'var(--pcms-text)',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-      }}>
-        {label}
-      </span>
-    </motion.button>
-  );
+/* ── CSS scoped to HomePanel (.ah-*) ── */
+const HOME_CSS = `
+.ah-root {
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 
-/* ── Activity Item ── */
-function ActivityItem({ actionTitle, resourceName, time, color, icon: Icon = Activity }) {
-  return (
-    <motion.div
-      whileHover={{ y: -1 }}
-      transition={{ duration: 0.12 }}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        padding: '10px 12px',
-        borderRadius: 10,
-        background: 'var(--pcms-panel-2)',
-        border: '1px solid var(--pcms-line-soft)',
-        marginBottom: 6,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-        <div style={{
-          width: 30,
-          height: 30,
-          borderRadius: 8,
-          background: `${color}18`,
-          color: color,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}>
-          <Icon size={15} strokeWidth={2} />
-        </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--pcms-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {actionTitle}
-          </div>
-          {resourceName && (
-            <div style={{ fontSize: 11, color: 'var(--pcms-muted)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {resourceName}
-            </div>
-          )}
-        </div>
-      </div>
-      <span style={{
-        fontSize: 10,
-        fontWeight: 600,
-        color: 'var(--pcms-muted)',
-        background: 'var(--pcms-panel-3)',
-        padding: '3px 8px',
-        borderRadius: 6,
-        flexShrink: 0,
-        whiteSpace: 'nowrap',
-      }}>
-        {time}
-      </span>
-    </motion.div>
-  );
+/* Compact greeting row */
+.ah-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
+.ah-head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ah-greeting {
+  margin: 0;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--pcms-text);
+  line-height: 1.2;
+}
+.ah-date {
+  font-size: 11.5px;
+  color: var(--pcms-muted);
+  white-space: nowrap;
+}
+.ah-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ah-status-pill {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: rgba(16, 185, 129, 0.09);
+  color: #10b981;
+}
+.ah-status-pill.is-locked {
+  border-color: rgba(239, 68, 68, 0.28);
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+.ah-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ah-head-link {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--pcms-line);
+  background: var(--pcms-panel);
+  color: var(--pcms-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+.ah-head-link:hover {
+  color: var(--pcms-text);
+  border-color: var(--pcms-muted);
+  background: var(--pcms-panel-2);
+}
+
+/* Unified horizontal KPI strip */
+.ah-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border: 1px solid var(--pcms-line);
+  border-radius: 12px;
+  background: var(--pcms-panel);
+  overflow: hidden;
+}
+.ah-kpi {
+  padding: 12px 14px;
+  border: 0;
+  border-right: 1px solid var(--pcms-line);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  transition: background-color 0.14s ease;
+}
+.ah-kpi:last-child { border-right: none; }
+.ah-kpi:hover { background: var(--pcms-panel-2); }
+.ah-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ah-kpi-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--pcms-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ah-kpi-val {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--pcms-text);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.ah-kpi-meta {
+  font-size: 10.5px;
+  color: var(--pcms-muted-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ah-kpi-strip.is-mobile {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ah-kpi-strip.is-mobile .ah-kpi {
+  border-bottom: 1px solid var(--pcms-line);
+}
+.ah-kpi-strip.is-mobile .ah-kpi:nth-child(2n) { border-right: none; }
+.ah-kpi-strip.is-mobile .ah-kpi:last-child {
+  grid-column: span 2;
+  border-right: none;
+  border-bottom: none;
+}
+
+/* Balanced 2x2 Bento Grid */
+.ah-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ah-grid.is-mobile {
+  grid-template-columns: 1fr;
+}
+
+.ah-card {
+  border: 1px solid var(--pcms-line);
+  border-radius: 12px;
+  background: var(--pcms-panel);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+.ah-card-head {
+  height: 38px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--pcms-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.ah-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--pcms-text);
+  white-space: nowrap;
+}
+.ah-card-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--pcms-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s ease;
+}
+.ah-card-link:hover { color: var(--pcms-text); }
+.ah-card-body {
+  padding: 12px 14px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Quick Actions — crisp 2-col compact tiles */
+.ah-qa-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.ah-qa-btn {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--pcms-line);
+  background: var(--pcms-panel-2);
+  color: var(--pcms-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+}
+.ah-qa-btn:hover {
+  border-color: var(--pcms-muted);
+  background: var(--pcms-panel);
+}
+.ah-qa-btn:active { transform: scale(0.985); }
+.ah-qa-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Recent Activity — sleek flat list with hairline rows */
+.ah-act-list {
+  max-height: 174px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pcms-line) transparent;
+}
+.ah-act-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--pcms-line);
+  min-width: 0;
+}
+.ah-act-row:last-child { border-bottom: none; }
+.ah-act-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.ah-act-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ah-act-copy {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.ah-act-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pcms-text);
+  white-space: nowrap;
+}
+.ah-act-res {
+  font-size: 11px;
+  color: var(--pcms-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ah-act-time {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 10px;
+  color: var(--pcms-muted-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* AI Auditor */
+.ah-audit-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--pcms-muted);
+}
+.ah-audit-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--pcms-panel-2);
+  border: 1px solid var(--pcms-line);
+}
+.ah-audit-issue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+.ah-audit-issue-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ah-audit-fix {
+  border: 0;
+  background: transparent;
+  color: var(--pcms-accent, #6366f1);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ah-audit-foot {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ah-score-pill {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+  font-variant-numeric: tabular-nums;
+}
+.ah-score-pill.is-warn {
+  border-color: rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.1);
+  color: #d97706;
+}
+.ah-run-btn {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 0;
+  background: var(--pcms-text);
+  color: var(--pcms-bg);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: opacity 0.14s ease;
+}
+.ah-run-btn:hover:not(:disabled) { opacity: 0.88; }
+.ah-run-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* System Status */
+.ah-sys-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5.5px 0;
+  border-bottom: 1px solid var(--pcms-line);
+  font-size: 12px;
+}
+.ah-sys-row:last-of-type { border-bottom: none; }
+.ah-sys-key { color: var(--pcms-muted); }
+.ah-sys-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 11.5px;
+}
+.ah-sys-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ah-sys-btn {
+  margin-top: auto;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid var(--pcms-line);
+  background: var(--pcms-panel-2);
+  color: var(--pcms-text);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.ah-sys-btn:hover {
+  border-color: var(--pcms-muted);
+  background: var(--pcms-panel);
+}
+
+.ah-empty {
+  text-align: center;
+  padding: 20px 0;
+  color: var(--pcms-muted);
+  font-size: 12px;
+}
+
+.ah-root button:focus-visible,
+.ah-root a:focus-visible {
+  outline: 2px solid var(--pcms-accent, #6366f1);
+  outline-offset: -1px;
+}
+`;
 
 /* ── Main HomePanel ── */
 export default function HomePanel({ isMobile = false }) {
@@ -191,63 +533,59 @@ export default function HomePanel({ isMobile = false }) {
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const firstName = user?.email?.split('@')[0]?.split('.')?.[0] || 'Admin';
-  const [auditResult, setAuditResult] = useState({
-    score: 96,
-    status: 'Optimal',
-    issues: [],
-  });
-  const [runningAudit, setRunningAudit] = useState(false);
+  const rawName = user?.email?.split('@')[0]?.split('.')?.[0] || 'Admin';
+  const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
 
-  const handleRunAiAudit = async () => {
-    setRunningAudit(true);
-    try {
-      const res = await runPortfolioHealthAudit();
-      setAuditResult(res);
-    } catch (_) {}
-    setRunningAudit(false);
-  };
+  const [bugCount, setBugCount] = useState(0);
 
-  /* Load recent audit activity */
   useEffect(() => {
-    async function loadActivity() {
-      setActivityLoading(true);
-      try {
-        const { data, error } = await supabase
-          .from('admin_audit_logs')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(20);
-        if (data && !error) setRecentActivity(data);
-      } catch (_) {
-        setRecentActivity([]);
-      }
-      setActivityLoading(false);
-    }
+    return subscribeDiagnostics((state) => {
+      setBugCount((state?.issues || []).filter((i) => !i.resolved).length);
+    });
+  }, []);
 
-    async function loadSettings() {
-      try {
-        const { data, error } = await supabase
-          .from('site_settings')
-          .select('*')
-          .eq('id', 1)
-          .single();
-        if (data && !error) setSiteSettings(data);
-      } catch (_) {}
-    }
-
-    loadActivity();
-    loadSettings();
+  useEffect(() => {
+    let active = true;
+    fetchCached(
+      'home:activity_and_settings',
+      async () => {
+        const [actRes, setRes] = await Promise.all([
+          supabase
+            .from('admin_audit_logs')
+            .select('id, action, resource_name, entity_type, created_at')
+            .order('created_at', { ascending: false })
+            .limit(12),
+          supabase
+            .from('site_settings')
+            .select('site_disabled, maintenance_enabled, feature_experience')
+            .eq('id', 1)
+            .maybeSingle(),
+        ]);
+        return {
+          activity: !actRes.error && actRes.data ? actRes.data : [],
+          settings: !setRes.error ? setRes.data : null,
+        };
+      },
+      { ttlMs: 25_000 }
+    )
+      .then((res) => {
+        if (!active || !res) return;
+        setRecentActivity(res.activity);
+        setSiteSettings(res.settings);
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setActivityLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const statCards = [
     {
       key: 'messages',
-      label: 'Unread Messages',
+      label: 'Unread',
       value: stats.unreadMessages,
       icon: MessageSquare,
-      gradient: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
-      delta: `${stats.totalMessages} total messages`,
+      color: '#6366F1',
+      delta: `${stats.totalMessages} total`,
       onClick: () => navigate('/admin/dashboard/messages'),
     },
     {
@@ -255,8 +593,8 @@ export default function HomePanel({ isMobile = false }) {
       label: 'Projects',
       value: stats.projectCount,
       icon: Briefcase,
-      gradient: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
-      delta: 'Live on portfolio',
+      color: '#10B981',
+      delta: 'Live builds',
       onClick: () => navigate('/admin/dashboard/projects'),
     },
     {
@@ -264,17 +602,17 @@ export default function HomePanel({ isMobile = false }) {
       label: 'Updates',
       value: stats.updateCount,
       icon: Zap,
-      gradient: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
-      delta: 'Site updates',
+      color: '#F59E0B',
+      delta: 'Feed posts',
       onClick: () => navigate('/admin/dashboard/updates'),
     },
     {
       key: 'ai',
-      label: 'AI Sessions',
+      label: 'AI Chats',
       value: stats.sessionCount,
       icon: Brain,
-      gradient: 'linear-gradient(135deg, #8B5CF6 0%, #7C3AED 100%)',
-      delta: 'Visitor AI chats',
+      color: '#8B5CF6',
+      delta: 'Sessions',
       onClick: () => navigate('/admin/dashboard/chats'),
     },
     {
@@ -282,393 +620,295 @@ export default function HomePanel({ isMobile = false }) {
       label: 'Skills',
       value: stats.skillCount,
       icon: Star,
-      gradient: 'linear-gradient(135deg, #EC4899 0%, #DB2777 100%)',
-      delta: `${stats.certCount} certifications`,
+      color: '#EC4899',
+      delta: `${stats.certCount} certs`,
       onClick: () => navigate('/admin/dashboard/skills'),
     },
   ];
 
   const quickActions = [
-    { icon: Sparkles, label: 'AI Co-Pilot', sub: 'Polish copy with AI', color: '#8B5CF6', tab: 'copilot' },
-    { icon: BarChart2, label: 'Visitor Analytics', sub: 'Real-time telemetry', color: '#10B981', tab: 'analytics' },
-    { icon: Users, label: 'Recruiter CRM', sub: 'Manage candidate pipeline', color: '#6366F1', tab: 'crm' },
-    { icon: Heart, label: 'Health Score', sub: 'Automated content audit', color: '#EC4899', tab: 'health' },
-    { icon: Plus, label: 'Add New Project', sub: 'Showcase your latest work', color: '#10B981', tab: 'projects' },
-    { icon: MessageSquare, label: 'View Messages', sub: `${stats.unreadMessages} unread`, color: '#6366F1', tab: 'messages' },
-    { icon: Zap, label: 'Post an Update', sub: 'Announce something new', color: '#F59E0B', tab: 'updates' },
-    { icon: Shield, label: 'Site Settings', sub: 'Configure & maintain', color: '#8B5CF6', tab: 'settings' },
+    { icon: Plus, label: 'New Project', color: '#10B981', tab: 'projects' },
+    { icon: MessageSquare, label: `Messages (${stats.unreadMessages})`, color: '#6366F1', tab: 'messages' },
+    { icon: Sparkles, label: 'AI Co-Pilot', color: '#8B5CF6', tab: 'copilot' },
+    { icon: BarChart2, label: 'Analytics', color: '#10B981', tab: 'analytics' },
+    { icon: Users, label: 'Recruiter CRM', color: '#6366F1', tab: 'crm' },
+    { icon: Zap, label: 'Post Update', color: '#F59E0B', tab: 'updates' },
+    { icon: Heart, label: 'Health Audit', color: '#EC4899', tab: 'health' },
+    { icon: Shield, label: 'Settings', color: '#8B5CF6', tab: 'settings' },
   ];
 
   function fmtActivityAction(action) {
     const map = {
-      CREATE_PROJECT: { text: 'New project added', color: '#10B981', icon: Briefcase },
-      UPDATE_PROJECT: { text: 'Project updated', color: '#6366F1', icon: Briefcase },
-      DELETE_PROJECT: { text: 'Project deleted', color: '#EF4444', icon: Activity },
-      UPDATE_SETTINGS: { text: 'Site settings changed', color: '#8B5CF6', icon: Shield },
-      CREATE_UPDATE: { text: 'Update feed posted', color: '#F59E0B', icon: Zap },
-      CREATE_SKILL: { text: 'Skill added', color: '#EC4899', icon: Star },
-      PURGE_MESSAGES: { text: 'Messages purged', color: '#EF4444', icon: MessageSquare },
+      CREATE_PROJECT: { text: 'Project added', color: '#10B981' },
+      UPDATE_PROJECT: { text: 'Project updated', color: '#6366F1' },
+      DELETE_PROJECT: { text: 'Project deleted', color: '#EF4444' },
+      UPDATE_SETTINGS: { text: 'Settings changed', color: '#8B5CF6' },
+      CREATE_UPDATE: { text: 'Update posted', color: '#F59E0B' },
+      CREATE_SKILL: { text: 'Skill added', color: '#EC4899' },
+      PURGE_MESSAGES: { text: 'Messages purged', color: '#EF4444' },
     };
-    return map[action] || { text: action?.replace(/_/g, ' ').toLowerCase(), color: '#3B82F6', icon: Activity };
+    return map[action] || { text: action?.replace(/_/g, ' ').toLowerCase() || 'Event', color: '#3B82F6' };
   }
 
   function timeAgo(ts) {
     if (!ts) return '';
     const diff = Date.now() - new Date(ts).getTime();
     const mins = Math.floor(diff / 60000);
-    if (mins < 1) return 'just now';
-    if (mins < 60) return `${mins}m ago`;
+    if (mins < 1) return 'now';
+    if (mins < 60) return `${mins}m`;
     const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `${hrs}h ago`;
-    return `${Math.floor(hrs / 24)}d ago`;
+    if (hrs < 24) return `${hrs}h`;
+    return `${Math.floor(hrs / 24)}d`;
   }
 
+  const actionItems = [
+    stats.unreadMessages > 0 && {
+      id: 'unread',
+      label: `${stats.unreadMessages} unread recruiter message${stats.unreadMessages > 1 ? 's' : ''}`,
+      severity: 'warn',
+      tab: 'messages',
+      cta: 'Reply',
+    },
+    bugCount > 0 && {
+      id: 'bugs',
+      label: `${bugCount} active runtime issue${bugCount > 1 ? 's' : ''} detected`,
+      severity: 'high',
+      tab: 'diagnostics',
+      cta: 'Inspect',
+    },
+    siteSettings?.site_disabled && {
+      id: 'locked',
+      label: 'Portfolio is currently locked (Stealth Mode)',
+      severity: 'high',
+      tab: 'settings',
+      cta: 'Manage',
+    },
+  ].filter(Boolean);
+
   return (
-    <div style={{ width: '100%', maxWidth: '100%', overflowX: 'hidden' }}>
-      {/* Welcome Header (Desktop Only) */}
+    <div className="ah-root">
+      <style>{HOME_CSS}</style>
+
+      {/* Compact Welcome Bar (Desktop Only) */}
       {!isMobile && (
         <motion.div
-          initial={{ opacity: 0, y: -10 }}
+          initial={{ opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="pcms-welcome-header"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 24,
-            flexWrap: 'wrap',
-            gap: 12,
-          }}
+          transition={{ duration: 0.25 }}
+          className="ah-head"
         >
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--pcms-accent)', marginBottom: 4 }}>
-              PORTFOLIO CMS
-            </div>
-            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--pcms-text)', fontFamily: "'Space Grotesk', sans-serif" }}>
-              {greeting}, {firstName.charAt(0).toUpperCase() + firstName.slice(1)} 👋
-            </h2>
-            <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--pcms-muted)' }}>
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-            </p>
+          <div className="ah-head-left">
+            <h2 className="ah-greeting">{greeting}, {firstName}</h2>
+            <span className="ah-date">
+              {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+            </span>
           </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="ah-head-right">
             {siteSettings && (
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                padding: '8px 14px', borderRadius: 8,
-                background: siteSettings.site_disabled ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.12)',
-                border: `1px solid ${siteSettings.site_disabled ? 'rgba(239,68,68,0.25)' : 'rgba(16,185,129,0.25)'}`,
-              }}>
-                <div style={{
-                  width: 7, height: 7, borderRadius: '50%',
-                  background: siteSettings.site_disabled ? '#EF4444' : '#10B981',
-                  boxShadow: `0 0 6px ${siteSettings.site_disabled ? '#EF4444' : '#10B981'}`,
-                }} />
-                <span style={{ fontSize: 11, fontWeight: 600, color: siteSettings.site_disabled ? '#EF4444' : '#10B981' }}>
-                  {siteSettings.site_disabled ? 'Site Locked' : 'Site Live'}
-                </span>
-              </div>
+              <span className={`ah-status-pill${siteSettings.site_disabled ? ' is-locked' : ''}`}>
+                <span className="ah-status-dot" aria-hidden="true" />
+                {siteSettings.site_disabled ? 'Locked' : 'Site Live'}
+              </span>
             )}
-            <a
-              href="/"
-              target="_blank"
-              rel="noreferrer"
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                padding: '8px 14px', borderRadius: 8,
-                background: 'var(--pcms-panel)',
-                border: '1px solid var(--pcms-line)',
-                fontSize: 12, fontWeight: 500, color: 'var(--pcms-muted)',
-                textDecoration: 'none',
-                transition: 'all 0.15s',
-              }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--pcms-accent)'; e.currentTarget.style.color = 'var(--pcms-text)'; }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--pcms-line)'; e.currentTarget.style.color = 'var(--pcms-muted)'; }}
-            >
-              <Globe size={13} />
-              View Portfolio
+            <a href="/" target="_blank" rel="noreferrer" className="ah-head-link">
+              <Globe size={12} aria-hidden="true" />
+              <span>View site</span>
+              <ExternalLink size={11} aria-hidden="true" />
             </a>
           </div>
         </motion.div>
       )}
 
-      {/* Stats Grid */}
-      <div
-        className={isMobile ? undefined : "pcms-stats-grid"}
-        style={isMobile ? {
-          display: 'grid',
-          gridTemplateColumns: 'repeat(2, 1fr)',
-          gap: 10,
-          marginBottom: 16,
-          width: '100%',
-          boxSizing: 'border-box',
-        } : undefined}
+      {/* Unified Compact KPI Strip */}
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28 }}
+        className={`ah-kpi-strip${isMobile ? ' is-mobile' : ''}`}
+        aria-label="Key metrics"
       >
-        {statCards.map((card, i) => {
-          const { key, ...cardProps } = card;
-          return (
-            <motion.div
-              key={key}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: i * 0.05 }}
-              style={isMobile && i === statCards.length - 1 ? { gridColumn: 'span 2' } : undefined}
-            >
-              <StatCard {...cardProps} loading={stats.loading} />
-            </motion.div>
-          );
-        })}
-      </div>
+        {statCards.map(({ key, ...cardProps }) => (
+          <KpiCell key={key} {...cardProps} loading={stats.loading} />
+        ))}
+      </motion.section>
 
-      {/* Recruiter Telemetry & Live Conversion Funnel */}
-      <div style={{ marginBottom: 16 }}>
-        <RecruiterFunnelWidget />
-      </div>
-
-      {/* Bottom Grid */}
-      <div
-        className="pcms-home-bottom-grid"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: 16,
-          width: '100%',
-          boxSizing: 'border-box',
-          marginBottom: 16,
-        }}
-      >
-        {/* Atom Admin AI Auditor */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.28 }}
-          className="pcms-panel-card"
-          style={{
-            background: 'linear-gradient(135deg, rgba(6,182,212,0.08) 0%, rgba(99,102,241,0.08) 100%)',
-            border: '1px solid rgba(6,182,212,0.25)',
-          }}
-        >
-          <div className="pcms-panel-header">
-            <div className="pcms-panel-title-row">
-              <div className="pcms-panel-icon" style={{ background: 'rgba(6,182,212,0.15)', color: '#06b6d4' }}><Brain size={15} /></div>
-              <div>
-                <div className="pcms-panel-title">Atom AI Portfolio Auditor</div>
-                <div className="pcms-panel-subtitle">Real-Time AI SEO & Link Health Diagnostic</div>
-              </div>
-            </div>
-          </div>
-          <div className="pcms-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: 12, color: 'var(--pcms-muted)', lineHeight: 1.5 }}>
-              Audits all portfolio projects for missing demo links, unread recruiter messages, or incomplete SEO tags.
-            </div>
-
-            {auditResult?.issues?.length > 0 && (
-              <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 5,
-                background: 'var(--pcms-panel)',
-                padding: '8px 10px',
-                borderRadius: 8,
-                border: '1px solid var(--pcms-line)',
-              }}>
-                {auditResult.issues.slice(0, 2).map((iss) => (
-                  <div key={iss.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11 }}>
-                    <span style={{ color: iss.severity === 'high' ? '#ef4444' : '#f59e0b', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <AlertCircle size={11} />
-                      <span style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{iss.label}</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/admin/dashboard/${iss.fixTab}`)}
-                      style={{ background: 'none', border: 'none', color: 'var(--primary-blue)', fontSize: 10.5, fontWeight: 700, cursor: 'pointer' }}
-                    >
-                      Fix →
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <span
-                onClick={() => navigate('/admin/dashboard/health')}
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: auditResult?.score >= 90 ? '#10b981' : '#f59e0b',
-                  background: auditResult?.score >= 90 ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)',
-                  padding: '3px 8px',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4
-                }}
-              >
-                Score: {auditResult?.score || 96}/100 ({auditResult?.status || 'Optimal'}) →
-              </span>
-              <button
-                type="button"
-                onClick={handleRunAiAudit}
-                disabled={runningAudit}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 8,
-                  background: '#06b6d4',
-                  color: '#fff',
-                  border: 'none',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                }}
-              >
-                {runningAudit ? <Loader2 size={13} className="spin" /> : <Brain size={13} />}
-                <span>{runningAudit ? 'Auditing...' : 'Run AI Audit'}</span>
-              </button>
-            </div>
-          </div>
-        </motion.div>
-
+      {/* Balanced 2x2 Bento Grid */}
+      <div className={`ah-grid${isMobile ? ' is-mobile' : ''}`}>
         {/* Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.3 }}
-          className="pcms-panel-card"
-        >
-          <div className="pcms-panel-header">
-            <div className="pcms-panel-title-row">
-              <div className="pcms-panel-icon"><TrendingUp size={15} /></div>
-              <div>
-                <div className="pcms-panel-title">Quick Actions</div>
-                <div className="pcms-panel-subtitle">Jump to common tasks</div>
-              </div>
+        <section className="ah-card" aria-label="Quick actions">
+          <div className="ah-card-head">
+            <span className="ah-card-title">
+              <Zap size={13} style={{ color: '#F59E0B' }} aria-hidden="true" />
+              Quick Actions
+            </span>
+          </div>
+          <div className="ah-card-body">
+            <div className="ah-qa-grid">
+              {quickActions.map(({ icon: Icon, label, color, tab }) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="ah-qa-btn"
+                  onClick={() => navigate(`/admin/dashboard/${tab}`)}
+                >
+                  <Icon size={13.5} style={{ color, flexShrink: 0 }} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
             </div>
           </div>
-          <div className="pcms-panel-body" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 8 }}>
-            {quickActions.map((qa) => (
-              <QuickAction
-                key={qa.label}
-                {...qa}
-                onClick={() => {
-                  if (qa.route === '/admin/login') {
-                    window.dispatchEvent(new CustomEvent('open-admin-login'));
-                  } else {
-                    navigate(qa.route || `/admin/dashboard/${qa.tab}`);
-                  }
-                }}
-              />
-            ))}
-          </div>
-        </motion.div>
+        </section>
 
         {/* Recent Activity */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.35 }}
-          className="pcms-panel-card"
-        >
-          <div className="pcms-panel-header">
-            <div className="pcms-panel-title-row">
-              <div className="pcms-panel-icon" style={{ background: 'rgba(16,185,129,0.12)', color: '#10B981' }}><Activity size={15} /></div>
-              <div>
-                <div className="pcms-panel-title">Recent Activity</div>
-                <div className="pcms-panel-subtitle">Latest admin actions</div>
-              </div>
-            </div>
+        <section className="ah-card" aria-label="Recent activity">
+          <div className="ah-card-head">
+            <span className="ah-card-title">
+              <Activity size={13} style={{ color: '#10B981' }} aria-hidden="true" />
+              Recent Activity
+            </span>
+            <button
+              type="button"
+              className="ah-card-link"
+              onClick={() => navigate('/admin/dashboard/auth_security')}
+            >
+              Audit log <ArrowRight size={11} aria-hidden="true" />
+            </button>
           </div>
-          <div className="pcms-panel-body">
+          <div className="ah-card-body">
             {activityLoading ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: '20px 0' }}>
-                <Loader2 size={20} className="spin" style={{ color: 'var(--pcms-accent)' }} />
+              <div className="ah-empty">
+                <Loader2 size={18} className="spin" style={{ color: 'var(--pcms-accent)' }} />
               </div>
             ) : recentActivity.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--pcms-muted)', fontSize: 12 }}>
-                No activity yet. Start managing your content!
-              </div>
+              <div className="ah-empty">No activity yet.</div>
             ) : (
-              <div style={{
-                maxHeight: 236,
-                overflowY: 'auto',
-                WebkitOverflowScrolling: 'touch',
-                touchAction: 'pan-y',
-                overscrollBehavior: 'contain',
-                paddingRight: 4,
-                scrollbarWidth: 'thin',
-                scrollbarColor: 'var(--pcms-line-soft) transparent',
-              }}>
+              <div className="ah-act-list">
                 {recentActivity.map((a, i) => {
                   const info = fmtActivityAction(a.action);
                   return (
-                    <ActivityItem
-                      key={i}
-                      actionTitle={info.text}
-                      resourceName={a.resource_name || a.entity_type}
-                      time={timeAgo(a.created_at)}
-                      color={info.color}
-                      icon={info.icon}
-                    />
+                    <div key={a.id || i} className="ah-act-row">
+                      <div className="ah-act-left">
+                        <span className="ah-act-dot" style={{ background: info.color }} aria-hidden="true" />
+                        <div className="ah-act-copy">
+                          <span className="ah-act-title">{info.text}</span>
+                          {(a.resource_name || a.entity_type) && (
+                            <span className="ah-act-res">{a.resource_name || a.entity_type}</span>
+                          )}
+                        </div>
+                      </div>
+                      <span className="ah-act-time">{timeAgo(a.created_at)}</span>
+                    </div>
                   );
                 })}
               </div>
             )}
           </div>
-        </motion.div>
+        </section>
 
-        {/* System Status */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.4 }}
-          className="pcms-panel-card"
-        >
-          <div className="pcms-panel-header">
-            <div className="pcms-panel-title-row">
-              <div className="pcms-panel-icon" style={{ background: 'rgba(139,92,246,0.12)', color: '#8B5CF6' }}><Shield size={15} /></div>
-              <div>
-                <div className="pcms-panel-title">System Status</div>
-                <div className="pcms-panel-subtitle">Platform health overview</div>
-              </div>
-            </div>
+        {/* Action Queue (replaces duplicate auditor box & avoids bundling groq-sdk on Home) */}
+        <section className="ah-card" aria-label="Action queue">
+          <div className="ah-card-head">
+            <span className="ah-card-title">
+              <AlertCircle size={13} style={{ color: actionItems.length > 0 ? '#F59E0B' : '#10B981' }} aria-hidden="true" />
+              Action Queue
+            </span>
+            <button
+              type="button"
+              className={`ah-score-pill${actionItems.length === 0 ? '' : ' is-warn'}`}
+              onClick={() => navigate('/admin/dashboard/health')}
+            >
+              {actionItems.length === 0 ? 'All Clear' : `${actionItems.length} pending`}
+            </button>
           </div>
-          <div className="pcms-panel-body">
-            {[
-              { label: 'Supabase DB', val: 'Connected', color: '#10B981' },
-              { label: 'Realtime', val: 'Active', color: '#10B981' },
-              { label: 'Site Status', val: siteSettings?.site_disabled ? 'Locked 🔒' : 'Live ✓', color: siteSettings?.site_disabled ? '#EF4444' : '#10B981' },
-              { label: 'Maintenance', val: siteSettings?.maintenance_enabled ? 'On' : 'Off', color: siteSettings?.maintenance_enabled ? '#F59E0B' : '#8896B3' },
-              { label: 'Experience Module', val: siteSettings?.feature_experience !== false ? 'Active' : 'Disabled 🔒', color: siteSettings?.feature_experience !== false ? '#10B981' : '#EF4444' },
-            ].map((row) => (
-              <div key={row.label} className="pcms-status-row">
-                <span className="pcms-status-label">{row.label}</span>
-                <span className="pcms-status-val" style={{ color: row.color }}>{row.val}</span>
+          <div className="ah-card-body">
+            {actionItems.length === 0 ? (
+              <p className="ah-audit-desc">
+                No urgent items waiting. Run a full content, URL, and SEO check in Health &amp; Audit anytime.
+              </p>
+            ) : (
+              <div className="ah-audit-issues">
+                {actionItems.map((iss) => (
+                  <div key={iss.id} className="ah-audit-issue">
+                    <span
+                      className="ah-audit-issue-text"
+                      style={{ color: iss.severity === 'high' ? '#ef4444' : '#d97706' }}
+                    >
+                      <AlertCircle size={11} style={{ flexShrink: 0 }} aria-hidden="true" />
+                      <span>{iss.label}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="ah-audit-fix"
+                      onClick={() => navigate(`/admin/dashboard/${iss.tab}`)}
+                    >
+                      {iss.cta} →
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
-            <div style={{ marginTop: 16 }}>
+            )}
+            <div className="ah-audit-foot">
               <button
-                onClick={() => navigate('/admin/dashboard/settings')}
-                className="pcms-btn-dark"
-                style={{ width: '100%', justifyContent: 'center' }}
+                type="button"
+                className="ah-card-link"
+                onClick={() => navigate('/admin/dashboard/diagnostics')}
               >
-                <Shield size={13} />
-                Manage Settings
-                <ArrowRight size={13} />
+                Bug radar <ArrowRight size={11} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="ah-run-btn"
+                onClick={() => navigate('/admin/dashboard/health')}
+              >
+                <Activity size={12} />
+                <span>Open Audit</span>
               </button>
             </div>
           </div>
-        </motion.div>
+        </section>
+
+        {/* System Status */}
+        <section className="ah-card" aria-label="System status">
+          <div className="ah-card-head">
+            <span className="ah-card-title">
+              <Shield size={13} style={{ color: '#8B5CF6' }} aria-hidden="true" />
+              System Status
+            </span>
+          </div>
+          <div className="ah-card-body">
+            <div>
+              {[
+                { label: 'Supabase DB', val: 'Connected', color: '#10B981' },
+                { label: 'Realtime', val: 'Active', color: '#10B981' },
+                { label: 'Site Status', val: siteSettings?.site_disabled ? 'Locked' : 'Live', color: siteSettings?.site_disabled ? '#EF4444' : '#10B981' },
+                { label: 'Maintenance', val: siteSettings?.maintenance_enabled ? 'On' : 'Off', color: siteSettings?.maintenance_enabled ? '#F59E0B' : 'var(--pcms-muted)' },
+                { label: 'Experience', val: siteSettings?.feature_experience !== false ? 'Enabled' : 'Disabled', color: siteSettings?.feature_experience !== false ? '#10B981' : '#EF4444' },
+              ].map((row) => (
+                <div key={row.label} className="ah-sys-row">
+                  <span className="ah-sys-key">{row.label}</span>
+                  <span className="ah-sys-val" style={{ color: row.color }}>
+                    <span className="ah-sys-dot" aria-hidden="true" />
+                    {row.val}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="ah-sys-btn"
+              onClick={() => navigate('/admin/dashboard/settings')}
+            >
+              <Shield size={12.5} aria-hidden="true" />
+              <span>Manage Settings</span>
+              <ArrowRight size={12} aria-hidden="true" />
+            </button>
+          </div>
+        </section>
       </div>
 
-      {/* Enterprise Security Fortress & Anomaly Shield */}
-      <div style={{ marginTop: 16 }}>
-        <SecurityShieldWidget />
-      </div>
+      {/* Telemetry Funnel & Security Widgets */}
+      <RecruiterFunnelWidget />
+      <SecurityShieldWidget />
     </div>
   );
 }

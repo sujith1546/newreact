@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
 import { notifyDataMutation } from '../../../lib/syncDispatcher';
-import { Loader2, Award, ExternalLink, Edit3, Trash2, X } from 'lucide-react';
+import { Loader2, Award, ExternalLink, Edit3, Trash2, X, Plus } from 'lucide-react';
 import { styles, MODAL_STYLES } from '../shared/constants';
 import { PanelCard, EmptyState, StatCard } from '../shared/components';
 
@@ -57,30 +57,33 @@ export default function CertificationsPanel() {
     if (!formData.title.trim() || !formData.issuer.trim()) { showToast('Title and Issuer are required', 'error'); return; }
 
     setSaving(true);
+    const slugId = (formData.id || formData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')).trim() || `cert-${Date.now()}`;
     const payload = {
       ...formData,
-      id: formData.id || formData.title.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-      display_order: parseInt(formData.display_order) || 0,
+      id: editingCert ? editingCert.id : slugId,
+      title: formData.title.trim(),
+      issuer: formData.issuer.trim(),
+      credential_url: formData.credential_url?.trim() || null,
+      display_order: parseInt(formData.display_order, 10) || 0,
     };
 
-    const isUpdate = certs.some(c => c.id === payload.id);
-
-    if (isUpdate) {
-      const { data, error } = await supabase.from('certifications').update(payload).eq('id', payload.id).select().single();
+    if (editingCert) {
+      const { id: _ignoreId, ...updateFields } = payload;
+      const { data, error } = await supabase.from('certifications').update(updateFields).eq('id', editingCert.id).select().single();
       if (!error && data) {
-        setCerts(certs.map(c => c.id === data.id ? data : c).sort((a,b) => a.display_order - b.display_order));
+        setCerts(certs.map(c => c.id === data.id ? data : c).sort((a, b) => a.display_order - b.display_order));
         notifyDataMutation('certifications', 'UPDATE', data);
         showToast('Certification updated');
         closeModal();
-      } else showToast('Failed to update', 'error');
+      } else showToast(error?.message || 'Failed to update', 'error');
     } else {
       const { data, error } = await supabase.from('certifications').insert([payload]).select().single();
       if (!error && data) {
-        setCerts([...certs, data].sort((a,b) => a.display_order - b.display_order));
+        setCerts([...certs, data].sort((a, b) => a.display_order - b.display_order));
         notifyDataMutation('certifications', 'INSERT', data);
         showToast('Certification added');
         closeModal();
-      } else showToast('Failed to add', 'error');
+      } else showToast(error?.message || 'Failed to add', 'error');
     }
     setSaving(false);
   };
@@ -93,52 +96,64 @@ export default function CertificationsPanel() {
   const inputStyle = { ...styles.input, background: 'var(--pcms-panel)' };
 
   return (
-    <>
+    <div className="ac-page">
       {toast && (
-        <div style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 9999, background: toast.type === 'error' ? '#ef4444' : '#10b981', color: '#fff', padding: '12px 20px', borderRadius: 10, fontSize: 13, fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,0.3)' }}>
+        <div style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 9999, background: toast.type === 'error' ? '#ef4444' : '#10b981', color: '#fff', padding: '8px 14px', borderRadius: 8, fontSize: 12, fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,0.25)' }}>
           {toast.msg}
         </div>
       )}
 
-      <PanelCard title="Certifications" action={{ label: "Add", icon: "ti-plus", onClick: () => openModal() }}>
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <p className="ac-desc">Verified credentials &amp; certificate links</p>
+          <span className="ac-pill ac-mono">{certs.length} certs</span>
+        </div>
+        <div className="ac-bar-right">
+          <button type="button" className="ac-btn is-primary" onClick={() => openModal()}>
+            <Plus size={12.5} /> Add Certification
+          </button>
+        </div>
+      </div>
+
+      <section className="ac-card">
         {certs.length === 0 ? (
           <EmptyState icon="ti-certificate" title="No certifications" description="Add your first certification to showcase your credentials." />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={styles.table}>
-              <thead><tr><th style={styles.th}>Badge</th><th style={styles.th}>Title</th><th style={styles.th}>Issuer</th><th style={styles.th}>Date</th><th style={{ ...styles.th, textAlign: 'right' }}>Actions</th></tr></thead>
-              <tbody>
-                {certs.map((cert, i) => (
-                  <tr key={cert.id} style={{ background: i % 2 === 0 ? 'transparent' : 'var(--pcms-panel-2)' }}>
-                    <td style={styles.td}>
-                      <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(249,115,22,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {cert.icon_class ? <i className={`ti ti-${cert.icon_class}`} style={{ fontSize: 19, color: '#F97316' }} /> : <Award size={18} color="#F97316" />}
-                      </div>
-                    </td>
-                    <td style={{ ...styles.td, fontWeight: 600, color: 'var(--pcms-text)' }}>
+          <div style={{ padding: '4px 14px' }}>
+            {certs.map((cert) => (
+              <div key={cert.id} className="ac-row" style={{ padding: '10px 0' }}>
+                <div className="ac-row-main" style={{ gap: 10 }}>
+                  <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(249,115,22,0.12)', color: '#F97316', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Award size={15} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                       {cert.credential_url ? (
-                        <a href={cert.credential_url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          {cert.title} <ExternalLink size={12} style={{ color: 'var(--pcms-accent)' }}/>
+                        <a href={cert.credential_url} target="_blank" rel="noreferrer" style={{ fontWeight: 600, fontSize: 13, color: 'var(--pcms-text)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          {cert.title} <ExternalLink size={11} style={{ color: 'var(--pcms-muted)' }} />
                         </a>
-                      ) : cert.title}
-                    </td>
-                    <td style={{ ...styles.td, color: 'var(--pcms-muted)' }}>{cert.issuer}</td>
-                    <td style={{ ...styles.td, color: 'var(--pcms-muted)' }}>
-                      <span className="pcms-badge pcms-badge-green" style={{ fontSize: 10 }}>Active</span> {cert.date}
-                    </td>
-                    <td style={{ ...styles.td, textAlign: 'right' }}>
-                      <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
-                        <button onClick={() => openModal(cert)} className="pcms-icon-btn edit"><Edit3 size={14} /></button>
-                        <button onClick={() => handleDelete(cert.id, cert.title)} className="pcms-icon-btn danger"><Trash2 size={14} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      ) : (
+                        <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--pcms-text)' }}>{cert.title}</span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--pcms-muted)', marginTop: 1 }}>{cert.issuer}</div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                  <span className={`ac-pill ${cert.credential_url ? 'is-green' : 'is-amber'}`} style={{ height: 19, fontSize: 9.5 }}>
+                    {cert.credential_url ? 'Verified' : 'No Link'}
+                  </span>
+                  <span className="ac-mono" style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>{cert.date}</span>
+                  <div style={{ display: 'flex', gap: 2 }}>
+                    <button type="button" onClick={() => openModal(cert)} className="ac-icon-btn" style={{ width: 26, height: 26, border: 'none', background: 'transparent' }} title="Edit"><Edit3 size={13} /></button>
+                    <button type="button" onClick={() => handleDelete(cert.id, cert.title)} className="ac-icon-btn is-danger" style={{ width: 26, height: 26, border: 'none', background: 'transparent' }} title="Delete"><Trash2 size={13} /></button>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         )}
-      </PanelCard>
+      </section>
 
       {isModalOpen && (
         <div style={modalOverlay} onClick={closeModal}>
@@ -197,7 +212,7 @@ export default function CertificationsPanel() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

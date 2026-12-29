@@ -62,7 +62,10 @@ export default function ProjectsPanel() {
 
   const fetchProjects = async () => {
     setLoading(true);
-    const { data, error } = await supabase.from('projects').select('*').order('created_at', { ascending: true });
+    const { data, error } = await supabase
+      .from('projects')
+      .select('id, title, description, tags, github_url, live_url, image_url, featured, created_at')
+      .order('created_at', { ascending: true });
     if (!error && data) setProjects(data);
     setLoading(false);
   };
@@ -87,6 +90,8 @@ export default function ProjectsPanel() {
       setProjects(prev => prev.map(p => p.id === proj.id ? updated : p));
       notifyDataMutation('projects', 'UPDATE', updated);
       showToast(newVal ? `"${proj.title}" is now featured` : `"${proj.title}" unfeatured`);
+    } else {
+      showToast(error.message || 'Failed to update featured flag', 'error');
     }
   };
 
@@ -167,9 +172,22 @@ export default function ProjectsPanel() {
 
   const saveProject = async () => {
     if (!formData.title.trim()) { showToast('Project title is required', 'error'); return; }
+    const badUrl = [
+      ['GitHub URL', formData.github_url],
+      ['Live URL', formData.live_url],
+      ['Image URL', formData.image_url],
+    ].find(([, v]) => {
+      const t = (v || '').trim();
+      return t && t !== '#' && !/^(https?:\/\/|\/)/i.test(t);
+    });
+    if (badUrl) {
+      showToast(`${badUrl[0]} must start with https://, http://, or /`, 'error');
+      return;
+    }
     setSaving(true);
     const payload = {
       ...formData,
+      title: formData.title.trim(),
       github_url: formData.github_url.trim() || null,
       live_url: formData.live_url.trim() || null,
       image_url: formData.image_url.trim() || null,
@@ -181,7 +199,7 @@ export default function ProjectsPanel() {
         notifyDataMutation('projects', 'UPDATE', data);
         showToast(`"${data.title}" updated successfully`);
         closeModal();
-      } else { showToast('Failed to save changes', 'error'); }
+      } else { showToast(error?.message || 'Failed to save changes', 'error'); }
     } else {
       const { data, error } = await supabase.from('projects').insert([payload]).select().single();
       if (!error && data) {
@@ -189,7 +207,7 @@ export default function ProjectsPanel() {
         notifyDataMutation('projects', 'INSERT', data);
         showToast(`"${data.title}" created successfully`);
         closeModal();
-      } else { showToast('Failed to create project', 'error'); }
+      } else { showToast(error?.message || 'Failed to create project', 'error'); }
     }
     setSaving(false);
   };
@@ -202,8 +220,11 @@ export default function ProjectsPanel() {
       return matchesSearch && matchesFeatured;
     })
     .sort((a, b) => {
-      if (sortBy === 'title') return a.title?.localeCompare(b.title);
-      if (sortBy === 'featured') return (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
+      if (sortBy === 'title') return (a.title || '').localeCompare(b.title || '');
+      if (sortBy === 'featured') {
+        const diff = (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
+        return diff !== 0 ? diff : new Date(b.created_at) - new Date(a.created_at);
+      }
       return new Date(b.created_at) - new Date(a.created_at);
     });
 
@@ -264,29 +285,29 @@ export default function ProjectsPanel() {
       )}
 
       <PanelCard title="Projects" action={{ label: 'Add project', icon: 'ti-plus', onClick: () => openModal() }}>
-        {/* Toolbar */}
-        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--pcms-line)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <input
-            type="text"
-            className="pcms-search"
-            placeholder="Search by title, description or tag..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            style={{ flex: '1 1 220px', minWidth: 180 }}
-          />
-          <select className="pcms-select" value={filterFeatured} onChange={e => setFilterFeatured(e.target.value)}>
-            <option value="all">All Projects</option>
-            <option value="featured">Featured Only</option>
-            <option value="notfeatured">Not Featured</option>
-          </select>
-          <select className="pcms-select" value={sortBy} onChange={e => setSortBy(e.target.value)}>
-            <option value="created_at">Sort: Newest</option>
-            <option value="title">Sort: A–Z</option>
-            <option value="featured">Sort: Featured</option>
-          </select>
-          <span style={{ fontSize: 11.5, color: 'var(--pcms-muted)', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
-            {filteredProjects.length} / {projects.length} projects
-          </span>
+        {/* Compact Toolbar */}
+        <div className="ac-bar" style={{ padding: '10px 14px', borderBottom: '1px solid var(--pcms-line)' }}>
+          <div className="ac-bar-left" style={{ flex: 1 }}>
+            <input
+              type="text"
+              className="ac-search"
+              placeholder="Search title, description, or tag…"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              style={{ maxWidth: 280, paddingLeft: 10 }}
+            />
+            <select className="pcms-select" value={filterFeatured} onChange={e => setFilterFeatured(e.target.value)}>
+              <option value="all">All Projects</option>
+              <option value="featured">Featured Only</option>
+              <option value="notfeatured">Not Featured</option>
+            </select>
+            <select className="pcms-select" value={sortBy} onChange={e => setSortBy(e.target.value)}>
+              <option value="created_at">Newest</option>
+              <option value="title">A–Z</option>
+              <option value="featured">Featured</option>
+            </select>
+          </div>
+          <span className="ac-pill ac-mono">{filteredProjects.length} / {projects.length}</span>
         </div>
 
         {/* Table */}

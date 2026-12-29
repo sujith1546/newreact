@@ -4,65 +4,76 @@ import {
   Users, Eye, FileText, Send, TrendingUp, Globe,
   ArrowRight, ShieldCheck, Activity, RefreshCw, Loader2
 } from 'lucide-react';
+import { fetchCached } from '../shared/adminQueryCache';
 import { supabase } from '../../../lib/supabaseClient';
 
 export default function RecruiterFunnelWidget() {
   const [loading, setLoading] = useState(true);
   const [funnelData, setFunnelData] = useState({
-    visitors: 1240,
-    projectViews: 680,
-    resumeDownloads: 92,
-    inquiries: 18,
+    visitors: 0,
+    projectViews: 0,
+    resumeDownloads: 0,
+    inquiries: 0,
   });
   const [recentEvents, setRecentEvents] = useState([]);
-  const [referrers, setReferrers] = useState([
-    { name: 'GitHub', share: 44, color: '#6366F1' },
-    { name: 'LinkedIn', share: 36, color: '#0EA5E9' },
-    { name: 'Direct / Google', share: 20, color: '#10B981' },
-  ]);
+  const [referrers, setReferrers] = useState([]);
 
   useEffect(() => {
-    async function loadTelemetry() {
-      setLoading(true);
-      try {
+    let active = true;
+    fetchCached(
+      'analytics:home_funnel',
+      async () => {
         const [eventsRes, analyticsRes, messagesRes] = await Promise.all([
-          supabase.from('recruiter_events').select('*').order('created_at', { ascending: false }).limit(10),
-          supabase.from('portfolio_analytics').select('*').order('created_at', { ascending: false }).limit(100),
-          supabase.from('contact_messages').select('id', { count: 'exact' }),
+          supabase.from('recruiter_events').select('id, event_type, event_detail, created_at').order('created_at', { ascending: false }).limit(10),
+          supabase.from('portfolio_analytics').select('page_path, referrer', { count: 'exact' }).order('created_at', { ascending: false }).limit(250),
+          supabase.from('contact_messages').select('id', { count: 'exact', head: true }),
         ]);
 
         const events = eventsRes.data || [];
         const analytics = analyticsRes.data || [];
         const msgCount = messagesRes.count || 0;
+        const resumeCount = events.filter((e) => e.event_type === 'resume_download').length;
+        const projEventCount = events.filter((e) => e.event_type === 'project_demo').length;
+        const projPageCount = analytics.filter((r) => /\/projects/i.test(r.page_path || '')).length;
+        const totalVisits = analyticsRes.count ?? analytics.length;
 
-        const resumeCount = events.filter(e => e.event_type === 'resume_download').length;
-        const projCount = events.filter(e => e.event_type === 'project_demo').length;
-        const totalVisits = Math.max(analytics.length, 45);
-
-        setFunnelData({
-          visitors: totalVisits + 320,
-          projectViews: Math.max(projCount + 180, Math.round(totalVisits * 0.65)),
-          resumeDownloads: Math.max(resumeCount + 28, 24),
-          inquiries: Math.max(msgCount, 8),
+        const refTotals = {};
+        analytics.forEach((row) => {
+          let label = (row.referrer || 'Direct').trim() || 'Direct';
+          try {
+            if (/^https?:\/\//i.test(label)) label = new URL(label).hostname.replace(/^www\./, '');
+          } catch {}
+          refTotals[label] = (refTotals[label] || 0) + 1;
         });
+        const colors = ['#6366F1', '#0EA5E9', '#10B981', '#F59E0B'];
+        const denom = Math.max(1, analytics.length);
+        const topRefs = Object.entries(refTotals)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([name, cnt], idx) => ({ name, share: Math.round((cnt / denom) * 100), color: colors[idx] || '#64748B' }));
 
-        if (events.length > 0) {
-          setRecentEvents(events.slice(0, 5));
-        } else {
-          // Fallback realistic demo stream
-          setRecentEvents([
-            { event_type: 'resume_download', event_detail: 'Downloaded Resume (PDF)', created_at: new Date(Date.now() - 1000 * 60 * 18).toISOString() },
-            { event_type: 'project_demo', event_detail: 'Explored SMS Finance Analyzer', created_at: new Date(Date.now() - 1000 * 60 * 42).toISOString() },
-            { event_type: 'contact_click', event_detail: 'Submitted Contact Inquiry', created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString() },
-          ]);
-        }
-      } catch (_) {
-        // Safe heuristic fallback
-      }
-      setLoading(false);
-    }
-
-    loadTelemetry();
+        return {
+          funnel: {
+            visitors: totalVisits,
+            projectViews: projPageCount + projEventCount,
+            resumeDownloads: resumeCount,
+            inquiries: msgCount,
+          },
+          events,
+          referrers: topRefs,
+        };
+      },
+      { ttlMs: 30_000 }
+    )
+      .then((res) => {
+        if (!active || !res) return;
+        setFunnelData(res.funnel);
+        setRecentEvents(res.events);
+        setReferrers(res.referrers);
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const steps = [
@@ -72,7 +83,9 @@ export default function RecruiterFunnelWidget() {
     { label: 'Contact Inquiries', count: funnelData.inquiries, icon: Send, color: '#8B5CF6' },
   ];
 
-  const overallConversion = ((funnelData.inquiries / (funnelData.visitors || 1)) * 100).toFixed(1);
+  const overallConversion = funnelData.visitors > 0
+    ? `${((funnelData.inquiries / funnelData.visitors) * 100).toFixed(1)}%`
+    : '—';
 
   function formatTimeAgo(ts) {
     if (!ts) return 'just now';
@@ -139,7 +152,7 @@ export default function RecruiterFunnelWidget() {
           color: '#10b981',
         }}>
           <ShieldCheck size={13} />
-          <span>{overallConversion}% Overall Conversion</span>
+          <span>{overallConversion === '—' ? 'No traffic yet' : `${overallConversion} Overall Conversion`}</span>
         </div>
       </div>
 
@@ -152,7 +165,7 @@ export default function RecruiterFunnelWidget() {
         {steps.map((step, idx) => {
           const Icon = step.icon;
           const prevCount = idx === 0 ? step.count : steps[idx - 1].count;
-          const stepConversion = idx === 0 ? 100 : Math.round((step.count / prevCount) * 100);
+          const stepConversion = idx === 0 ? 100 : (prevCount > 0 ? Math.min(999, Math.round((step.count / prevCount) * 100)) : null);
 
           return (
             <div
@@ -194,7 +207,7 @@ export default function RecruiterFunnelWidget() {
                 {step.label}
               </div>
 
-              {idx > 0 && (
+              {idx > 0 && stepConversion !== null && (
                 <div style={{
                   fontSize: 10,
                   fontWeight: 700,
@@ -246,7 +259,9 @@ export default function RecruiterFunnelWidget() {
           </div>
 
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {referrers.map(r => (
+            {referrers.length === 0 ? (
+              <span style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>No referrer data recorded yet.</span>
+            ) : referrers.map(r => (
               <div key={r.name} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.5, color: 'var(--pcms-muted)' }}>
                 <span style={{ width: 7, height: 7, borderRadius: '50%', background: r.color }} />
                 <span>{r.name} ({r.share}%)</span>
@@ -263,7 +278,9 @@ export default function RecruiterFunnelWidget() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {recentEvents.map((e, i) => (
+            {recentEvents.length === 0 ? (
+              <div style={{ fontSize: 11, color: 'var(--pcms-muted)', padding: '6px 0' }}>No recruiter events yet.</div>
+            ) : recentEvents.slice(0, 5).map((e, i) => (
               <div
                 key={i}
                 style={{

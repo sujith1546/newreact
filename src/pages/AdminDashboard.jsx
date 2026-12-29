@@ -1,48 +1,127 @@
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useRef, lazy, Suspense } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { useIsMobile } from '../context/ViewportContext';
-import { Sun, Moon, ExternalLink, Eye, Lock, Zap, Sparkles, RefreshCw, LogOut, Search, Download, AlertTriangle, ShieldCheck, Monitor, Smartphone } from 'lucide-react';
-import MessagesAdmin, { UnreadBadge } from '../components/admin/panels/MessagesAdmin';
-import MobileShell from '../components/admin/mobile/MobileShell';
-import HomePanel from '../components/admin/panels/HomePanel';
-import SettingsPanel from '../components/admin/panels/SettingsPanel';
-import AuthSecurityPanel from '../components/admin/panels/AuthSecurityPanel';
-import EducationPanel from '../components/admin/panels/EducationPanel';
-import CertificationsPanel from '../components/admin/panels/CertificationsPanel';
-import ExperiencePanel from '../components/admin/panels/ExperiencePanel';
-import SkillsPanel from '../components/admin/panels/SkillsPanel';
-import ProjectsPanel from '../components/admin/panels/ProjectsPanel';
-import UpdatesPanel from '../components/admin/panels/UpdatesPanel';
-import MomentsPanel from '../components/admin/panels/MomentsPanel';
-import AiChatsPanel from '../components/admin/panels/AiChatsPanel';
-import PortfolioPreviewPanel from '../components/admin/panels/PortfolioPreviewPanel';
-import DiagnosticsPanel from '../components/admin/panels/DiagnosticsPanel';
-import AiCopilotPanel from '../components/admin/panels/AiCopilotPanel';
-import AnalyticsPanel from '../components/admin/panels/AnalyticsPanel';
-import RecruiterCRMPanel from '../components/admin/panels/RecruiterCRMPanel';
-import NotificationsPanel from '../components/admin/panels/NotificationsPanel';
-import ThemeStudioPanel from '../components/admin/panels/ThemeStudioPanel';
-import PortfolioHealthPanel from '../components/admin/panels/PortfolioHealthPanel';
+import {
+  ExternalLink, Lock, Zap, RefreshCw, LogOut, Search, Download,
+  AlertTriangle, Monitor, Smartphone, ChevronDown,
+  Home, BarChart3, Activity, Inbox, MessageSquareText, Sparkles,
+  Palette, Briefcase, Star, BadgeCheck, GraduationCap, Award,
+  Images, Eye, Settings, ShieldCheck, Bug, Bell, Command
+} from 'lucide-react';
 import { subscribeDiagnostics } from '../core/diagnostics/diagnosticsEngine';
 import { NAV_GROUPS, ALL_NAV_ITEMS } from '../components/admin/shared/constants';
 import { useDashboardStats } from '../components/admin/shared/useDashboardStats';
 import { useSiteStatus } from '../components/SiteDisabledGate';
 import useSessionLifecycle from '../hooks/useSessionLifecycle';
-import AdminLockScreen from '../components/admin/shared/AdminLockScreen';
-import AdminCommandPalette from '../components/admin/shared/AdminCommandPalette';
+import PanelSkeleton from '../components/admin/shared/PanelSkeleton';
+import AdminNotificationsPopover from '../components/admin/shared/AdminNotificationsPopover';
 import AdminModeTransitionHUD from '../components/admin/shared/AdminModeTransitionHUD';
 import { exportPortfolioSnapshot } from '../lib/snapshotManager';
 import { motion, AnimatePresence } from 'framer-motion';
+import '../components/admin/shared/adminCompact.css';
+
+/* ── Lazy-loaded panels & shells (splits the 557 KB Admin monolith!) ── */
+const loadMobileShell       = () => import('../components/admin/mobile/MobileShell');
+const loadHome              = () => import('../components/admin/panels/HomePanel');
+const loadAnalytics         = () => import('../components/admin/panels/AnalyticsPanel');
+const loadHealth            = () => import('../components/admin/panels/PortfolioHealthPanel');
+const loadInboxCrm          = () => import('../components/admin/panels/InboxCrmPanel');
+const loadAiChats           = () => import('../components/admin/panels/AiChatsPanel');
+const loadAiCopilot         = () => import('../components/admin/panels/AiCopilotPanel');
+const loadNotifications     = () => import('../components/admin/panels/NotificationsPanel');
+const loadThemeStudio       = () => import('../components/admin/panels/ThemeStudioPanel');
+const loadProjects          = () => import('../components/admin/panels/ProjectsPanel');
+const loadUpdates           = () => import('../components/admin/panels/UpdatesPanel');
+const loadSkills            = () => import('../components/admin/panels/SkillsPanel');
+const loadExperience        = () => import('../components/admin/panels/ExperiencePanel');
+const loadEducation         = () => import('../components/admin/panels/EducationPanel');
+const loadCertifications    = () => import('../components/admin/panels/CertificationsPanel');
+const loadMoments           = () => import('../components/admin/panels/MomentsPanel');
+const loadPreview           = () => import('../components/admin/panels/PortfolioPreviewPanel');
+const loadSettings          = () => import('../components/admin/panels/SettingsPanel');
+const loadAuthSecurity      = () => import('../components/admin/panels/AuthSecurityPanel');
+const loadDiagnostics       = () => import('../components/admin/panels/DiagnosticsPanel');
+
+const MobileShell           = lazy(loadMobileShell);
+const HomePanel             = lazy(loadHome);
+const AnalyticsPanel        = lazy(loadAnalytics);
+const PortfolioHealthPanel  = lazy(loadHealth);
+const InboxCrmPanel         = lazy(loadInboxCrm);
+const AiChatsPanel          = lazy(loadAiChats);
+const AiCopilotPanel        = lazy(loadAiCopilot);
+const NotificationsPanel    = lazy(loadNotifications);
+const ThemeStudioPanel      = lazy(loadThemeStudio);
+const ProjectsPanel         = lazy(loadProjects);
+const UpdatesPanel          = lazy(loadUpdates);
+const SkillsPanel           = lazy(loadSkills);
+const ExperiencePanel       = lazy(loadExperience);
+const EducationPanel        = lazy(loadEducation);
+const CertificationsPanel   = lazy(loadCertifications);
+const MomentsPanel          = lazy(loadMoments);
+const PortfolioPreviewPanel = lazy(loadPreview);
+const SettingsPanel         = lazy(loadSettings);
+const AuthSecurityPanel     = lazy(loadAuthSecurity);
+const DiagnosticsPanel      = lazy(loadDiagnostics);
+const AdminCommandPalette   = lazy(() => import('../components/admin/shared/AdminCommandPalette'));
+const AdminLockScreen       = lazy(() => import('../components/admin/shared/AdminLockScreen'));
+
+const PREFETCH_MAP = {
+  home: loadHome,
+  analytics: loadAnalytics,
+  health: loadHealth,
+  messages: loadInboxCrm,
+  crm: loadInboxCrm,
+  chats: loadAiChats,
+  copilot: loadAiCopilot,
+  notifications: loadNotifications,
+  theme_studio: loadThemeStudio,
+  projects: loadProjects,
+  updates: loadUpdates,
+  skills: loadSkills,
+  experience: loadExperience,
+  education: loadEducation,
+  certifications: loadCertifications,
+  moments: loadMoments,
+  preview: loadPreview,
+  settings: loadSettings,
+  auth_security: loadAuthSecurity,
+  diagnostics: loadDiagnostics,
+};
+
+const LUCIDE_MAP = {
+  Home,
+  BarChart3,
+  Activity,
+  Inbox,
+  MessageSquareText,
+  Sparkles,
+  Palette,
+  Briefcase,
+  Zap,
+  Star,
+  BadgeCheck,
+  GraduationCap,
+  Award,
+  Images,
+  Eye,
+  Settings,
+  ShieldCheck,
+  Bug,
+  Bell,
+};
+
+function NavIcon({ name, color, className = 'pcms-nav-glyph-svg', size = 14.5 }) {
+  const Icon = LUCIDE_MAP[name] || Home;
+  return <Icon size={size} className={className} style={color ? { color } : undefined} strokeWidth={1.9} aria-hidden="true" />;
+}
 
 function DiagnosticsBadge() {
   const [count, setCount] = useState(0);
   useEffect(() => {
     return subscribeDiagnostics((state) => {
-      const active = state.issues.filter((i) => !i.resolved).length;
-      setCount(active);
+      setCount((state?.issues || []).filter((i) => !i.resolved).length);
     });
   }, []);
 
@@ -59,44 +138,69 @@ function DiagnosticsBadge() {
       borderRadius: 10,
       display: 'inline-flex',
       alignItems: 'center',
+      fontVariantNumeric: 'tabular-nums',
     }}>
       {count}
     </span>
   );
 }
 
+function UnreadCountPill({ count }) {
+  if (!count) return null;
+  return (
+    <span style={{
+      background: 'var(--pcms-red, #EF4444)',
+      color: '#fff',
+      fontSize: 10,
+      fontWeight: 700,
+      padding: '1px 6px',
+      borderRadius: 999,
+      lineHeight: 1.4,
+      fontVariantNumeric: 'tabular-nums',
+    }}>
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+const VALID_TABS = ALL_NAV_ITEMS.map((n) => n.key);
+
 function AdminDashboardDesktop({ modePreference = 'auto', onSetModePreference }) {
   const navigate = useNavigate();
   const { tab } = useParams();
   const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const siteStatus = useSiteStatus();
+  const stats = useDashboardStats();
   const [lastLogin, setLastLogin] = useState(null);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [backupToast, setBackupToast] = useState(null);
+  const prefetchedRef = useRef(new Set());
 
   const isLocked = siteStatus.siteDisabled || siteStatus.maintenance;
+  const activeTab = VALID_TABS.includes(tab) ? tab : 'home';
 
-  const VALID_TABS = ALL_NAV_ITEMS.map(n => n.key);
-  const activeTab = VALID_TABS.includes(tab) ? tab : "home";
+  const prefetchTab = (key) => {
+    if (prefetchedRef.current.has(key)) return;
+    const loader = PREFETCH_MAP[key];
+    if (loader) {
+      prefetchedRef.current.add(key);
+      loader().catch(() => prefetchedRef.current.delete(key));
+    }
+  };
 
-  // Global Command Palette shortcut (⌘K / Ctrl+K)
   useEffect(() => {
     function handleKeyDown(e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setIsCommandPaletteOpen(prev => !prev);
+        setIsCommandPaletteOpen((prev) => !prev);
       }
     }
-
     function handleCustomOpen() {
       setIsCommandPaletteOpen(true);
     }
-
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('open-admin-command-palette', handleCustomOpen);
-
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('open-admin-command-palette', handleCustomOpen);
@@ -109,25 +213,26 @@ function AdminDashboardDesktop({ modePreference = 'auto', onSetModePreference })
       await exportPortfolioSnapshot();
       setBackupToast('Backup saved!');
       setTimeout(() => setBackupToast(null), 2500);
-    } catch (_) {}
+    } catch {}
     setIsBackingUp(false);
   };
 
   const handleToggleStealthMode = async () => {
     const nextState = !siteStatus.siteDisabled;
-    if (!window.confirm(nextState ? 'Activate Emergency Stealth Mode? The live portfolio will be immediately locked into maintenance.' : 'Deactivate Stealth Mode? The portfolio will become publicly visible.')) {
+    if (!window.confirm(nextState
+      ? 'Activate Emergency Stealth Mode? The live portfolio will be immediately locked into maintenance.'
+      : 'Deactivate Stealth Mode? The portfolio will become publicly visible.')) {
       return;
     }
-
     try {
       await supabase.from('site_settings').update({ site_disabled: nextState }).eq('id', 1);
       window.dispatchEvent(new CustomEvent('pcms_data_updated', { detail: { table: 'site_settings' } }));
-    } catch (_) {}
+    } catch {}
   };
 
   useEffect(() => {
     if (!tab || !VALID_TABS.includes(tab)) {
-      navigate("/admin/dashboard/home", { replace: true });
+      navigate('/admin/dashboard/home', { replace: true });
     }
   }, [tab, navigate]);
 
@@ -140,7 +245,7 @@ function AdminDashboardDesktop({ modePreference = 'auto', onSetModePreference })
       if (!user?.id) return;
       const { data } = await supabase
         .from('login_history')
-        .select('*')
+        .select('logged_in_at')
         .eq('user_id', user.id)
         .eq('success', true)
         .order('logged_in_at', { ascending: false })
@@ -150,7 +255,6 @@ function AdminDashboardDesktop({ modePreference = 'auto', onSetModePreference })
     fetchLastLogin();
   }, [user]);
 
-  /* Enterprise Session Lifecycle & Lock Screen */
   const {
     isLocked: isSessionScreenLocked,
     unlocking,
@@ -165,78 +269,79 @@ function AdminDashboardDesktop({ modePreference = 'auto', onSetModePreference })
 
   async function handleLogout() {
     await logout();
-    navigate("/");
+    navigate('/');
   }
 
-  const activeNavItem = ALL_NAV_ITEMS.find(n => n.key === activeTab);
-
+  const activeNavItem = ALL_NAV_ITEMS.find((n) => n.key === activeTab);
   const [collapsedGroups, setCollapsedGroups] = useState({});
-  const toggleGroup = (label) => setCollapsedGroups(prev => ({ ...prev, [label]: !prev[label] }));
+  const toggleGroup = (label) => setCollapsedGroups((prev) => ({ ...prev, [label]: !prev[label] }));
 
   return (
     <div className="pcms-scope">
       {/* ─── Sidebar ─── */}
-      <aside className="pcms-sidebar">
-        <div>
-          {/* Brand */}
-          <div className="pcms-brand">
-            <div className="pcms-brand-mark">⌘</div>
-            <div>
-              <div className="pcms-brand-t1">Portfolio CMS</div>
-              <div className="pcms-brand-t2">Command Center</div>
-            </div>
+      <aside className="pcms-sidebar" aria-label="CMS navigation">
+        <div className="pcms-brand">
+          <div className="pcms-brand-mark" aria-hidden="true">
+            <Command size={13} strokeWidth={2.2} />
           </div>
+          <div className="pcms-brand-copy">
+            <div className="pcms-brand-t1">Portfolio CMS</div>
+            <div className="pcms-brand-t2">Command Center</div>
+          </div>
+          <button
+            type="button"
+            className="pcms-brand-cmd"
+            onClick={() => setIsCommandPaletteOpen(true)}
+            title="Quick Search (Ctrl+K)"
+            aria-label="Open command palette"
+          >
+            ⌘K
+          </button>
+        </div>
 
-          {/* Nav groups */}
-          {NAV_GROUPS.map(group => {
+        <nav className="pcms-sidebar-scroll" aria-label="Sections">
+          {NAV_GROUPS.map((group) => {
             const isCollapsed = collapsedGroups[group.label];
             return (
               <div key={group.label} className="pcms-nav-group">
-                <div
-                  role="button"
-                  tabIndex={0}
+                <button
+                  type="button"
                   aria-expanded={!isCollapsed}
                   onClick={() => toggleGroup(group.label)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      toggleGroup(group.label);
-                    }
-                  }}
                   className="pcms-nav-label"
-                  style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', userSelect: 'none' }}
-                  title="Click to collapse/expand"
+                  title="Collapse or expand group"
                 >
                   <span>{group.label}</span>
-                  <i className={`ti ti-chevron-${isCollapsed ? 'right' : 'down'}`} style={{ fontSize: 11, opacity: 0.6 }} />
-                </div>
-                {!isCollapsed && group.items.map(item => {
-                  const isActive = activeTab === item.key;
+                  <ChevronDown
+                    size={11}
+                    className={`pcms-nav-chev${isCollapsed ? ' is-collapsed' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {!isCollapsed && group.items.map((item) => {
+                  const isActive = activeTab === item.key || (item.key === 'messages' && activeTab === 'crm');
                   return (
                     <button
+                      type="button"
                       key={item.key}
                       onClick={() => setActiveTab(item.key)}
+                      onMouseEnter={() => prefetchTab(item.key)}
+                      onFocus={() => prefetchTab(item.key)}
                       className={`pcms-nav-item${isActive ? ' is-active' : ''}`}
+                      style={{ '--item-color': item.color }}
+                      aria-current={isActive ? 'page' : undefined}
                     >
-                      <div
-                        className="pcms-nav-item-icon"
-                        style={isActive ? { background: `${item.color}20` } : {}}
-                      >
-                        <i
-                          className={`ti ${item.icon}`}
-                          style={{ fontSize: 15, color: isActive ? item.color : 'inherit' }}
-                        />
-                      </div>
-                      <span>{item.label}</span>
+                      <NavIcon name={item.lucide} color={isActive ? item.color : undefined} />
+                      <span className="pcms-nav-text">{item.label}</span>
                       {item.key === 'messages' && (
-                        <div style={{ marginLeft: 'auto' }}>
-                          <UnreadBadge />
-                        </div>
+                        <span className="pcms-nav-badge">
+                          <UnreadCountPill count={stats.unreadMessages} />
+                        </span>
                       )}
                       {item.key === 'diagnostics' && (
-                        <div style={{ marginLeft: 'auto' }}>
+                        <span className="pcms-nav-badge">
                           <DiagnosticsBadge />
-                        </div>
+                        </span>
                       )}
                     </button>
                   );
@@ -244,215 +349,92 @@ function AdminDashboardDesktop({ modePreference = 'auto', onSetModePreference })
               </div>
             );
           })}
-        </div>
+        </nav>
 
-        {/* Sidebar Footer */}
-        <div className="pcms-sidebar-foot" style={{ padding: '6px 4px' }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '6px 8px',
-            borderRadius: 10,
-            background: 'var(--pcms-panel-2)',
-            border: '1px solid var(--pcms-line)',
-          }}>
-            {/* Avatar Container */}
-            <div style={{ position: 'relative', flexShrink: 0 }}>
+        <div className="pcms-sidebar-foot">
+          <div className="pcms-user-row" title={user?.email || 'sujithreddy1546@gmail.com'}>
+            <div className="pcms-user-avatar-wrap">
               <img
                 src="/profile_photo.png"
-                alt="Sujith Thota"
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  border: '1.5px solid var(--pcms-accent, #6366f1)',
-                }}
+                alt=""
+                className="pcms-user-photo"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                   if (e.currentTarget.nextSibling) e.currentTarget.nextSibling.style.display = 'flex';
                 }}
               />
-              <div style={{
-                display: 'none',
-                width: 28,
-                height: 28,
-                borderRadius: '50%',
-                background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
-                color: '#ffffff',
-                fontWeight: 800,
-                fontSize: 12,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-                S
-              </div>
-              <span style={{
-                position: 'absolute',
-                bottom: 0,
-                right: 0,
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                background: '#10b981',
-                border: '1.5px solid var(--pcms-panel-2)',
-              }} />
+              <div className="pcms-user-fallback" aria-hidden="true">S</div>
+              <span className="pcms-user-dot" aria-hidden="true" />
             </div>
 
-            {/* Name & Role */}
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{
-                fontSize: 12.5,
-                fontWeight: 700,
-                color: 'var(--pcms-text)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                lineHeight: 1.25,
-              }}>
-                Sujith Thota
-              </div>
-              <div style={{
-                fontSize: 10,
-                color: 'var(--pcms-muted)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                margin: '1px 0 3px',
-              }}>
-                {user?.email || 'sujithreddy1546@gmail.com'}
-              </div>
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                fontSize: 9.5,
-                fontWeight: 800,
-                color: '#10b981',
-                background: 'rgba(16, 185, 129, 0.12)',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
-                padding: '1px 6px',
-                borderRadius: 6,
-                letterSpacing: '0.04em',
-                textTransform: 'uppercase',
-              }}>
-                Super Admin
-              </div>
+            <div className="pcms-user-meta">
+              <div className="pcms-user-name">Sujith Thota</div>
+              <div className="pcms-user-role">Super Admin</div>
             </div>
 
-            {/* Logout Button */}
-            <motion.button
-              whileTap={{ scale: 0.9 }}
-              whileHover={{ scale: 1.05 }}
+            <button
               onClick={handleLogout}
               type="button"
+              className="pcms-user-exit"
               title="Sign Out"
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 10,
-                background: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.25)',
-                color: '#ef4444',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                flexShrink: 0,
-                transition: 'all 0.15s ease',
-              }}
+              aria-label="Sign out"
             >
-              <LogOut size={14} />
-            </motion.button>
+              <LogOut size={14} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </aside>
 
       {/* ─── Main Content ─── */}
       <main className="pcms-main">
-        {/* Topbar */}
-        <div className="pcms-topbar">
+        <header className="pcms-topbar">
           <div className="pcms-topbar-left">
-            <div
-              className="pcms-topbar-icon"
-              style={{
-                background: `${activeNavItem?.color || '#6366F1'}18`,
-                borderColor: `${activeNavItem?.color || '#6366F1'}30`,
-                color: activeNavItem?.color || '#6366F1',
-              }}
-            >
-              <i className={`ti ${activeNavItem?.icon || 'ti-home'}`} style={{ fontSize: 17 }} />
-            </div>
-            <div>
-              <h1 className="pcms-topbar-title">
-                {activeNavItem?.label || 'Home'}
-              </h1>
-              <div className="pcms-topbar-status">
-                <span className="pcms-topbar-status-dot" />
-                {lastLogin
+            <NavIcon
+              name={activeNavItem?.lucide || 'Home'}
+              color={activeNavItem?.color || 'var(--pcms-accent, #6366f1)'}
+              className="pcms-topbar-glyph"
+              size={15.5}
+            />
+            <h1 className="pcms-topbar-title">
+              {activeNavItem?.label || 'Home'}
+            </h1>
+            <span className="pcms-topbar-sep" aria-hidden="true" />
+            <span
+              className="pcms-topbar-status"
+              title={
+                lastLogin
                   ? `Last active: ${new Date(lastLogin.logged_in_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`
-                  : 'Active session'}
-              </div>
-            </div>
+                  : 'Active Supabase connection'
+              }
+            >
+              <span className="pcms-topbar-status-dot" aria-hidden="true" />
+              <span>Live</span>
+              {stats.dbLatencyMs != null && (
+                <span className="pcms-topbar-latency">{stats.dbLatencyMs}ms</span>
+              )}
+            </span>
           </div>
 
           <div className="pcms-topbar-right">
-            {/* Universal Command Palette Trigger */}
             <button
               type="button"
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="pcms-pill-btn"
-              title="Open Universal Command Center (Ctrl+K or ⌘K)"
-              style={{
-                background: 'var(--pcms-panel-2)',
-                border: '1px solid var(--pcms-line)',
-                color: 'var(--pcms-text)',
-                padding: '6px 12px',
-                gap: 8,
-              }}
+              className="pcms-tb-search"
+              title="Quick Search (Ctrl+K or ⌘K)"
+              aria-label="Open command palette"
             >
-              <Search size={13} style={{ color: 'var(--primary-blue, #3b82f6)' }} />
-              <span style={{ fontSize: 12, fontWeight: 500 }}>Quick Search...</span>
-              <kbd style={{
-                fontSize: 10,
-                padding: '1px 5px',
-                borderRadius: 4,
-                background: 'var(--pcms-line)',
-                color: 'var(--pcms-muted)',
-                fontFamily: 'inherit',
-                fontWeight: 700,
-              }}>
-                ⌘K
-              </kbd>
+              <Search size={13} aria-hidden="true" />
+              <span>Search</span>
+              <kbd>⌘K</kbd>
             </button>
 
-            {/* Viewport Mode Switcher */}
-            <div style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              padding: 2,
-              borderRadius: 8,
-              background: 'var(--pcms-panel-2)',
-              border: '1px solid var(--pcms-line)',
-              gap: 2,
-            }}>
+            <div className="pcms-tb-seg" role="group" aria-label="Viewport mode">
               <button
                 type="button"
                 onClick={() => onSetModePreference?.('auto')}
                 title="Auto Responsive Mode"
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: 6,
-                  border: 'none',
-                  background: modePreference === 'auto' ? 'var(--pcms-panel)' : 'transparent',
-                  color: modePreference === 'auto' ? 'var(--primary-blue, #3b82f6)' : 'var(--pcms-muted)',
-                  fontWeight: modePreference === 'auto' ? 700 : 500,
-                  fontSize: 11,
-                  cursor: 'pointer',
-                  boxShadow: modePreference === 'auto' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.15s ease',
-                }}
+                aria-pressed={modePreference === 'auto'}
+                className={`pcms-tb-seg-btn${modePreference === 'auto' ? ' is-active' : ''}`}
               >
                 Auto
               </button>
@@ -460,213 +442,154 @@ function AdminDashboardDesktop({ modePreference = 'auto', onSetModePreference })
                 type="button"
                 onClick={() => onSetModePreference?.('desktop')}
                 title="Force Desktop Workspace"
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: 6,
-                  border: 'none',
-                  background: modePreference === 'desktop' ? 'var(--pcms-panel)' : 'transparent',
-                  color: modePreference === 'desktop' ? 'var(--primary-blue, #3b82f6)' : 'var(--pcms-muted)',
-                  fontWeight: modePreference === 'desktop' ? 700 : 500,
-                  fontSize: 11,
-                  cursor: 'pointer',
-                  boxShadow: modePreference === 'desktop' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  transition: 'all 0.15s ease',
-                }}
+                aria-label="Desktop view"
+                aria-pressed={modePreference === 'desktop'}
+                className={`pcms-tb-seg-btn is-icon${modePreference === 'desktop' ? ' is-active' : ''}`}
               >
-                <Monitor size={12} />
-                <span>Desktop</span>
+                <Monitor size={13} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => onSetModePreference?.('mobile')}
                 title="Switch to Mobile View"
-                style={{
-                  padding: '4px 8px',
-                  borderRadius: 6,
-                  border: 'none',
-                  background: modePreference === 'mobile' ? 'var(--pcms-panel)' : 'transparent',
-                  color: modePreference === 'mobile' ? 'var(--primary-blue, #3b82f6)' : 'var(--pcms-muted)',
-                  fontWeight: modePreference === 'mobile' ? 700 : 500,
-                  fontSize: 11,
-                  cursor: 'pointer',
-                  boxShadow: modePreference === 'mobile' ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  transition: 'all 0.15s ease',
-                }}
+                aria-label="Mobile view"
+                aria-pressed={modePreference === 'mobile'}
+                className={`pcms-tb-seg-btn is-icon${modePreference === 'mobile' ? ' is-active' : ''}`}
               >
-                <Smartphone size={12} />
-                <span>Mobile</span>
+                <Smartphone size={13} aria-hidden="true" />
               </button>
             </div>
 
-            {/* Live Telemetry Pill */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '5px 11px',
-              borderRadius: 20,
-              background: 'rgba(16, 185, 129, 0.09)',
-              border: '1px solid rgba(16, 185, 129, 0.25)',
-              fontSize: 11,
-              fontWeight: 700,
-              color: '#10b981',
-            }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981', boxShadow: '0 0 6px #10b981' }} />
-              <span>● Live Socket ~14ms</span>
+            <span className="pcms-topbar-sep" aria-hidden="true" />
+
+            <div className="pcms-tb-utils">
+              <AdminNotificationsPopover
+                unreadCount={stats.unreadMessages}
+                onNavigate={(route) => setActiveTab(route)}
+              />
+
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                disabled={isBackingUp}
+                className={`pcms-tb-icon-btn${backupToast ? ' is-success' : ''}`}
+                title={backupToast || 'Export JSON Backup'}
+                aria-label="Export JSON backup"
+              >
+                {isBackingUp ? <RefreshCw size={13.5} className="spin" aria-hidden="true" /> : <Download size={13.5} aria-hidden="true" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleStealthMode}
+                className={siteStatus.siteDisabled ? 'pcms-tb-alert-pill' : 'pcms-tb-icon-btn is-warn'}
+                title={siteStatus.siteDisabled ? 'Stealth Mode is Active (Site is Locked)' : 'Emergency Stealth Switch'}
+                aria-label={siteStatus.siteDisabled ? 'Disable stealth mode' : 'Enable stealth mode'}
+              >
+                <AlertTriangle size={13.5} aria-hidden="true" />
+                {siteStatus.siteDisabled && <span>Stealth ON</span>}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => lockSession('manual')}
+                className="pcms-tb-icon-btn"
+                title="Lock Admin Session"
+                aria-label="Lock session"
+              >
+                <Lock size={13.5} aria-hidden="true" />
+              </button>
             </div>
 
-            {/* 1-Click JSON Backup */}
-            <button
-              type="button"
-              onClick={handleExportBackup}
-              disabled={isBackingUp}
-              className="pcms-pill-btn"
-              title="Export complete portfolio JSON snapshot"
-              style={{ background: 'rgba(99, 102, 241, 0.08)', border: '1px solid rgba(99, 102, 241, 0.2)', color: '#6366f1' }}
-            >
-              {isBackingUp ? <RefreshCw size={13} className="spin" /> : <Download size={13} />}
-              <span>{backupToast || 'Backup (.json)'}</span>
-            </button>
-
-            {/* Emergency Stealth Kill-Switch */}
-            <button
-              type="button"
-              onClick={handleToggleStealthMode}
-              className="pcms-pill-btn"
-              title={siteStatus.siteDisabled ? 'Stealth Mode is Active (Site is Locked)' : 'Activate Emergency Stealth Mode'}
-              style={{
-                background: siteStatus.siteDisabled ? 'rgba(239, 68, 68, 0.15)' : 'rgba(245, 158, 11, 0.08)',
-                border: `1px solid ${siteStatus.siteDisabled ? 'rgba(239, 68, 68, 0.35)' : 'rgba(245, 158, 11, 0.25)'}`,
-                color: siteStatus.siteDisabled ? '#ef4444' : '#d97706',
-                fontWeight: siteStatus.siteDisabled ? 700 : 500,
-              }}
-            >
-              <AlertTriangle size={13} />
-              <span>{siteStatus.siteDisabled ? '🚨 Stealth Mode ON' : 'Stealth Switch'}</span>
-            </button>
-
-            {/* Quick Action Launchers */}
             <button
               type="button"
               onClick={() => navigate('/admin/dashboard/projects')}
-              className="pcms-pill-btn"
-              style={{ background: 'rgba(99, 102, 241, 0.1)', border: '1px solid rgba(99, 102, 241, 0.25)', color: '#6366f1' }}
+              onMouseEnter={() => prefetchTab('projects')}
+              className="pcms-tb-cta"
+              title="Add or manage projects"
             >
-              <Zap size={13} />
-              <span>+ Quick Project</span>
+              <Zap size={12.5} aria-hidden="true" />
+              <span>Project</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => lockSession('manual')}
-              className="pcms-pill-btn"
-              title="Lock Admin Session Screen"
-              style={{ background: 'rgba(99, 102, 241, 0.08)', border: '1px solid rgba(99, 102, 241, 0.2)', color: '#818cf8' }}
-            >
-              <Lock size={13} />
-              <span>Lock</span>
-            </button>
-
-            {/* Live Site / Preview button */}
             {isLocked ? (
               <button
                 type="button"
                 onClick={() => navigate('/admin/dashboard/preview')}
-                className="pcms-pill-btn"
+                className="pcms-tb-live is-locked"
                 title="Site is locked — open Portfolio Preview tab"
-                style={{
-                  background: 'rgba(196,67,47,0.08)',
-                  border: '1px solid rgba(196,67,47,0.25)',
-                  color: '#C4432F',
-                }}
               >
-                <Lock size={13} />
-                <span>Locked — Preview</span>
+                <Lock size={12} aria-hidden="true" />
+                <span>Preview</span>
               </button>
             ) : (
-              <a href="/" target="_blank" rel="noreferrer" className="pcms-pill-btn">
-                <ExternalLink size={13} />
-                <span>Live site</span>
+              <a
+                href="/"
+                target="_blank"
+                rel="noreferrer"
+                className="pcms-tb-live"
+                title="Open live portfolio"
+              >
+                <ExternalLink size={12} aria-hidden="true" />
+                <span>Live</span>
               </a>
             )}
           </div>
-        </div>
+        </header>
 
-        {/* Panel Content */}
         <div className={`admin-body${activeTab === 'preview' ? ' no-padding' : ''}`}>
-          {activeTab === "home"            && <HomePanel />}
-          {activeTab === "analytics"       && <AnalyticsPanel />}
-          {activeTab === "health"          && <PortfolioHealthPanel />}
-          {activeTab === "crm"             && <RecruiterCRMPanel />}
-          {activeTab === "copilot"         && <AiCopilotPanel />}
-          {activeTab === "notifications"   && <NotificationsPanel />}
-          {activeTab === "theme_studio"    && <ThemeStudioPanel />}
-          {activeTab === "preview"         && <PortfolioPreviewPanel />}
-          {activeTab === "messages"        && <MessagesAdmin />}
-          {activeTab === "projects"        && <ProjectsPanel />}
-          {activeTab === "updates"         && <UpdatesPanel />}
-          {activeTab === "chats"           && <AiChatsPanel />}
-          {activeTab === "settings"        && <SettingsPanel />}
-          {activeTab === "auth_security"   && <AuthSecurityPanel />}
-          {activeTab === "skills"          && <SkillsPanel />}
-          {activeTab === "experience"      && <ExperiencePanel />}
-          {activeTab === "certifications"  && <CertificationsPanel />}
-          {activeTab === "education"       && <EducationPanel />}
-          {activeTab === "moments"         && <MomentsPanel />}
-          {activeTab === "diagnostics"     && <DiagnosticsPanel />}
+          <Suspense fallback={<PanelSkeleton />}>
+            {activeTab === 'home'           && <HomePanel />}
+            {activeTab === 'analytics'      && <AnalyticsPanel />}
+            {activeTab === 'health'         && <PortfolioHealthPanel />}
+            {activeTab === 'messages'       && <InboxCrmPanel initialView="list" />}
+            {activeTab === 'crm'            && <InboxCrmPanel initialView="pipeline" />}
+            {activeTab === 'chats'          && <AiChatsPanel />}
+            {activeTab === 'copilot'        && <AiCopilotPanel />}
+            {activeTab === 'notifications'  && <NotificationsPanel />}
+            {activeTab === 'theme_studio'   && <ThemeStudioPanel />}
+            {activeTab === 'preview'        && <PortfolioPreviewPanel />}
+            {activeTab === 'projects'       && <ProjectsPanel />}
+            {activeTab === 'updates'        && <UpdatesPanel />}
+            {activeTab === 'skills'         && <SkillsPanel />}
+            {activeTab === 'experience'     && <ExperiencePanel />}
+            {activeTab === 'education'      && <EducationPanel />}
+            {activeTab === 'certifications' && <CertificationsPanel />}
+            {activeTab === 'moments'        && <MomentsPanel />}
+            {activeTab === 'settings'       && <SettingsPanel />}
+            {activeTab === 'auth_security'  && <AuthSecurityPanel />}
+            {activeTab === 'diagnostics'    && <DiagnosticsPanel />}
+          </Suspense>
         </div>
       </main>
 
-      {/* Universal Command Palette Spotlight Modal */}
-      <AdminCommandPalette
-        isOpen={isCommandPaletteOpen}
-        onClose={() => setIsCommandPaletteOpen(false)}
-        onLockSession={lockSession}
-      />
+      {isCommandPaletteOpen && (
+        <Suspense fallback={null}>
+          <AdminCommandPalette
+            isOpen={isCommandPaletteOpen}
+            onClose={() => setIsCommandPaletteOpen(false)}
+            onLockSession={lockSession}
+          />
+        </Suspense>
+      )}
 
-      {/* Enterprise Session Lock Screen Overlay */}
       {isSessionScreenLocked && (
-        <AdminLockScreen
-          userEmail={user?.email}
-          unlocking={unlocking}
-          unlockError={unlockError}
-          lockoutTimer={lockoutTimer}
-          biometricSupported={biometricSupported}
-          onUnlockPin={unlockWithPin}
-          onUnlockBiometrics={unlockWithBiometrics}
-          onSignOut={handleEmergencySignOut}
-        />
+        <Suspense fallback={null}>
+          <AdminLockScreen
+            userEmail={user?.email}
+            unlocking={unlocking}
+            unlockError={unlockError}
+            lockoutTimer={lockoutTimer}
+            biometricSupported={biometricSupported}
+            onUnlockPin={unlockWithPin}
+            onUnlockBiometrics={unlockWithBiometrics}
+            onSignOut={handleEmergencySignOut}
+          />
+        </Suspense>
       )}
     </div>
   );
 }
-
-// Re-export extracted panels and shared components for backward compatibility
-export {
-  NAV_GROUPS,
-  ALL_NAV_ITEMS,
-  useDashboardStats,
-  ProjectsPanel,
-  UpdatesPanel,
-  AiChatsPanel,
-  SettingsPanel,
-  SkillsPanel,
-  ExperiencePanel,
-  CertificationsPanel,
-  EducationPanel,
-  AiCopilotPanel,
-  AnalyticsPanel,
-  RecruiterCRMPanel,
-  NotificationsPanel,
-  ThemeStudioPanel,
-  PortfolioHealthPanel,
-};
 
 export default function AdminDashboard() {
   const [modePreference, setModePreference] = useState(() => {
@@ -678,16 +601,6 @@ export default function AdminDashboard() {
 
   const responsiveIsMobile = useIsMobile();
 
-  // Lazy-load Tabler icon webfont only for Admin panels (not needed on public mobile feed)
-  useEffect(() => {
-    if (typeof document === 'undefined' || document.getElementById('tabler-icons-webfont')) return;
-    const link = document.createElement('link');
-    link.id = 'tabler-icons-webfont';
-    link.rel = 'stylesheet';
-    link.href = 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.31.0/dist/tabler-icons.min.css';
-    document.head.appendChild(link);
-  }, []);
-
   useEffect(() => {
     document.documentElement.classList.add('admin-mode');
     document.body.classList.add('admin-mode');
@@ -697,14 +610,12 @@ export default function AdminDashboard() {
     };
   }, []);
 
-  // Determine effective mobile mode
   const effectiveIsMobile = modePreference === 'mobile'
     ? true
     : modePreference === 'desktop'
     ? false
     : responsiveIsMobile;
 
-  // Cinematic Mode Transition Graphic HUD Trigger
   const [showHud, setShowHud] = useState(false);
   const isInitialMount = useRef(true);
   const prevModeRef = useRef(effectiveIsMobile);
@@ -720,13 +631,14 @@ export default function AdminDashboard() {
       const timer = setTimeout(() => setShowHud(false), 750);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [effectiveIsMobile]);
 
   const handleSetModePreference = (pref) => {
     setModePreference(pref);
     try {
       localStorage.setItem('pcms_device_mode_pref', pref);
-    } catch (_) {}
+    } catch {}
   };
 
   useEffect(() => {
@@ -739,13 +651,11 @@ export default function AdminDashboard() {
 
   return (
     <>
-      {/* Apple-style floating Mode Switch Graphic HUD */}
       <AdminModeTransitionHUD
         targetMode={effectiveIsMobile ? 'mobile' : 'desktop'}
         isVisible={showHud}
       />
 
-      {/* Smooth Shell Transition Container */}
       <AnimatePresence mode="wait" initial={false}>
         {effectiveIsMobile ? (
           <motion.div
@@ -756,7 +666,9 @@ export default function AdminDashboard() {
             transition={{ duration: 0.16, ease: 'easeOut' }}
             style={{ width: '100vw', height: '100vh', overflow: 'hidden' }}
           >
-            <MobileShell onSwitchToDesktop={() => handleSetModePreference('desktop')} />
+            <Suspense fallback={<div style={{ padding: 20 }}><PanelSkeleton /></div>}>
+              <MobileShell onSwitchToDesktop={() => handleSetModePreference('desktop')} />
+            </Suspense>
           </motion.div>
         ) : (
           <motion.div

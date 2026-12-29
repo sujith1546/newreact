@@ -2,51 +2,55 @@ export const NAV_GROUPS = [
   {
     label: "Overview",
     items: [
-      { key: "home", label: "Home", icon: "ti-home", color: "#6366F1" },
-      { key: "analytics", label: "Visitor Analytics", icon: "ti-chart-bar", color: "#10B981" },
-      { key: "health", label: "Health & Audit", icon: "ti-activity", color: "#10B981" },
+      { key: "home", label: "Home", icon: "ti-home", lucide: "Home", color: "#6366F1" },
+      { key: "analytics", label: "Visitor Analytics", icon: "ti-chart-bar", lucide: "BarChart3", color: "#10B981" },
+      { key: "health", label: "Health & Audit", icon: "ti-activity", lucide: "Activity", color: "#10B981" },
     ]
   },
   {
-    label: "Recruiter Hub",
+    label: "Inbox & AI",
     items: [
-      { key: "crm", label: "Recruiter CRM", icon: "ti-users", color: "#6366F1" },
-      { key: "messages", label: "Messages", icon: "ti-message-circle", color: "#6366F1" },
-      { key: "chats", label: "AI Chats", icon: "ti-messages", color: "#8B5CF6" },
-      { key: "notifications", label: "Notifications", icon: "ti-bell", color: "#F59E0B" },
+      { key: "messages", label: "Inbox & CRM", icon: "ti-message-circle", lucide: "Inbox", color: "#6366F1" },
+      { key: "chats", label: "AI Chats", icon: "ti-messages", lucide: "MessageSquareText", color: "#8B5CF6" },
+      { key: "copilot", label: "AI Co-Pilot", icon: "ti-sparkles", lucide: "Sparkles", color: "#8B5CF6" },
     ]
   },
   {
-    label: "Content Studio",
+    label: "Content",
     items: [
-      { key: "copilot", label: "AI Co-Pilot", icon: "ti-sparkles", color: "#8B5CF6" },
-      { key: "theme_studio", label: "Theme Studio", icon: "ti-palette", color: "#EC4899" },
-      { key: "projects", label: "Projects", icon: "ti-briefcase", color: "#10B981" },
-      { key: "updates", label: "Updates", icon: "ti-bolt", color: "#F59E0B" },
-      { key: "skills", label: "Skills", icon: "ti-star", color: "#06B6D4" },
-      { key: "experience", label: "Experience", icon: "ti-id-badge", color: "#6366F1" },
-      { key: "education", label: "Education", icon: "ti-book", color: "#EC4899" },
-      { key: "certifications", label: "Certifications", icon: "ti-certificate", color: "#F97316" },
-      { key: "moments", label: "Moments", icon: "ti-sparkles", color: "#8B5CF6" },
+      { key: "projects", label: "Projects", icon: "ti-briefcase", lucide: "Briefcase", color: "#10B981" },
+      { key: "updates", label: "Updates", icon: "ti-bolt", lucide: "Zap", color: "#F59E0B" },
+      { key: "skills", label: "Skills", icon: "ti-star", lucide: "Star", color: "#06B6D4" },
+      { key: "experience", label: "Experience", icon: "ti-id-badge", lucide: "BadgeCheck", color: "#6366F1" },
+      { key: "education", label: "Education", icon: "ti-book", lucide: "GraduationCap", color: "#EC4899" },
+      { key: "certifications", label: "Certifications", icon: "ti-certificate", lucide: "Award", color: "#F97316" },
+      { key: "moments", label: "Moments", icon: "ti-sparkles", lucide: "Images", color: "#8B5CF6" },
     ]
   },
   {
-    label: "Preview",
+    label: "Design & Preview",
     items: [
-      { key: "preview", label: "Portfolio Preview", icon: "ti-eye", color: "#8B5CF6" },
+      { key: "theme_studio", label: "Theme & Brand", icon: "ti-palette", lucide: "Palette", color: "#EC4899" },
+      { key: "preview", label: "Portfolio Preview", icon: "ti-eye", lucide: "Eye", color: "#8B5CF6" },
     ]
   },
   {
     label: "System",
     items: [
-      { key: "settings", label: "Settings", icon: "ti-settings", color: "#8B5CF6" },
-      { key: "auth_security", label: "Sign-In Security", icon: "ti-shield-lock", color: "#EF4444" },
-      { key: "diagnostics", label: "Bug Diagnostics", icon: "ti-bug", color: "#F43F5E" },
+      { key: "settings", label: "Settings", icon: "ti-settings", lucide: "Settings", color: "#8B5CF6" },
+      { key: "auth_security", label: "Sign-In Security", icon: "ti-shield-lock", lucide: "ShieldCheck", color: "#EF4444" },
+      { key: "diagnostics", label: "Bug Diagnostics", icon: "ti-bug", lucide: "Bug", color: "#F43F5E" },
     ]
   },
 ];
 
-export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap(g => g.items);
+// Additional deep-linkable routes kept valid even though consolidated in the sidebar
+export const HIDDEN_ROUTE_ITEMS = [
+  { key: "crm", label: "Inbox & CRM", icon: "ti-users", lucide: "Inbox", color: "#6366F1" },
+  { key: "notifications", label: "Notifications", icon: "ti-bell", lucide: "Bell", color: "#F59E0B" },
+];
+
+export const ALL_NAV_ITEMS = [...NAV_GROUPS.flatMap(g => g.items), ...HIDDEN_ROUTE_ITEMS];
 
 
 export const SKILL_CATEGORIES = [

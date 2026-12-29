@@ -1,18 +1,28 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { supabase } from '../../../lib/supabaseClient';
-import { Loader2, MessageSquare, Sparkles, Trash2, Cpu, UserCheck, ShieldAlert, ArrowUpRight, Zap, CheckCircle2, ArrowLeft } from 'lucide-react';
-import { styles } from '../shared/constants';
-import { PanelCard } from '../shared/components';
+import { fetchCached, getCached, invalidateCache } from '../shared/adminQueryCache';
+import {
+  Loader2, MessageSquare, Sparkles, Trash2, UserCheck,
+  ShieldAlert, CheckCircle2, ArrowLeft, Search, Copy, Check
+} from 'lucide-react';
 
 export default function AiChatsPanel() {
-  const [sessions, setSessions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [sessions, setSessions] = useState(() => getCached('chats:sessions') || []);
+  const [loading, setLoading] = useState(() => !getCached('chats:sessions'));
   const [selectedSession, setSelectedSession] = useState(null);
+  const selectedSessionRef = useRef(null);
   const [messages, setMessages] = useState([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
-  const [kbGaps, setKbGaps] = useState([]);
-  const [activeTab, setActiveTab] = useState('sessions'); // 'sessions' | 'gaps'
-  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth <= 768 : false);
+  const [kbGaps, setKbGaps] = useState(() => getCached('chats:kb_gaps') || []);
+  const [activeTab, setActiveTab] = useState('sessions');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [copiedGapId, setCopiedGapId] = useState(null);
+  const [chatError, setChatError] = useState(null);
+  const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth <= 768 : false));
+
+  useEffect(() => {
+    selectedSessionRef.current = selectedSession;
+  }, [selectedSession]);
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth <= 768);
@@ -20,26 +30,63 @@ export default function AiChatsPanel() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  const fetchSessions = async (force = false) => {
+    if (force || !getCached('chats:sessions')) setLoading(true);
+    try {
+      const data = await fetchCached(
+        'chats:sessions',
+        async () => {
+          const { data: rows, error } = await supabase
+            .from('chat_sessions')
+            .select('id, created_at')
+            .order('created_at', { ascending: false })
+            .limit(100);
+          return !error && rows ? rows : [];
+        },
+        { ttlMs: 25_000, force }
+      );
+      setSessions(data || []);
+    } catch {}
+    setLoading(false);
+  };
+
+  const fetchKbGaps = async (force = false) => {
+    try {
+      const data = await fetchCached(
+        'chats:kb_gaps',
+        async () => {
+          const { data: rows, error } = await supabase
+            .from('kb_gaps')
+            .select('id, query, top_score, created_at')
+            .order('created_at', { ascending: false })
+            .limit(40);
+          return !error && rows ? rows : [];
+        },
+        { ttlMs: 30_000, force }
+      );
+      setKbGaps(data || []);
+    } catch {}
+  };
+
+  // Single mount subscription — uses ref so changing selectedSession never re-subscribes!
   useEffect(() => {
-    fetchSessions();
-    fetchKbGaps();
-    
-    // Subscribe to new sessions
-    const sessionSub = supabase.channel(`realtime-sessions_${Math.random().toString(36).substring(7)}`)
+    fetchSessions(false);
+    fetchKbGaps(false);
+
+    const sessionSub = supabase
+      .channel('pcms_ai_sessions_live')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_sessions' }, (payload) => {
-        setSessions(prev => [payload.new, ...prev]);
+        invalidateCache('chats:sessions');
+        setSessions((prev) => [payload.new, ...prev]);
       })
       .subscribe();
-      
-    // Subscribe to new messages
-    const messageSub = supabase.channel(`realtime-messages_${Math.random().toString(36).substring(7)}`)
+
+    const messageSub = supabase
+      .channel('pcms_ai_messages_live')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (payload) => {
-        setMessages(prev => {
-          if (payload.new.session_id === selectedSession) {
-            return [...prev, payload.new];
-          }
-          return prev;
-        });
+        if (payload.new.session_id === selectedSessionRef.current) {
+          setMessages((prev) => (prev.some((m) => m.id === payload.new.id) ? prev : [...prev, payload.new]));
+        }
       })
       .subscribe();
 
@@ -47,276 +94,290 @@ export default function AiChatsPanel() {
       supabase.removeChannel(sessionSub);
       supabase.removeChannel(messageSub);
     };
-  }, [selectedSession]);
-
-  const fetchSessions = async () => {
-    setLoading(true);
-    const { data, error } = await supabase.from('chat_sessions').select('*').order('created_at', { ascending: false });
-    if (!error && data) setSessions(data);
-    setLoading(false);
-  };
-
-  const fetchKbGaps = async () => {
-    try {
-      const { data, error } = await supabase.from('kb_gaps').select('*').order('created_at', { ascending: false }).limit(20);
-      if (!error && data) setKbGaps(data);
-    } catch {
-      // safe fallback if table does not exist
-    }
-  };
+  }, []);
 
   const deleteSession = async (id) => {
     if (!window.confirm('Delete this chat session and all its messages?')) return;
     const { error } = await supabase.from('chat_sessions').delete().eq('id', id);
     if (!error) {
-      setSessions(sessions.filter(s => s.id !== id));
-      if (selectedSession === id) setSelectedSession(null);
+      invalidateCache('chats:sessions');
+      setSessions((prev) => prev.filter((s) => s.id !== id));
+      if (selectedSession === id) {
+        setSelectedSession(null);
+        setMessages([]);
+      }
+      window.dispatchEvent(new CustomEvent('pcms_data_updated', { detail: { table: 'chat_sessions' } }));
     } else {
-      alert("Failed to delete session. Verify RLS permissions on chat_sessions.");
+      setChatError(`Failed to delete session: ${error.message}`);
     }
   };
 
   const loadMessages = async (sessionId) => {
     setSelectedSession(sessionId);
+    setChatError(null);
     setLoadingMessages(true);
     const { data, error } = await supabase
       .from('chat_messages')
-      .select('*')
+      .select('id, role, content, created_at')
       .eq('session_id', sessionId)
       .order('created_at', { ascending: true });
-    if (!error && data) setMessages(data);
+    if (error) {
+      setChatError(`Failed to load transcript: ${error.message}`);
+      setMessages([]);
+    } else {
+      setMessages(data || []);
+    }
     setLoadingMessages(false);
   };
 
-  if (loading) return <PanelCard title="AI Telemetry & Analytics"><div style={styles.emptyState}><Loader2 className="spin" size={24} color="var(--text-muted)" /></div></PanelCard>;
+  const dismissGap = async (id) => {
+    const { error } = await supabase.from('kb_gaps').delete().eq('id', id);
+    if (error) {
+      setChatError(`Could not dismiss KB gap: ${error.message}`);
+      return;
+    }
+    invalidateCache('chats:kb_gaps');
+    setKbGaps((prev) => prev.filter((g) => g.id !== id));
+  };
 
-  const activeToday = sessions.filter(s => new Date(s.created_at).toDateString() === new Date().toDateString()).length;
+  const handleCopyGapDraft = (gap) => {
+    const template = `## KB FAQ Entry\nQuestion: ${gap.query}\nAnswer: [Add verified answer referencing Sujith's real background/projects/skills]`;
+    navigator.clipboard.writeText(template);
+    setCopiedGapId(gap.id);
+    setTimeout(() => setCopiedGapId(null), 1800);
+  };
+
+  const filteredSessions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return sessions;
+    return sessions.filter((s) => String(s.id || '').toLowerCase().includes(q) || new Date(s.created_at).toLocaleDateString().toLowerCase().includes(q));
+  }, [sessions, searchQuery]);
+
+  if (loading) return <div className="ac-loading"><Loader2 className="spin" size={20} /></div>;
+
+  const activeToday = sessions.filter((s) => new Date(s.created_at).toDateString() === new Date().toDateString()).length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minHeight: 0, height: isMobile ? 'auto' : 'calc(100vh - 120px)' }}>
-      {/* KPI Strip */}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 12 }}>
-        <div style={{ background: 'var(--pcms-panel-2)', padding: '12px 14px', borderRadius: 12, border: '1px solid var(--pcms-line)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#8B5CF6' }}><MessageSquare size={14} /><span style={{ fontWeight: 600, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--pcms-muted)' }}>Total Sessions</span></div>
-          <div style={{ fontSize: isMobile ? 20 : 26, fontWeight: 800, color: 'var(--pcms-text)' }}>{sessions.length}</div>
+    <div className="ac-page" style={{ height: isMobile ? 'auto' : 'calc(100vh - 96px)' }}>
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <div className="ac-seg" role="tablist" aria-label="AI chat views">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'sessions'}
+              className={`ac-seg-btn${activeTab === 'sessions' ? ' is-active' : ''}`}
+              onClick={() => setActiveTab('sessions')}
+            >
+              Transcripts <span className="ac-mono" style={{ opacity: 0.65 }}>{sessions.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'gaps'}
+              className={`ac-seg-btn${activeTab === 'gaps' ? ' is-active' : ''}`}
+              onClick={() => setActiveTab('gaps')}
+            >
+              KB Gaps
+              {kbGaps.length > 0 && (
+                <span style={{ background: '#ef4444', color: '#fff', fontSize: 9.5, borderRadius: 99, padding: '0 5px', fontWeight: 700 }}>
+                  {kbGaps.length}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {activeTab === 'sessions' && (
+            <div className="ac-search-wrap" style={{ maxWidth: 210 }}>
+              <Search size={12} className="ac-search-ico" />
+              <input
+                type="text"
+                className="ac-search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter ID or date…"
+              />
+            </div>
+          )}
         </div>
-        <div style={{ background: 'var(--pcms-panel-2)', padding: '12px 14px', borderRadius: 12, border: '1px solid var(--pcms-line)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#10B981' }}><Sparkles size={14} /><span style={{ fontWeight: 600, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--pcms-muted)' }}>Active Today</span></div>
-          <div style={{ fontSize: isMobile ? 20 : 26, fontWeight: 800, color: 'var(--pcms-text)' }}>{activeToday}</div>
-        </div>
-        <div style={{ background: 'var(--pcms-panel-2)', padding: '12px 14px', borderRadius: 12, border: '1px solid var(--pcms-line)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#3B82F6' }}><UserCheck size={14} /><span style={{ fontWeight: 600, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--pcms-muted)' }}>Persona Logging</span></div>
-          <div style={{ fontSize: isMobile ? 11 : 13, fontWeight: 700, color: '#10b981', marginTop: 2 }}>Recruiter & Dev</div>
-        </div>
-        <div style={{ background: 'var(--pcms-panel-2)', padding: '12px 14px', borderRadius: 12, border: '1px solid var(--pcms-line)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#F59E0B' }}><ShieldAlert size={14} /><span style={{ fontWeight: 600, fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--pcms-muted)' }}>KB Gaps Flagged</span></div>
-          <div style={{ fontSize: isMobile ? 20 : 26, fontWeight: 800, color: 'var(--pcms-text)' }}>{kbGaps.length}</div>
+        <div className="ac-bar-right">
+          <span className="ac-pill is-green"><span className="ac-dot" />Live Sync</span>
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div style={{ display: 'flex', gap: 10, borderBottom: '1px solid var(--pcms-line)', paddingBottom: 10 }}>
-        <button
-          onClick={() => setActiveTab('sessions')}
-          style={{
-            background: activeTab === 'sessions' ? 'var(--pcms-accent)' : 'transparent',
-            color: activeTab === 'sessions' ? '#fff' : 'var(--pcms-text)',
-            border: 'none',
-            padding: '7px 14px',
-            borderRadius: 8,
-            fontWeight: 600,
-            fontSize: 12.5,
-            cursor: 'pointer'
-          }}
-        >
-          Session Transcripts ({sessions.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('gaps')}
-          style={{
-            background: activeTab === 'gaps' ? 'var(--pcms-accent)' : 'transparent',
-            color: activeTab === 'gaps' ? '#fff' : 'var(--pcms-text)',
-            border: 'none',
-            padding: '7px 14px',
-            borderRadius: 8,
-            fontWeight: 600,
-            fontSize: 12.5,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6
-          }}
-        >
-          KB Gaps Reviewer {kbGaps.length > 0 && <span style={{ background: '#ef4444', color: '#fff', fontSize: 10, borderRadius: 10, padding: '2px 6px', fontWeight: 800 }}>{kbGaps.length}</span>}
-        </button>
+      <div className="ac-kpis">
+        <div className="ac-kpi">
+          <div className="ac-kpi-top"><span className="ac-kpi-label">Total Sessions</span><MessageSquare size={13} color="#8B5CF6" /></div>
+          <div className="ac-kpi-val">{sessions.length}</div>
+        </div>
+        <div className="ac-kpi">
+          <div className="ac-kpi-top"><span className="ac-kpi-label">Active Today</span><Sparkles size={13} color="#10B981" /></div>
+          <div className="ac-kpi-val">{activeToday}</div>
+        </div>
+        <div className="ac-kpi">
+          <div className="ac-kpi-top"><span className="ac-kpi-label">Loaded Msgs</span><UserCheck size={13} color="#3B82F6" /></div>
+          <div className="ac-kpi-val">{selectedSession ? messages.length : '—'}</div>
+        </div>
+        <div className="ac-kpi">
+          <div className="ac-kpi-top"><span className="ac-kpi-label">KB Gaps</span><ShieldAlert size={13} color="#F59E0B" /></div>
+          <div className="ac-kpi-val">{kbGaps.length}</div>
+        </div>
       </div>
+
+      {chatError && (
+        <div style={{ padding: '8px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.24)', color: '#ef4444', fontSize: 11.5 }}>
+          {chatError}
+        </div>
+      )}
 
       {activeTab === 'sessions' ? (
-        /* Split / Responsive Inbox */
-        <div style={{
-          display: 'flex',
-          flexDirection: isMobile ? 'column' : 'row',
-          flex: 1,
-          background: 'var(--pcms-panel-2)',
-          borderRadius: 12,
-          border: '1px solid var(--pcms-line)',
-          overflow: 'hidden',
-          minHeight: isMobile ? 450 : 400
-        }}>
-          
-          {/* Left / Full List View */}
+        <section
+          className="ac-card"
+          style={{
+            flex: 1,
+            flexDirection: isMobile ? 'column' : 'row',
+            minHeight: isMobile ? 420 : 340,
+          }}
+        >
           {(!isMobile || !selectedSession) && (
             <div style={{
-              width: isMobile ? '100%' : '320px',
+              width: isMobile ? '100%' : 268,
               borderRight: isMobile ? 'none' : '1px solid var(--pcms-line)',
               display: 'flex',
               flexDirection: 'column',
-              background: 'var(--pcms-panel-2)',
-              flexShrink: 0
+              flexShrink: 0,
+              minHeight: 0,
             }}>
-              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--pcms-line)', fontWeight: 700, color: 'var(--pcms-text)', fontSize: 13, fontFamily: "'Space Grotesk', sans-serif" }}>
-                Recent Visitor Sessions
+              <div className="ac-card-head">
+                <span className="ac-card-title">Recent Sessions</span>
+                <span className="ac-card-meta ac-mono">{filteredSessions.length}</span>
               </div>
-              <div style={{ flex: 1, overflowY: 'auto', maxHeight: isMobile ? 420 : 'none' }}>
-                {sessions.length === 0 ? (
-                  <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--pcms-muted)', fontSize: 12.5 }}>No sessions yet.</div>
-                ) : sessions.map(session => (
-                  <div 
-                    key={session.id} 
-                    onClick={() => loadMessages(session.id)}
-                    style={{ 
-                      padding: '12px 16px', 
-                      borderBottom: '1px solid var(--pcms-line-soft)', 
-                      cursor: 'pointer',
-                      background: selectedSession === session.id ? 'var(--pcms-accent-dim)' : 'transparent',
-                      transition: 'background 0.15s'
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                      <span style={{ fontSize: 12.5, fontWeight: 600, color: selectedSession === session.id ? 'var(--pcms-accent)' : 'var(--pcms-text)' }}>Visitor Session</span>
-                      <span style={{ fontSize: 10.5, color: 'var(--pcms-muted)' }}>{new Date(session.created_at).toLocaleDateString()}</span>
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--pcms-muted)', fontFamily: "'IBM Plex Mono', monospace", textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                      ID: {String(session?.id || 'session').split('-')[0]}...
-                    </div>
-                  </div>
-                ))}
+              <div style={{ flex: 1, overflowY: 'auto', maxHeight: isMobile ? 380 : 'none' }}>
+                {filteredSessions.length === 0 ? (
+                  <div className="ac-empty">No matching sessions.</div>
+                ) : filteredSessions.map((session) => {
+                  const active = selectedSession === session.id;
+                  return (
+                    <button
+                      type="button"
+                      key={session.id}
+                      onClick={() => loadMessages(session.id)}
+                      style={{
+                        width: '100%', textAlign: 'left', border: 0,
+                        borderBottom: '1px solid var(--pcms-line)',
+                        padding: '9px 12px', cursor: 'pointer', fontFamily: 'inherit',
+                        background: active ? 'var(--pcms-panel-2)' : 'transparent',
+                        display: 'flex', flexDirection: 'column', gap: 2,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 12, fontWeight: active ? 600 : 500, color: active ? 'var(--pcms-accent)' : 'var(--pcms-text)' }}>
+                          Visitor Session
+                        </span>
+                        <span className="ac-mono" style={{ fontSize: 10, color: 'var(--pcms-muted-2)' }}>
+                          {new Date(session.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        </span>
+                      </div>
+                      <span className="ac-mono" style={{ fontSize: 10.5, color: 'var(--pcms-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {String(session?.id || 'session').split('-')[0]}…
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Right / Transcript View */}
           {(!isMobile || selectedSession) && (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: 'var(--pcms-panel)', minWidth: 0 }}>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
               {selectedSession ? (
                 <>
-                  <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--pcms-line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <div className="ac-card-head">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                       {isMobile && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedSession(null)}
-                          style={{
-                            background: 'var(--pcms-accent-dim)',
-                            color: 'var(--pcms-accent)',
-                            border: '1px solid var(--pcms-line)',
-                            padding: '6px 10px',
-                            borderRadius: 8,
-                            fontSize: 11.5,
-                            fontWeight: 700,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            cursor: 'pointer',
-                            flexShrink: 0
-                          }}
-                        >
-                          <ArrowLeft size={13} />
-                          <span>Back</span>
+                        <button type="button" className="ac-btn" onClick={() => setSelectedSession(null)}>
+                          <ArrowLeft size={12} /> Back
                         </button>
                       )}
-                      <div style={{ minWidth: 0 }}>
-                        <h4 style={{ margin: 0, fontSize: 13.5, color: 'var(--pcms-text)', fontWeight: 700 }}>Chat Transcript Replay</h4>
-                        <p style={{ margin: 0, fontSize: 10.5, color: 'var(--pcms-muted)', fontFamily: 'monospace', marginTop: 2, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>{selectedSession}</p>
-                      </div>
+                      <span className="ac-card-title">Transcript</span>
+                      <span className="ac-card-meta ac-mono" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {String(selectedSession).split('-')[0]}…
+                      </span>
                     </div>
-                    <button onClick={() => deleteSession(selectedSession)} style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '6px 10px', borderRadius: 8, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, flexShrink: 0 }}>
-                      <Trash2 size={13} /> Delete
+                    <button type="button" className="ac-btn is-danger" onClick={() => deleteSession(selectedSession)}>
+                      <Trash2 size={12} /> Delete
                     </button>
                   </div>
-                  <div style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '16px 12px' : '20px', display: 'flex', flexDirection: 'column', gap: 14, maxHeight: isMobile ? 420 : 'none' }}>
+                  <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 10, maxHeight: isMobile ? 420 : 'none' }}>
                     {loadingMessages ? (
-                      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 160 }}><Loader2 className="spin" size={24} color="var(--pcms-accent)" /></div>
+                      <div className="ac-loading"><Loader2 className="spin" size={18} /></div>
                     ) : messages.length === 0 ? (
-                      <div style={{ textAlign: 'center', color: 'var(--pcms-muted)', margin: 'auto', fontSize: 12.5 }}>Session opened, but no messages were sent.</div>
-                    ) : (
-                      messages.map(msg => (
-                        <div key={msg.id} style={{
+                      <div className="ac-empty">Session opened with no messages.</div>
+                    ) : messages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        style={{
                           alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-                          maxWidth: isMobile ? '90%' : '78%',
-                          background: msg.role === 'user' ? 'var(--pcms-accent, #6366f1)' : 'var(--pcms-panel-2)',
-                          color: msg.role === 'user' ? '#fff' : 'var(--pcms-text)',
-                          padding: '10px 14px',
-                          borderRadius: msg.role === 'user' ? '14px 14px 2px 14px' : '14px 14px 14px 2px',
+                          maxWidth: isMobile ? '90%' : '76%',
+                          background: msg.role === 'user' ? 'var(--pcms-text)' : 'var(--pcms-panel-2)',
+                          color: msg.role === 'user' ? 'var(--pcms-bg)' : 'var(--pcms-text)',
+                          padding: '8px 12px',
+                          borderRadius: msg.role === 'user' ? '12px 12px 3px 12px' : '12px 12px 12px 3px',
                           border: msg.role === 'user' ? 'none' : '1px solid var(--pcms-line)',
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-                        }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                            <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: msg.role === 'user' ? 'rgba(255,255,255,0.85)' : 'var(--pcms-accent)' }}>
-                              {msg.role === 'user' ? 'Visitor' : 'AI Assistant'}
-                            </span>
-                          </div>
-                          <div style={{ fontSize: 12.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                            {msg.content}
-                          </div>
+                        }}
+                      >
+                        <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', opacity: 0.65, marginBottom: 3 }}>
+                          {msg.role === 'user' ? 'Visitor' : 'Atom AI'}
                         </div>
-                      ))
-                    )}
+                        <div style={{ fontSize: 12.5, lineHeight: 1.48, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                          {msg.content}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </>
               ) : (
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--pcms-muted)', padding: 40 }}>
-                  <MessageSquare size={36} opacity={0.2} style={{ marginBottom: 12 }} />
-                  <p style={{ fontSize: 13.5, fontWeight: 500, margin: 0, textAlign: 'center' }}>Select a session to view full audit transcript</p>
+                <div className="ac-empty" style={{ margin: 'auto' }}>
+                  Select a session to replay its transcript.
                 </div>
               )}
             </div>
           )}
-
-        </div>
+        </section>
       ) : (
-        /* KB Gaps Reviewer Tab */
-        <div style={{ flex: 1, background: 'var(--pcms-panel-2)', borderRadius: 12, border: '1px solid var(--pcms-line)', padding: '18px', overflowY: 'auto' }}>
-          <div style={{ marginBottom: 16 }}>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: 'var(--pcms-text)' }}>Knowledge Base Gaps (Low Confidence Queries)</h3>
-            <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--pcms-muted)' }}>These questions scored below confidence threshold, highlighting topics recruiters asked about that need coverage in your embeddings.</p>
+        <section className="ac-card" style={{ flex: 1, overflowY: 'auto' }}>
+          <div className="ac-card-head">
+            <span className="ac-card-title">Low-Confidence Queries</span>
+            <span className="ac-card-meta ac-mono">{kbGaps.length} flagged</span>
           </div>
-
-          {kbGaps.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--pcms-muted)' }}>
-              <CheckCircle2 size={36} color="#10b981" style={{ marginBottom: 10 }} />
-              <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>No Knowledge Base Gaps Detected!</p>
-              <p style={{ margin: '4px 0 0', fontSize: 12 }}>All visitor queries match your Voyage AI embeddings with high confidence.</p>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {kbGaps.map(gap => (
-                <div key={gap.id} style={{ background: 'var(--pcms-panel)', border: '1px solid var(--pcms-line)', borderRadius: 10, padding: '14px', display: 'flex', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: isMobile ? 'flex-start' : 'center', gap: 8 }}>
-                  <div>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--pcms-text)' }}>"{gap.query}"</span>
-                    <div style={{ display: 'flex', gap: 12, marginTop: 4, fontSize: 10.5, color: 'var(--pcms-muted)' }}>
-                      <span>Top Score: <strong style={{ color: '#ef4444' }}>{(gap.top_score * 100).toFixed(0)}%</strong></span>
-                      <span>Date: {new Date(gap.created_at).toLocaleString()}</span>
-                    </div>
-                  </div>
-                  <span style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '3px 8px', borderRadius: 6, fontSize: 10.5, fontWeight: 700 }}>
-                    Needs KB Expansion
+          <div className="ac-card-body" style={{ paddingTop: 4, paddingBottom: 4, gap: 0 }}>
+            {kbGaps.length === 0 ? (
+              <div className="ac-empty">
+                <CheckCircle2 size={22} color="#10b981" style={{ marginBottom: 6 }} />
+                <div>No knowledge-base gaps detected.</div>
+              </div>
+            ) : kbGaps.map((gap) => (
+              <div key={gap.id} className="ac-row">
+                <div className="ac-row-main" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--pcms-text)' }}>“{gap.query}”</span>
+                  <span className="ac-mono" style={{ fontSize: 10.5, color: 'var(--pcms-muted)' }}>
+                    {Number.isFinite(gap.top_score) ? `Score ${(gap.top_score * 100).toFixed(0)}%` : 'Score N/A'} · {gap.created_at ? new Date(gap.created_at).toLocaleDateString() : '—'}
                   </span>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <button type="button" className="ac-btn" onClick={() => handleCopyGapDraft(gap)}>
+                    {copiedGapId === gap.id ? <Check size={11} /> : <Copy size={11} />}
+                    {copiedGapId === gap.id ? 'Copied' : 'Draft FAQ'}
+                  </button>
+                  <button type="button" className="ac-icon-btn is-danger" style={{ width: 26, height: 26 }} onClick={() => dismissGap(gap.id)} title="Dismiss KB gap" aria-label="Dismiss KB gap">
+                    <Trash2 size={12} />
+                  </button>
+                  <span className="ac-pill is-red">Needs KB</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

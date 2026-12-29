@@ -1,29 +1,46 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import ProjectsPanel from '../../panels/ProjectsPanel';
-import UpdatesPanel from '../../panels/UpdatesPanel';
-import SkillsPanel from '../../panels/SkillsPanel';
-import ExperiencePanel from '../../panels/ExperiencePanel';
-import EducationPanel from '../../panels/EducationPanel';
-import CertificationsPanel from '../../panels/CertificationsPanel';
-import PortfolioPreviewPanel from '../../panels/PortfolioPreviewPanel';
+import {
+  Briefcase, Zap, Star, BadgeCheck, GraduationCap,
+  Award, Images, Palette, Eye
+} from 'lucide-react';
+import PanelSkeleton from '../../shared/PanelSkeleton';
 import haptic from '../../../../lib/haptics';
 
+const ProjectsPanel = lazy(() => import('../../panels/ProjectsPanel'));
+const UpdatesPanel = lazy(() => import('../../panels/UpdatesPanel'));
+const SkillsPanel = lazy(() => import('../../panels/SkillsPanel'));
+const ExperiencePanel = lazy(() => import('../../panels/ExperiencePanel'));
+const EducationPanel = lazy(() => import('../../panels/EducationPanel'));
+const CertificationsPanel = lazy(() => import('../../panels/CertificationsPanel'));
+const MomentsPanel = lazy(() => import('../../panels/MomentsPanel'));
+const ThemeStudioPanel = lazy(() => import('../../panels/ThemeStudioPanel'));
+const PortfolioPreviewPanel = lazy(() => import('../../panels/PortfolioPreviewPanel'));
+
 const CONTENT_TABS = [
-  { key: 'projects', label: 'Projects', icon: 'ti-briefcase' },
-  { key: 'updates', label: 'Updates', icon: 'ti-bolt' },
-  { key: 'skills', label: 'Skills', icon: 'ti-star' },
-  { key: 'experience', label: 'Experience', icon: 'ti-id-badge' },
-  { key: 'education', label: 'Education', icon: 'ti-book' },
-  { key: 'certifications', label: 'Certifications', icon: 'ti-certificate' },
-  { key: 'preview', label: 'Preview', icon: 'ti-eye' },
+  { key: 'projects', label: 'Projects', Icon: Briefcase },
+  { key: 'updates', label: 'Updates', Icon: Zap },
+  { key: 'skills', label: 'Skills', Icon: Star },
+  { key: 'experience', label: 'Experience', Icon: BadgeCheck },
+  { key: 'education', label: 'Education', Icon: GraduationCap },
+  { key: 'certifications', label: 'Certs', Icon: Award },
+  { key: 'moments', label: 'Moments', Icon: Images },
+  { key: 'theme_studio', label: 'Theme', Icon: Palette },
+  { key: 'preview', label: 'Preview', Icon: Eye },
 ];
 
 export default function ContentView({ activeSubTab = 'projects', onSelectSubTab }) {
   const touchStartXRef = useRef(0);
   const touchStartYRef = useRef(0);
+  const tabRefs = useRef({});
+  const currentIndex = Math.max(0, CONTENT_TABS.findIndex((t) => t.key === activeSubTab));
 
-  const currentIndex = CONTENT_TABS.findIndex((t) => t.key === activeSubTab);
+  useEffect(() => {
+    const el = tabRefs.current[activeSubTab];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [activeSubTab]);
 
   const handleTouchStart = (e) => {
     touchStartXRef.current = e.touches[0].clientX;
@@ -31,18 +48,16 @@ export default function ContentView({ activeSubTab = 'projects', onSelectSubTab 
   };
 
   const handleTouchEnd = (e) => {
-    if (!touchStartXRef.current) return;
+    if (!touchStartXRef.current || activeSubTab === 'preview') return;
     const diffX = e.changedTouches[0].clientX - touchStartXRef.current;
     const diffY = e.changedTouches[0].clientY - touchStartYRef.current;
-
-    // Only trigger if horizontal swipe is dominant
-    if (Math.abs(diffX) > 60 && Math.abs(diffX) > Math.abs(diffY) * 1.5) {
+    if (Math.abs(diffX) > 65 && Math.abs(diffX) > Math.abs(diffY) * 1.6) {
       if (diffX < 0 && currentIndex < CONTENT_TABS.length - 1) {
         haptic.light();
-        onSelectSubTab(CONTENT_TABS[currentIndex + 1].key);
+        onSelectSubTab?.(CONTENT_TABS[currentIndex + 1].key);
       } else if (diffX > 0 && currentIndex > 0) {
         haptic.light();
-        onSelectSubTab(CONTENT_TABS[currentIndex - 1].key);
+        onSelectSubTab?.(CONTENT_TABS[currentIndex - 1].key);
       }
     }
     touchStartXRef.current = 0;
@@ -50,112 +65,65 @@ export default function ContentView({ activeSubTab = 'projects', onSelectSubTab 
   };
 
   return (
-    <div className="admin-mobile-view" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-      {/* Horizontal Apple-Style Sub-tab Bar */}
-      <div style={{
-        display: 'flex',
-        gap: 6,
-        padding: '8px 12px',
-        overflowX: 'auto',
-        WebkitOverflowScrolling: 'touch',
-        scrollbarWidth: 'none',
-        borderBottom: '1px solid var(--border-color, rgba(255,255,255,0.08))',
-        background: 'var(--bg-secondary, #18191d)',
-        flexShrink: 0,
-      }}>
-        {CONTENT_TABS.map((tab) => {
-          const isActive = activeSubTab === tab.key;
+    <div className="am-view">
+      <div className="am-subbar" role="tablist" aria-label="Content sections">
+        {CONTENT_TABS.map(({ key, label, Icon }) => {
+          const isActive = activeSubTab === key;
           return (
             <button
-              key={tab.key}
+              key={key}
+              ref={(node) => { tabRefs.current[key] = node; }}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => {
                 haptic.light();
-                onSelectSubTab(tab.key);
+                onSelectSubTab?.(key);
               }}
-              style={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '6px 12px',
-                borderRadius: 18,
-                border: 'none',
-                background: 'transparent',
-                color: isActive ? 'var(--primary-blue, #3b82f6)' : 'var(--text-muted, #94a3b8)',
-                fontSize: 11.5,
-                fontWeight: isActive ? 700 : 500,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                transition: 'color 0.15s ease',
-                flexShrink: 0,
-              }}
+              className={`am-subtab${isActive ? ' is-active' : ''}`}
             >
-              {isActive ? (
-                <motion.div
+              {isActive && (
+                <motion.span
                   layoutId="contentSubTabPill"
-                  transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: 18,
-                    background: 'var(--primary-blue-subtle, rgba(59, 130, 246, 0.12))',
-                    border: '1px solid rgba(59, 130, 246, 0.25)',
-                    zIndex: 0,
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: 18,
-                    background: 'var(--bg-primary, rgba(255,255,255,0.04))',
-                    border: '1px solid var(--border-color, rgba(255,255,255,0.08))',
-                    zIndex: 0,
-                  }}
+                  className="am-subtab-pill"
+                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                  aria-hidden="true"
                 />
               )}
-              <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <i className={`ti ${tab.icon}`} style={{ fontSize: 13, opacity: isActive ? 1 : 0.7 }} />
-                <span>{tab.label}</span>
+              <span className="am-subtab-inner">
+                <Icon size={12.5} aria-hidden="true" />
+                <span>{label}</span>
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* Swipeable View Content with Touch Left/Right Gestures */}
       <div
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="admin-subtab-content"
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          overflowY: 'auto',
-          WebkitOverflowScrolling: 'touch',
-          padding: '12px 14px 130px',
-        }}
+        className={`am-scroll${activeSubTab === 'preview' ? ' is-flush' : ''}`}
       >
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeSubTab}
-            initial={{ opacity: 0, x: 10 }}
+            initial={{ opacity: 0, x: 8 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -10 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            style={{ width: '100%' }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
+            style={{ width: '100%', flex: activeSubTab === 'preview' ? 1 : 'none', minHeight: activeSubTab === 'preview' ? 520 : 0 }}
           >
-            {activeSubTab === 'projects' && <ProjectsPanel />}
-            {activeSubTab === 'updates' && <UpdatesPanel />}
-            {activeSubTab === 'skills' && <SkillsPanel />}
-            {activeSubTab === 'experience' && <ExperiencePanel />}
-            {activeSubTab === 'education' && <EducationPanel />}
-            {activeSubTab === 'certifications' && <CertificationsPanel />}
-            {activeSubTab === 'preview' && <PortfolioPreviewPanel />}
+            <Suspense fallback={<PanelSkeleton />}>
+              {activeSubTab === 'projects' && <ProjectsPanel />}
+              {activeSubTab === 'updates' && <UpdatesPanel />}
+              {activeSubTab === 'skills' && <SkillsPanel />}
+              {activeSubTab === 'experience' && <ExperiencePanel />}
+              {activeSubTab === 'education' && <EducationPanel />}
+              {activeSubTab === 'certifications' && <CertificationsPanel />}
+              {activeSubTab === 'moments' && <MomentsPanel />}
+              {activeSubTab === 'theme_studio' && <ThemeStudioPanel />}
+              {activeSubTab === 'preview' && <PortfolioPreviewPanel />}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </div>

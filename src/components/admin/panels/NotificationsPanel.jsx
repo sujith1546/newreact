@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
 import { Bell, BellOff, CheckCircle2, XCircle, AlertCircle, Clock, Send } from 'lucide-react';
 import { supabase } from '../../../lib/supabaseClient';
 
@@ -13,12 +12,12 @@ const DEFAULT_PREFS = {
   contactSubmit: true,
 };
 
-function Toggle({ checked, onChange, label, description, color = '#6366F1' }) {
+function Toggle({ checked, onChange, label, description }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--pcms-line-soft)' }}>
-      <div>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--pcms-text)' }}>{label}</div>
-        {description && <div style={{ fontSize: 11, color: 'var(--pcms-muted)', marginTop: 2 }}>{description}</div>}
+    <div className="ac-row" style={{ padding: '9px 0' }}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--pcms-text)' }}>{label}</div>
+        {description && <div style={{ fontSize: 11, color: 'var(--pcms-muted)', marginTop: 1 }}>{description}</div>}
       </div>
       <button
         type="button"
@@ -26,28 +25,28 @@ function Toggle({ checked, onChange, label, description, color = '#6366F1' }) {
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         style={{
-          width: 40,
-          height: 22,
-          borderRadius: 11,
+          width: 34,
+          height: 20,
+          borderRadius: 99,
           border: 'none',
-          background: checked ? color : 'var(--pcms-line)',
+          background: checked ? 'var(--pcms-accent, #6366f1)' : 'var(--pcms-line)',
           cursor: 'pointer',
           position: 'relative',
-          transition: 'background 0.2s',
-          flexShrink: 0
+          transition: 'background 0.16s ease',
+          flexShrink: 0,
         }}
       >
         <span style={{
           position: 'absolute',
           top: 2,
-          left: checked ? 20 : 2,
-          width: 18,
-          height: 18,
+          left: checked ? 16 : 2,
+          width: 16,
+          height: 16,
           borderRadius: '50%',
           background: '#fff',
-          boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
-          transition: 'left 0.2s',
-          display: 'block'
+          boxShadow: '0 1px 2px rgba(0,0,0,0.22)',
+          transition: 'left 0.16s ease',
+          display: 'block',
         }} />
       </button>
     </div>
@@ -58,11 +57,11 @@ function timeAgo(ts) {
   if (!ts) return '';
   const diff = Date.now() - new Date(ts).getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return 'now';
+  if (mins < 60) return `${mins}m`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
+  if (hrs < 24) return `${hrs}h`;
+  return `${Math.floor(hrs / 24)}d`;
 }
 
 export default function NotificationsPanel() {
@@ -103,20 +102,16 @@ export default function NotificationsPanel() {
               github_click: 'GitHub repository clicked',
               linkedin_click: 'LinkedIn profile clicked',
               contact_click: 'Contact inquiry submitted',
-              contact_submit: 'Contact form submitted'
+              contact_submit: 'Contact form submitted',
             }[a.event_type] || a.event_type,
           })),
         ].sort((a, b) => new Date(b.ts) - new Date(a.ts)).slice(0, 12);
 
-        if (events.length > 0) {
-          setFeed(events);
-        } else {
-          setFeed([
-            { id: '1', label: 'Live background notification listener initialized', ts: new Date().toISOString(), color: '#10B981' },
-            { id: '2', label: 'Security audit shield active on inbound endpoints', ts: new Date(Date.now() - 3600000).toISOString(), color: '#6366F1' },
-          ]);
-        }
-      } catch (_) {}
+        setFeed(events.length > 0 ? events : [
+          { id: '1', label: 'Live notification listener initialized', ts: new Date().toISOString(), color: '#10B981' },
+          { id: '2', label: 'Security audit shield active on inbound endpoints', ts: new Date(Date.now() - 3600000).toISOString(), color: '#6366F1' },
+        ]);
+      } catch {}
     }
     loadFeed();
   }, []);
@@ -125,186 +120,151 @@ export default function NotificationsPanel() {
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
     localStorage.setItem(DND_KEY, JSON.stringify(dnd));
     setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setTimeout(() => setSaved(false), 1800);
   };
 
   const requestPermission = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) return;
-    const result = await Notification.requestPermission();
-    setPermission(result);
+    setPermission(await Notification.requestPermission());
   };
 
   const sendTestNotification = () => {
     if (permission === 'granted') {
-      new Notification('🔔 Portfolio CMS Alert', {
-        body: 'Notifications are live and active! You will be notified on recruiter activity.',
-        icon: '/favicon.ico'
+      new Notification('Portfolio CMS Alert', {
+        body: 'Notifications are live. You will be alerted on recruiter activity.',
+        icon: '/favicon.ico',
       });
       setTestSent(true);
-      setTimeout(() => setTestSent(false), 2000);
+      setTimeout(() => setTestSent(false), 1800);
     }
   };
 
-  const permColor = { granted: '#10B981', denied: '#EF4444', default: '#F59E0B' }[permission] || '#8896B3';
-  const permLabel = { granted: 'Granted — Real-time alerts enabled', denied: 'Denied — Blocked by browser settings', default: 'Not requested yet' }[permission] || 'Unknown';
+  const permVariant = { granted: 'is-green', denied: 'is-red', default: 'is-amber' }[permission] || '';
+  const permLabel = { granted: 'Push enabled', denied: 'Blocked in browser', default: 'Permission needed' }[permission] || 'Unknown';
   const PermIcon = { granted: CheckCircle2, denied: XCircle, default: AlertCircle }[permission] || AlertCircle;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-        <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg, #F59E0B, #D97706)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Bell size={18} color="#fff" />
+    <div className="ac-page">
+      <div className="ac-bar">
+        <div className="ac-bar-left">
+          <p className="ac-desc">Push alerts &amp; recruiter telemetry triggers</p>
+          <span className={`ac-pill ${permVariant}`}>
+            <PermIcon size={11} aria-hidden="true" />
+            {permLabel}
+          </span>
         </div>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--pcms-text)', fontFamily: "'Space Grotesk', sans-serif" }}>Smart Notification Hub</h2>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--pcms-muted)' }}>Real-time browser push alerts & recruiter telemetry triggers</p>
-        </div>
-      </div>
-
-      {/* Permission Bar */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: 10, background: `${permColor}10`, border: `1px solid ${permColor}30` }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <PermIcon size={16} color={permColor} />
-          <div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: permColor }}>Browser Status: {permLabel}</div>
-            {permission === 'denied' && <div style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>Reset notifications in browser site permissions to re-enable.</div>}
-          </div>
-        </div>
-        {permission !== 'granted' && (
-          <button
-            type="button"
-            onClick={requestPermission}
-            style={{ padding: '6px 14px', borderRadius: 8, background: '#F59E0B', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
-          >
-            Enable Push
+        <div className="ac-bar-right">
+          {permission !== 'granted' && (
+            <button type="button" className="ac-btn is-primary" onClick={requestPermission}>
+              Enable Push
+            </button>
+          )}
+          <button type="button" className="ac-btn" onClick={savePrefs}>
+            {saved ? <><CheckCircle2 size={12} color="#10B981" /> Saved</> : 'Save Preferences'}
           </button>
-        )}
+        </div>
       </div>
 
-      {/* Triggers */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="pcms-panel-card">
-        <div className="pcms-panel-header">
-          <div className="pcms-panel-title-row">
-            <div className="pcms-panel-icon" style={{ background: 'rgba(245,158,11,0.12)', color: '#F59E0B' }}><Bell size={15} /></div>
-            <div>
-              <div className="pcms-panel-title">Telemetry Alert Triggers</div>
-              <div className="pcms-panel-subtitle">Select which events trigger high-priority alerts</div>
-            </div>
+      <div className="ac-grid-2">
+        <section className="ac-card">
+          <div className="ac-card-head">
+            <span className="ac-card-title">
+              <Bell size={13} style={{ color: '#F59E0B' }} aria-hidden="true" />
+              Alert Triggers
+            </span>
           </div>
-        </div>
-        <div className="pcms-panel-body">
-          <Toggle checked={prefs.newMessage} onChange={v => setPrefs(p => ({ ...p, newMessage: v }))} label="New Contact Message" description="Trigger immediate alert when a recruiter messages you" color="#6366F1" />
-          <Toggle checked={prefs.resumeDownload} onChange={v => setPrefs(p => ({ ...p, resumeDownload: v }))} label="Resume Download Event" description="Notify when a visitor clicks to download your CV / Resume PDF" color="#10B981" />
-          <Toggle checked={prefs.longVisit} onChange={v => setPrefs(p => ({ ...p, longVisit: v }))} label="High-Dwell Recruiter Visit" description="Notify when someone spends over 60 seconds reviewing your projects" color="#F59E0B" />
-          <Toggle checked={prefs.contactSubmit} onChange={v => setPrefs(p => ({ ...p, contactSubmit: v }))} label="Contact Form Submission" description="Secondary push notification for direct inquiry conversions" color="#EC4899" />
-          <div style={{ marginTop: 14 }}>
-            <button
-              type="button"
-              onClick={savePrefs}
-              style={{ padding: '8px 16px', borderRadius: 8, background: saved ? '#10B981' : '#6366F1', color: '#fff', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}
-            >
-              {saved ? <><CheckCircle2 size={13} /> Preferences Saved</> : 'Save Trigger Preferences'}
-            </button>
+          <div className="ac-card-body" style={{ paddingTop: 2, paddingBottom: 2, gap: 0 }}>
+            <Toggle checked={prefs.newMessage} onChange={v => setPrefs(p => ({ ...p, newMessage: v }))} label="New Contact Message" description="Alert immediately on recruiter outreach" />
+            <Toggle checked={prefs.resumeDownload} onChange={v => setPrefs(p => ({ ...p, resumeDownload: v }))} label="Resume Download" description="Notify when someone downloads your PDF" />
+            <Toggle checked={prefs.longVisit} onChange={v => setPrefs(p => ({ ...p, longVisit: v }))} label="High-Dwell Visit" description="Notify when dwell exceeds 60s" />
+            <Toggle checked={prefs.contactSubmit} onChange={v => setPrefs(p => ({ ...p, contactSubmit: v }))} label="Form Submission" description="Secondary alert for inquiries" />
           </div>
-        </div>
-      </motion.div>
+        </section>
 
-      {/* DND + Test row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="pcms-panel-card">
-          <div className="pcms-panel-header">
-            <div className="pcms-panel-title-row">
-              <div className="pcms-panel-icon" style={{ background: 'rgba(139,92,246,0.12)', color: '#8B5CF6' }}><BellOff size={15} /></div>
-              <div><div className="pcms-panel-title">Do Not Disturb Schedule</div></div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <section className="ac-card">
+            <div className="ac-card-head">
+              <span className="ac-card-title">
+                <BellOff size={13} style={{ color: '#8B5CF6' }} aria-hidden="true" />
+                Do Not Disturb
+              </span>
             </div>
-          </div>
-          <div className="pcms-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Toggle checked={dnd.enabled} onChange={v => setDnd(p => ({ ...p, enabled: v }))} label="Enable Mute Hours" color="#8B5CF6" />
-            {dnd.enabled && (
-              <div style={{ display: 'flex', gap: 10 }}>
-                <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--pcms-muted)', display: 'block', marginBottom: 5 }}>Mute From</label>
-                  <input type="time" value={dnd.start} onChange={e => setDnd(p => ({ ...p, start: e.target.value }))}
-                    style={{ width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', color: 'var(--pcms-text)', fontSize: 13, boxSizing: 'border-box' }} />
+            <div className="ac-card-body" style={{ paddingTop: 4, paddingBottom: 10 }}>
+              <Toggle checked={dnd.enabled} onChange={v => setDnd(p => ({ ...p, enabled: v }))} label="Mute Hours" description="Silence alerts during quiet hours" />
+              {dnd.enabled && (
+                <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                  <label style={{ flex: 1, fontSize: 10.5, color: 'var(--pcms-muted)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    From
+                    <input
+                      type="time"
+                      value={dnd.start}
+                      onChange={e => setDnd(p => ({ ...p, start: e.target.value }))}
+                      style={{ height: 30, padding: '0 8px', borderRadius: 7, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', color: 'var(--pcms-text)', fontSize: 12 }}
+                    />
+                  </label>
+                  <label style={{ flex: 1, fontSize: 10.5, color: 'var(--pcms-muted)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    Until
+                    <input
+                      type="time"
+                      value={dnd.end}
+                      onChange={e => setDnd(p => ({ ...p, end: e.target.value }))}
+                      style={{ height: 30, padding: '0 8px', borderRadius: 7, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', color: 'var(--pcms-text)', fontSize: 12 }}
+                    />
+                  </label>
                 </div>
-                <div style={{ flex: 1 }}>
-                  <label style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--pcms-muted)', display: 'block', marginBottom: 5 }}>Until</label>
-                  <input type="time" value={dnd.end} onChange={e => setDnd(p => ({ ...p, end: e.target.value }))}
-                    style={{ width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid var(--pcms-line)', background: 'var(--pcms-panel-2)', color: 'var(--pcms-text)', fontSize: 13, boxSizing: 'border-box' }} />
-                </div>
-              </div>
-            )}
-          </div>
-        </motion.div>
+              )}
+            </div>
+          </section>
 
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="pcms-panel-card">
-          <div className="pcms-panel-header">
-            <div className="pcms-panel-title-row">
-              <div className="pcms-panel-icon" style={{ background: 'rgba(16,185,129,0.12)', color: '#10B981' }}><Send size={15} /></div>
-              <div><div className="pcms-panel-title">Diagnostics Probe</div></div>
+          <section className="ac-card">
+            <div className="ac-card-head">
+              <span className="ac-card-title">
+                <Send size={13} style={{ color: '#10B981' }} aria-hidden="true" />
+                Probe Test
+              </span>
             </div>
-          </div>
-          <div className="pcms-panel-body">
-            <p style={{ margin: '0 0 12px', fontSize: 12, color: 'var(--pcms-muted)', lineHeight: 1.5 }}>
-              Trigger an instant mock browser notification to test the service worker and notification pipeline.
-            </p>
-            <button
-              type="button"
-              onClick={sendTestNotification}
-              disabled={permission !== 'granted'}
-              style={{
-                width: '100%',
-                padding: '9px',
-                borderRadius: 8,
-                background: permission === 'granted' ? (testSent ? '#10B981' : '#6366F1') : 'var(--pcms-line)',
-                color: '#fff',
-                border: 'none',
-                fontSize: 13,
-                fontWeight: 700,
-                cursor: permission === 'granted' ? 'pointer' : 'not-allowed',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8
-              }}
-            >
-              {testSent ? <><CheckCircle2 size={14} /> Probe Fired!</> : <><Bell size={14} /> Send Probe Notification</>}
-            </button>
-            {permission !== 'granted' && (
-              <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--pcms-muted)', textAlign: 'center' }}>
-                Enable permissions above to test
+            <div className="ac-card-body">
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--pcms-muted)', lineHeight: 1.45 }}>
+                Send a sample browser push notification to verify delivery.
               </p>
-            )}
-          </div>
-        </motion.div>
+              <button
+                type="button"
+                className="ac-btn is-primary"
+                onClick={sendTestNotification}
+                disabled={permission !== 'granted'}
+                style={{ justifyContent: 'center' }}
+              >
+                {testSent ? <><CheckCircle2 size={12} /> Sent</> : <><Bell size={12} /> Send Test Alert</>}
+              </button>
+            </div>
+          </section>
+        </div>
       </div>
 
-      {/* History */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="pcms-panel-card">
-        <div className="pcms-panel-header">
-          <div className="pcms-panel-title-row">
-            <div className="pcms-panel-icon" style={{ background: 'rgba(99,102,241,0.12)', color: '#6366F1' }}><Clock size={15} /></div>
-            <div>
-              <div className="pcms-panel-title">Notification Telemetry Log</div>
-              <div className="pcms-panel-subtitle">Chronological record of portfolio triggers</div>
-            </div>
-          </div>
+      <section className="ac-card">
+        <div className="ac-card-head">
+          <span className="ac-card-title">
+            <Clock size={13} style={{ color: '#6366F1' }} aria-hidden="true" />
+            Trigger Log
+          </span>
+          <span className="ac-card-meta ac-mono">{feed.length} events</span>
         </div>
-        <div className="pcms-panel-body">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {feed.map(evt => (
-              <div key={evt.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', borderRadius: 8, background: 'var(--pcms-panel-2)', border: '1px solid var(--pcms-line-soft)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ width: 7, height: 7, borderRadius: '50%', background: evt.color, flexShrink: 0 }} />
-                  <span style={{ fontSize: 12, color: 'var(--pcms-text)', lineHeight: 1.4 }}>{evt.label}</span>
-                </div>
-                <span style={{ fontSize: 10, color: 'var(--pcms-muted)', flexShrink: 0, marginLeft: 8 }}>{timeAgo(evt.ts)}</span>
+        <div className="ac-card-body" style={{ paddingTop: 4, paddingBottom: 4, gap: 0 }}>
+          {feed.map(evt => (
+            <div key={evt.id} className="ac-row">
+              <div className="ac-row-main">
+                <span className="ac-dot" style={{ color: evt.color }} aria-hidden="true" />
+                <span style={{ fontSize: 12, color: 'var(--pcms-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {evt.label}
+                </span>
               </div>
-            ))}
-          </div>
+              <span className="ac-mono" style={{ fontSize: 10.5, color: 'var(--pcms-muted-2)', flexShrink: 0 }}>
+                {timeAgo(evt.ts)}
+              </span>
+            </div>
+          ))}
         </div>
-      </motion.div>
+      </section>
     </div>
   );
 }
