@@ -451,16 +451,24 @@ export default function PortfolioLayout() {
     if (!isMobile || !isPullingRef.current) return;
     const currentY = e.touches[0].clientY;
     const dy = currentY - touchStartY.current;
+    // Short-circuit downward scrolls before reading window.scrollY
+    if (dy <= 0) {
+      if (pullDistRef.current > 0 || dy < -4) {
+        pullDistRef.current = 0;
+        isPullingRef.current = false;
+        setShowPullUi(false);
+      }
+      return;
+    }
     const top = typeof window !== 'undefined' ? (window.scrollY || document.documentElement.scrollTop || 0) : 0;
-    if (dy > 0 && top <= 2) {
+    if (top <= 2) {
       const damped = Math.min(80, dy * 0.45);
       pullDistRef.current = damped;
       if (damped > 2) {
         setShowPullUi((prev) => (prev ? prev : true));
         updatePullDom(damped, false);
       }
-    } else if (pullDistRef.current > 0 || dy < -4) {
-      // User switched to normal scrolling — immediately abort pull-to-refresh state
+    } else if (pullDistRef.current > 0) {
       pullDistRef.current = 0;
       isPullingRef.current = false;
       setShowPullUi(false);
@@ -504,10 +512,19 @@ export default function PortfolioLayout() {
     };
   }, [isMobile]);
 
-  // Scroll progress: desktop tracks .main-content via state; mobile tracks native window scroll via MotionValue
+  // Scroll progress: mobile uses 0-KB CSS scroll-driven animation when supported,
+  // with rAF-throttled MotionValue fallback on older browsers.
   useEffect(() => {
     if (isMobile) {
-      const handleWindowScroll = () => {
+      const supportsCssScrollTimeline =
+        typeof CSS !== 'undefined' &&
+        typeof CSS.supports === 'function' &&
+        CSS.supports('animation-timeline', 'scroll()');
+      if (supportsCssScrollTimeline) return undefined;
+
+      let rafId = 0;
+      const updateMobileProgress = () => {
+        rafId = 0;
         const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
         const scrollHeight = document.documentElement.scrollHeight || 0;
         const clientHeight = window.innerHeight || 0;
@@ -515,15 +532,19 @@ export default function PortfolioLayout() {
         const ratio = total > 0 ? Math.max(0, Math.min(1, scrollTop / total)) : 0;
         mobileScrollScale.set(ratio);
       };
-      handleWindowScroll();
-      window.addEventListener('scroll', handleWindowScroll, { passive: true });
-      window.addEventListener('resize', handleWindowScroll, { passive: true });
+      const requestUpdate = () => {
+        if (!rafId) rafId = requestAnimationFrame(updateMobileProgress);
+      };
+      updateMobileProgress();
+      window.addEventListener('scroll', requestUpdate, { passive: true });
+      window.addEventListener('resize', requestUpdate, { passive: true });
       const vv = window.visualViewport;
-      vv?.addEventListener('resize', handleWindowScroll, { passive: true });
+      vv?.addEventListener('resize', requestUpdate, { passive: true });
       return () => {
-        window.removeEventListener('scroll', handleWindowScroll);
-        window.removeEventListener('resize', handleWindowScroll);
-        vv?.removeEventListener('resize', handleWindowScroll);
+        if (rafId) cancelAnimationFrame(rafId);
+        window.removeEventListener('scroll', requestUpdate);
+        window.removeEventListener('resize', requestUpdate);
+        vv?.removeEventListener('resize', requestUpdate);
       };
     }
 

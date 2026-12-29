@@ -172,19 +172,15 @@ export default function MobileNavDrawer({
             >
               <header className="mnd-head">
                 <div className="mnd-brand-row">
-                  <picture style={{ display: 'block', lineHeight: 0, flexShrink: 0 }}>
-                    <source srcSet="/profile_photo.avif" type="image/avif" />
-                    <source srcSet="/profile_photo.webp" type="image/webp" />
-                    <img
-                      src="/profile_photo.png"
-                      alt="Sujith Thota"
-                      className="mnd-avatar"
-                      width={34}
-                      height={34}
-                      loading="eager"
-                      decoding="sync"
-                    />
-                  </picture>
+                  <img
+                    src="/avatar-sm.webp"
+                    alt="Sujith Thota"
+                    className="mnd-avatar"
+                    width={34}
+                    height={34}
+                    loading="eager"
+                    decoding="async"
+                  />
                   <div className="mnd-brand-copy">
                     <span className="mnd-brand-name">Sujith Thota</span>
                     <span className="mnd-brand-status">
@@ -200,7 +196,7 @@ export default function MobileNavDrawer({
                   onClick={onClose}
                   aria-label="Close navigation menu"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={1.9} />
                 </button>
               </header>
 
@@ -317,7 +313,7 @@ export default function MobileNavDrawer({
                       onClick={() => runCustomEvent('open-resume')}
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
-                        <FileText size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        <FileText size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                       </span>
                       <span>Resume</span>
                     </button>
@@ -330,7 +326,7 @@ export default function MobileNavDrawer({
                       onClick={() => runCustomEvent('open-chatbot')}
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
-                        <Atom size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        <Atom size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                       </span>
                       <span>Atom AI</span>
                     </button>
@@ -344,12 +340,12 @@ export default function MobileNavDrawer({
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
                         <svg
-                          width="18"
-                          height="18"
+                          width="17"
+                          height="17"
                           viewBox="0 0 24 24"
                           fill="none"
                           stroke="currentColor"
-                          strokeWidth="1.75"
+                          strokeWidth="1.9"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           className="mnd-tool-ico"
@@ -370,9 +366,9 @@ export default function MobileNavDrawer({
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
                         {utilities.copiedEmail ? (
-                          <Check size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                          <Check size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                         ) : (
-                          <Copy size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                          <Copy size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                         )}
                       </span>
                       <span>{utilities.copiedEmail ? 'Copied' : 'Email'}</span>
@@ -389,7 +385,7 @@ export default function MobileNavDrawer({
                       }}
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
-                        <UserPlus size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        <UserPlus size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                       </span>
                       <span>vCard</span>
                     </button>
@@ -405,7 +401,7 @@ export default function MobileNavDrawer({
                       }}
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
-                        <Share2 size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        <Share2 size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                       </span>
                       <span>Share</span>
                     </button>
@@ -422,7 +418,7 @@ export default function MobileNavDrawer({
                       }}
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
-                        <User size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        <User size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                       </span>
                       <span>Profile</span>
                     </button>
@@ -435,7 +431,7 @@ export default function MobileNavDrawer({
                       onClick={() => runCustomEvent('open-all-settings')}
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
-                        <Settings size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        <Settings size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                       </span>
                       <span>Settings</span>
                     </button>
@@ -451,7 +447,7 @@ export default function MobileNavDrawer({
                       }}
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
-                        <Download size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        <Download size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                       </span>
                       <span>Install</span>
                     </button>
@@ -464,7 +460,7 @@ export default function MobileNavDrawer({
                       onClick={() => runCustomEvent('open-admin-login')}
                     >
                       <span className="mnd-tool-ico-box" aria-hidden="true">
-                        <Shield size={18} strokeWidth={1.75} className="mnd-tool-ico" />
+                        <Shield size={17} strokeWidth={1.9} className="mnd-tool-ico" />
                       </span>
                       <span>Admin</span>
                     </button>

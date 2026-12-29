@@ -21,6 +21,19 @@
   will-change: transform;
 }
 
+/* 0-KB native compositor scroll progress (TECHNOLOGIES.md §5) */
+@supports (animation-timeline: scroll()) {
+  .mcf-top-progress-fill {
+    transform: none !important;
+    animation: mcf-progress-scale linear both;
+    animation-timeline: scroll(root block);
+  }
+  @keyframes mcf-progress-scale {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+  }
+}
+
 .mobile-top-header .mh-search-btn {
   width: 36px;
   min-width: 36px;

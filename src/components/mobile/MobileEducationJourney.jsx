@@ -379,39 +379,70 @@ export default function MobileEducationJourney({ items, stickyTop = 0, className
   useEffect(() => {
     const scroller = scrollContainerRef?.current || window;
     let frame = 0;
+    let metrics = [];
+
+    // Cache sticky/top/height metrics outside the scroll loop to avoid forced reflows
+    const measure = () => {
+      const nodes = cards.current.slice(0, data.length);
+      const height = window.innerHeight;
+      metrics = nodes.map((node) => {
+        if (!node) return { sticky: false, rest: height * 0.2, height: 420 };
+        const style = getComputedStyle(node);
+        return {
+          sticky: style.position === 'sticky',
+          rest: parseFloat(style.top) || height * 0.2,
+          height: node.offsetHeight || 420,
+        };
+      });
+    };
+
     const update = () => {
       frame = 0;
+      const section = sectionRef.current;
+      if (section) {
+        const sRect = section.getBoundingClientRect();
+        // Skip work completely when Education is offscreen in the continuous feed
+        if (sRect.bottom < -120 || sRect.top > window.innerHeight + 120) return;
+      }
       const nodes = cards.current.slice(0, data.length);
       if (nodes.some((node) => !node)) return;
+      if (metrics.length !== nodes.length) measure();
       const rects = nodes.map((node) => node.getBoundingClientRect());
-      const height = window.innerHeight;
-      const startLine = height * 0.78;
+      const startLine = window.innerHeight * 0.78;
       let next = 0;
       let depth = 0;
       for (let i = data.length - 1; i >= 0; i -= 1) {
-        const sticky = getComputedStyle(nodes[i]).position === 'sticky';
-        if (i < data.length - 1 && sticky) {
-          depth += clamp(1 - (rects[i + 1].top - rects[i].top) / nodes[i].offsetHeight);
+        const m = metrics[i];
+        if (i < data.length - 1 && m.sticky) {
+          depth += clamp(1 - (rects[i + 1].top - rects[i].top) / m.height);
         }
         values[i].depth.set(depth);
-        const rest = parseFloat(getComputedStyle(nodes[i]).top) || height * 0.2;
-        const span = Math.max(1, startLine - rest);
+        const span = Math.max(1, startLine - m.rest);
         const fill = i === 0 ? 1 : clamp((startLine - rects[i].top) / span);
         values[i].fill.set(fill);
         if (!next && fill >= 0.55) next = i;
       }
       setActive((prev) => (prev === next ? prev : next));
     };
+
     const request = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const onResize = () => {
+      measure();
+      request();
+    };
+    measure();
     update();
-    const settleFrame = requestAnimationFrame(update);
+    const settleFrame = requestAnimationFrame(() => {
+      measure();
+      update();
+    });
     scroller.addEventListener('scroll', request, { passive: true });
-    window.addEventListener('resize', request, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(settleFrame);
       scroller.removeEventListener('scroll', request);
-      window.removeEventListener('resize', request);
+      window.removeEventListener('resize', onResize);
     };
   }, [data.length, scrollContainerRef, values]);
 

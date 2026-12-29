@@ -11,6 +11,7 @@ import { SectionVisibilityProvider } from '../../context/SectionVisibilityContex
 import { useRevealReady } from '../../context/RevealContext';
 import { PRESS_TAP, useReducedMotion } from '../../styles/motion';
 import haptic from '../../lib/haptics';
+import { cancelSmoothGlide, glideToY } from '../../lib/mobileSmoothScroll';
 import { prefetchTable } from '../../hooks/useRealtimeData';
 import './MobileContinuousFeed.css';
 
@@ -263,14 +264,14 @@ function MobileContinuousFeed({
       if (!targetEl) return;
 
       if (id === 'home' && sections[0]?.id === 'home') {
-        window.scrollTo({ top: 0, behavior });
+        glideToY(0, { duration: 0.72, instant: behavior !== 'smooth' });
       } else {
         const headerEl = document.querySelector('.mobile-top-header');
         const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 48;
         const targetRect = targetEl.getBoundingClientRect();
         const currentY = window.scrollY || document.documentElement.scrollTop || 0;
         const top = Math.max(0, targetRect.top + currentY - headerHeight - 4);
-        window.scrollTo({ top, behavior });
+        glideToY(top, { duration: 0.72, instant: behavior !== 'smooth' });
       }
 
       if (moveFocus) {
@@ -345,6 +346,7 @@ function MobileContinuousFeed({
       const onScrollEnd = () => finish(true);
       const onUserTakeover = () => {
         cancelledByUser = true;
+        cancelSmoothGlide();
         finish(false);
       };
 
@@ -559,7 +561,15 @@ function MobileContinuousFeed({
       }
     );
 
-    const onScrollBoundaryCheck = () => evaluateSpy();
+    let boundaryRaf = 0;
+    const onScrollBoundaryCheck = () => {
+      if (!boundaryRaf) {
+        boundaryRaf = requestAnimationFrame(() => {
+          boundaryRaf = 0;
+          evaluateSpy();
+        });
+      }
+    };
     window.addEventListener('scroll', onScrollBoundaryCheck, { passive: true });
 
     sectionNodesRef.current.forEach((node) => {
@@ -567,6 +577,7 @@ function MobileContinuousFeed({
     });
 
     return () => {
+      if (boundaryRaf) cancelAnimationFrame(boundaryRaf);
       spyObserver.disconnect();
       window.removeEventListener('scroll', onScrollBoundaryCheck);
     };

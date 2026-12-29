@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { useInView } from 'framer-motion';
 import { animate, stagger, svg } from 'animejs';
-import Lenis from 'lenis';
 import lottie from 'lottie-web/build/player/lottie_light';
+import { glideToElement } from '../../lib/mobileSmoothScroll';
 import { useRevealReady } from '../../context/RevealContext';
 
 const TONES = { foundation: '#2457d6', gpa: '#0e7a55', mpc: '#a9500f', neural: '#5b3bd1' };
@@ -64,29 +64,15 @@ export function Route({ data, onPick, still }) {
   );
 }
 
-/* Lenis: an eased glide for taps only. It leaves normal wheel and finger scrolling alone. */
+/* Lenis (shared on-demand helper): eased glide for taps only, zero idle rAF loop. */
 export function useGlide(scrollContainerRef, still) {
-  const lenis = useRef(null);
-  useEffect(() => {
-    if (still) return undefined;
-    const box = scrollContainerRef?.current;
-    const instance = new Lenis({
-      ...(box ? { wrapper: box, content: box.firstElementChild || box } : {}),
-      smoothWheel: false,
-      autoRaf: true,
-    });
-    lenis.current = instance;
-    return () => { instance.destroy(); lenis.current = null; };
-  }, [scrollContainerRef, still]);
-
   return (element) => {
     if (!element) return;
-    const box = scrollContainerRef?.current;
-    const margin = parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
-    const from = box ? box.scrollTop - box.getBoundingClientRect().top : window.scrollY;
-    const to = element.getBoundingClientRect().top + from - margin;
-    if (lenis.current) lenis.current.scrollTo(to, { duration: 0.9, lock: false });
-    else (box || window).scrollTo({ top: to });
+    glideToElement(element, {
+      containerEl: scrollContainerRef?.current || null,
+      duration: 0.85,
+      instant: Boolean(still),
+    });
   };
 }
 
