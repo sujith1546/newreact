@@ -2384,7 +2384,7 @@ html {
     min-height: 100vh !important;
     min-height: 100svh !important;
     padding-top: calc(50px + env(safe-area-inset-top, 0px)) !important;      /* clears the fixed top bar + safe area */
-    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important; /* reclaimed full viewport height (zero bottom dock) */
+    padding-bottom: 0 !important; /* footer owns bottom + safe-area padding */
     padding-left: 0 !important;
     padding-right: 0 !important;
     overflow-y: visible !important;
@@ -6769,7 +6769,7 @@ html[data-view="desktop"]:not(.admin-mode):not(:has(.admin-shell)) .rt-back {
     width: 100% !important;
     height: 100dvh !important;
     padding-top: calc(50px + env(safe-area-inset-top, 0px)) !important;
-    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: 0 !important;
     padding-left: 0 !important;
     padding-right: 0 !important;
   }

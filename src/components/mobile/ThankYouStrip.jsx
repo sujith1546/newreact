@@ -3,7 +3,7 @@ import { ArrowUpRight } from 'lucide-react';
 import './ThankYouStrip.css';
 
 /**
- * Quiet mobile closing invitation above the portfolio footer.
+ * Clean, theme-aware closing invitation above the mobile portfolio footer.
  */
 export function ThankYouStrip({ className = '' }) {
   return (
@@ -11,14 +11,25 @@ export function ThankYouStrip({ className = '' }) {
       className={`tys-root${className ? ` ${className}` : ''}`}
       aria-label="Closing invitation"
     >
-      <span className="tys-eyebrow">Have a thoughtful challenge?</span>
-      <a className="tys-cta" href="mailto:sujithreddy1546@gmail.com">
-        <span>Let’s build something intelligent together</span>
-        <ArrowUpRight size={17} aria-hidden="true" />
-      </a>
-      <a className="tys-email" href="mailto:sujithreddy1546@gmail.com">
-        sujithreddy1546@gmail.com
-      </a>
+      <div className="tys-row">
+        <div className="tys-copy">
+          <span className="tys-eyebrow">Have a thoughtful challenge?</span>
+          <a className="tys-cta" href="mailto:sujithreddy1546@gmail.com">
+            Let’s build something intelligent together
+          </a>
+          <a className="tys-email" href="mailto:sujithreddy1546@gmail.com">
+            sujithreddy1546@gmail.com
+          </a>
+        </div>
+
+        <a
+          className="tys-action"
+          href="mailto:sujithreddy1546@gmail.com"
+          aria-label="Email Sujith Thota"
+        >
+          <ArrowUpRight size={17} strokeWidth={2} aria-hidden="true" />
+        </a>
+      </div>
     </section>
   );
 }
