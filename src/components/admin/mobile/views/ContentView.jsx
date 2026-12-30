@@ -66,7 +66,7 @@ export default function ContentView({ activeSubTab = 'projects', onSelectSubTab 
 
   return (
     <div className="am-view">
-      <div className="am-subbar" role="tablist" aria-label="Content sections">
+      <div className="amx-subbar" role="tablist" aria-label="Content sections">
         {CONTENT_TABS.map(({ key, label, Icon }) => {
           const isActive = activeSubTab === key;
           return (
@@ -80,18 +80,18 @@ export default function ContentView({ activeSubTab = 'projects', onSelectSubTab 
                 haptic.light();
                 onSelectSubTab?.(key);
               }}
-              className={`am-subtab${isActive ? ' is-active' : ''}`}
+              className={`amx-subtab${isActive ? ' is-active' : ''}`}
             >
               {isActive && (
                 <motion.span
                   layoutId="contentSubTabPill"
-                  className="am-subtab-pill"
+                  className="amx-subtab-pill"
                   transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                   aria-hidden="true"
                 />
               )}
-              <span className="am-subtab-inner">
-                <Icon size={12.5} aria-hidden="true" />
+              <span className="amx-subtab-inner">
+                <Icon size={13} aria-hidden="true" />
                 <span>{label}</span>
               </span>
             </button>

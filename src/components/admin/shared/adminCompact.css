@@ -831,3 +831,422 @@
   justify-content: center;
   font-variant-numeric: tabular-nums;
 }
+
+/* ==========================================================================
+   MOBILE ADMIN SIGNATURE VISUAL SYSTEM (.amx-*)
+   High-craft Bento cards, live pulse hero, glass dock, and Framer motion feel.
+   ========================================================================== */
+
+@keyframes amxPulseRing {
+  0% { transform: scale(1); opacity: 0.55; }
+  75% { transform: scale(1.9); opacity: 0; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+.amx-pulse-dot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+.amx-pulse-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #10b981;
+  animation: amxPulseRing 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Elevated Executive Topbar */
+.amx-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  background: color-mix(in srgb, var(--pcms-panel) 90%, transparent);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-bottom: 1px solid var(--pcms-line);
+  position: relative;
+  z-index: 100;
+  flex-shrink: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.amx-brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: linear-gradient(140deg, var(--pcms-accent, #6366f1) 0%, #3b82f6 55%, #0ea5e9 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--pcms-accent, #6366f1) 70%, transparent);
+}
+
+.amx-icon-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  border: 1px solid var(--pcms-line);
+  background: var(--pcms-panel-2);
+  color: var(--pcms-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.amx-icon-btn:active {
+  background: var(--pcms-line);
+}
+
+/* Segmented Floating Sub-Navigation */
+.amx-subbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--pcms-line);
+  background: color-mix(in srgb, var(--pcms-panel) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  flex-shrink: 0;
+}
+.amx-subbar::-webkit-scrollbar { display: none; }
+
+.amx-subtab {
+  position: relative;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--pcms-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+.amx-subtab.is-active {
+  color: var(--pcms-bg);
+  font-weight: 600;
+}
+.amx-subtab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--pcms-text);
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.45);
+  z-index: 0;
+}
+.amx-subtab-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5.5px;
+}
+
+/* Signature Hero Command Card */
+.amx-hero {
+  position: relative;
+  border-radius: 20px;
+  padding: 16px;
+  overflow: hidden;
+  border: 1px solid var(--pcms-line);
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--pcms-accent, #6366f1) 16%, transparent) 0%, transparent 58%),
+    radial-gradient(90% 80% at 0% 100%, rgba(14, 165, 233, 0.12) 0%, transparent 55%),
+    var(--pcms-panel);
+  box-shadow: 0 14px 36px -22px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.amx-hero-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.amx-spark-wrap {
+  padding: 10px 12px 8px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pcms-panel-2) 72%, transparent);
+  border: 1px solid var(--pcms-line);
+}
+
+/* Bento Metric Cards */
+.amx-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.amx-metric-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--pcms-line);
+  background: var(--pcms-panel);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  min-width: 0;
+  box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.22);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.amx-metric-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 72px;
+  height: 72px;
+  background: radial-gradient(circle at top right, var(--amx-tint, rgba(99, 102, 241, 0.14)), transparent 70%);
+  pointer-events: none;
+}
+
+.amx-metric-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.amx-metric-num {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--pcms-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.amx-mini-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--pcms-panel-2);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+/* Section Card */
+.amx-card {
+  border-radius: 18px;
+  border: 1px solid var(--pcms-line);
+  background: var(--pcms-panel);
+  overflow: hidden;
+  box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.18);
+}
+
+.amx-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--pcms-line);
+}
+
+.amx-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--pcms-text);
+  letter-spacing: -0.015em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Portfolio Mix Bar */
+.amx-mix-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--pcms-panel-2);
+}
+
+/* Quick Launch Tiles */
+.amx-launch-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.amx-launch-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px 6px;
+  border-radius: 14px;
+  border: 1px solid var(--pcms-line);
+  background: var(--pcms-panel-2);
+  color: var(--pcms-text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.amx-launch-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Timeline Activity Feed */
+.amx-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.amx-timeline-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--pcms-line);
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.14s ease;
+}
+.amx-timeline-item:last-child { border-bottom: none; }
+.amx-timeline-item:active { background: var(--pcms-panel-2); }
+
+/* Floating Glass Bottom Dock */
+.amx-dock {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  width: calc(100% - 20px);
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 6px 8px;
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--pcms-panel) 88%, transparent);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid var(--pcms-line);
+  box-shadow:
+    0 18px 42px -12px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 color-mix(in srgb, var(--pcms-text) 6%, transparent);
+}
+
+.amx-dock-btn {
+  position: relative;
+  min-height: 46px;
+  padding: 5px 2px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--pcms-muted);
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+.amx-dock-btn.is-active {
+  color: var(--pcms-text);
+}
+.amx-dock-pill {
+  position: absolute;
+  inset: 2px 3px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pcms-accent, #6366f1) 12%, var(--pcms-panel-2));
+  border: 1px solid color-mix(in srgb, var(--pcms-accent, #6366f1) 24%, var(--pcms-line));
+  z-index: 0;
+}
+.amx-dock-ico {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.amx-dock-lbl {
+  position: relative;
+  z-index: 1;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.amx-fab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.amx-fab-disc {
+  width: 42px;
+  height: 42px;
+  border-radius: 15px;
+  background: linear-gradient(140deg, var(--pcms-text) 0%, color-mix(in srgb, var(--pcms-text) 82%, var(--pcms-accent, #6366f1)) 100%);
+  color: var(--pcms-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-shadow: 0 10px 22px -8px rgba(0, 0, 0, 0.42);
+}
+.amx-fab-disc.is-open {
+  background: linear-gradient(140deg, #f43f5e 0%, #ef4444 100%);
+  color: #ffffff;
+}

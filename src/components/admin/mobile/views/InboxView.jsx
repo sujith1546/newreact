@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Inbox, Kanban, MessageSquareText, Sparkles } from 'lucide-react';
 import PanelSkeleton from '../../shared/PanelSkeleton';
 import haptic from '../../../../lib/haptics';
@@ -18,7 +18,7 @@ const INBOX_TABS = [
 export default function InboxView({ activeSubTab = 'messages', onSelectSubTab, unreadMessagesCount = 0 }) {
   return (
     <div className="am-view">
-      <div className="am-subbar" role="tablist" aria-label="Inbox sections">
+      <div className="amx-subbar" role="tablist" aria-label="Inbox sections">
         {INBOX_TABS.map(({ key, label, Icon }) => {
           const isActive = activeSubTab === key;
           return (
@@ -31,18 +31,18 @@ export default function InboxView({ activeSubTab = 'messages', onSelectSubTab, u
                 haptic.light();
                 onSelectSubTab?.(key);
               }}
-              className={`am-subtab${isActive ? ' is-active' : ''}`}
+              className={`amx-subtab${isActive ? ' is-active' : ''}`}
             >
               {isActive && (
                 <motion.span
                   layoutId="inboxSubTabPill"
-                  className="am-subtab-pill"
+                  className="amx-subtab-pill"
                   transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                   aria-hidden="true"
                 />
               )}
-              <span className="am-subtab-inner">
-                <Icon size={12.5} aria-hidden="true" />
+              <span className="amx-subtab-inner">
+                <Icon size={13} aria-hidden="true" />
                 <span>{label}</span>
                 {key === 'messages' && unreadMessagesCount > 0 && (
                   <span className="am-badge-count">{unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}</span>
@@ -54,12 +54,23 @@ export default function InboxView({ activeSubTab = 'messages', onSelectSubTab, u
       </div>
 
       <div className="am-scroll">
-        <Suspense fallback={<PanelSkeleton />}>
-          {activeSubTab === 'messages' && <InboxCrmPanel initialView="list" />}
-          {activeSubTab === 'crm' && <InboxCrmPanel initialView="pipeline" />}
-          {activeSubTab === 'chats' && <AiChatsPanel />}
-          {activeSubTab === 'copilot' && <AiCopilotPanel />}
-        </Suspense>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeSubTab}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            style={{ width: '100%' }}
+          >
+            <Suspense fallback={<PanelSkeleton />}>
+              {activeSubTab === 'messages' && <InboxCrmPanel initialView="list" />}
+              {activeSubTab === 'crm' && <InboxCrmPanel initialView="pipeline" />}
+              {activeSubTab === 'chats' && <AiChatsPanel />}
+              {activeSubTab === 'copilot' && <AiCopilotPanel />}
+            </Suspense>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );

@@ -5,8 +5,8 @@ import useReplayInView from "../../hooks/useReplayInView";
 const ease = [0.22, 1, 0.36, 1];
 
 const css = `
-.sh{--sh-ink:var(--mob-ink,#0f172a);--sh-mute:var(--mob-muted,#64748b);--sh-ghost:rgba(15,23,42,.13);--sh-rule:var(--mob-line,rgba(15,23,42,.09));width:100%;margin:0;text-align:left}
-.dark .sh,[data-theme="dark"] .sh{--sh-ink:#f8fafc;--sh-mute:#94a3b8;--sh-ghost:rgba(255,255,255,.17);--sh-rule:rgba(255,255,255,.09)}
+.sh{--sh-ink:var(--mob-ink,#0f172a);--sh-mute:var(--mob-muted,#64748b);--sh-ghost:var(--accent-blue,#2563eb);--sh-rule:var(--mob-line,rgba(15,23,42,.09));width:100%;margin:0;text-align:left}
+.dark .sh,[data-theme="dark"] .sh{--sh-ink:#f8fafc;--sh-mute:#94a3b8;--sh-ghost:var(--accent-blue,#60a5fa);--sh-rule:rgba(255,255,255,.09)}
 .sh-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
 .sh .sh-title{margin:0 0 -.14em;padding:0;min-width:0;font-size:30px;line-height:1.12;font-weight:700;letter-spacing:-.04em;color:var(--sh-ink)}
 .sh-word-clip{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.14em}

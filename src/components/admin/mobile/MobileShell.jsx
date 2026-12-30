@@ -4,7 +4,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useTheme } from '../../../context/ThemeContext';
 import { useDashboardStats } from '../shared/useDashboardStats';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { LogOut, Plus, ShieldCheck, Briefcase, Eye, MessageSquare, Zap, Star, Sun, Moon, RefreshCw, CheckCircle2, Sparkles, Activity, Settings, X, ExternalLink, Bell, Search, Monitor, Bug } from 'lucide-react';
+import { LogOut, Plus, ShieldCheck, Briefcase, Eye, MessageSquare, Zap, Star, Sun, Moon, RefreshCw, CheckCircle2, Sparkles, Activity, Settings, X, ExternalLink, Bell, Search, Monitor, Bug, User } from 'lucide-react';
 import SwipeableTabs from './SwipeableTabs';
 import MobileNav from './MobileNav';
 import HomeView from './views/HomeView';
@@ -293,100 +293,84 @@ export default function MobileShell() {
 
   return (
     <div className="admin-mobile-shell pcms-scope">
-      {/* ── Executive Topbar ── */}
-      <header style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '10px 14px',
-        background: 'var(--pcms-panel)',
-        borderBottom: '1px solid var(--pcms-line)',
-        position: 'relative',
-        zIndex: 100,
-        flexShrink: 0,
-        boxSizing: 'border-box',
-        width: '100%',
-      }}>
-        {/* Left: Subtitle & Greeting */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-          <div style={{
-            fontSize: 9.5,
-            fontWeight: 600,
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            color: 'var(--pcms-muted)',
-          }}>
-            {getDateStr()}
+      {/* ── Executive Glass Topbar ── */}
+      <header className="amx-topbar">
+        {/* Left: Monogram Brand Mark + Dynamic Title */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+          <div className="amx-brand-mark" aria-hidden="true">
+            {initials}
+            <span
+              style={{
+                position: 'absolute',
+                bottom: -2,
+                right: -2,
+                width: 9,
+                height: 9,
+                borderRadius: '50%',
+                background: stats.dbLatencyMs != null && stats.dbLatencyMs > 1200 ? '#f59e0b' : '#10b981',
+                border: '2px solid var(--pcms-panel)',
+              }}
+            />
           </div>
-          <div style={{
-            fontSize: 14.5,
-            fontWeight: 700,
-            color: 'var(--pcms-text)',
-            lineHeight: 1.25,
-            letterSpacing: '-0.02em',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}>
-            {getGreeting()}, {firstName}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
+            <div style={{
+              fontSize: 9.5,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+              color: 'var(--pcms-muted)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 5,
+            }}>
+              <span>{getDateStr()}</span>
+              {stats.dbLatencyMs != null && (
+                <>
+                  <span>·</span>
+                  <span style={{ color: '#10b981', fontVariantNumeric: 'tabular-nums' }}>{stats.dbLatencyMs}ms</span>
+                </>
+              )}
+            </div>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeCategory}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                style={{
+                  fontSize: 15,
+                  fontWeight: 800,
+                  color: 'var(--pcms-text)',
+                  lineHeight: 1.2,
+                  letterSpacing: '-0.025em',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {activeCategory === 'home'
+                  ? `${getGreeting()}, ${firstName}`
+                  : activeCategory === 'inbox'
+                    ? 'Inbox & AI Hub'
+                    : activeCategory === 'content'
+                      ? 'Content Studio'
+                      : 'System & Settings'}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
 
-        {/* Right: Telemetry Pill, Search, Bell, Avatar */}
+        {/* Right: Quick Refresh, Search, Bell, Avatar Menu */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          {/* Realtime Live Latency Pill */}
-          <motion.button
-            whileTap={{ scale: 0.94 }}
-            onClick={handleIntelligentRefresh}
-            type="button"
-            title="Sync database"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              height: 28,
-              padding: '0 8px',
-              borderRadius: 999,
-              background: 'var(--pcms-panel-2)',
-              border: '1px solid var(--pcms-line)',
-              color: 'var(--pcms-muted)',
-              fontSize: 10.5,
-              fontWeight: 600,
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-            }}
-          >
-            <span style={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              background: stats.dbLatencyMs != null && stats.dbLatencyMs > 1200 ? '#f59e0b' : '#10b981',
-            }} />
-            <span style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--pcms-text)' }}>
-              {stats.dbLatencyMs != null ? `${stats.dbLatencyMs}ms` : 'Live'}
-            </span>
-          </motion.button>
-
           {/* Quick Search Command Palette Trigger */}
           <motion.button
             whileTap={{ scale: 0.9 }}
             onClick={() => { haptic.light(); setIsCommandPaletteOpen(true); }}
             aria-label="Quick Search (Command Palette)"
-            style={{
-              position: 'relative',
-              width: 32,
-              height: 32,
-              borderRadius: 9,
-              background: 'var(--pcms-panel-2)',
-              border: '1px solid var(--pcms-line)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              color: 'var(--pcms-text)',
-            }}
+            className="amx-icon-btn"
           >
-            <Search size={14} />
+            <Search size={14.5} />
           </motion.button>
 
           {/* Notification Bell */}
@@ -394,28 +378,16 @@ export default function MobileShell() {
             whileTap={{ scale: 0.9 }}
             onClick={() => { haptic.light(); setNotifRead(true); setIsNotifOpen(v => !v); }}
             aria-label="Notification centre"
-            style={{
-              position: 'relative',
-              width: 32,
-              height: 32,
-              borderRadius: 9,
-              background: 'var(--pcms-panel-2)',
-              border: '1px solid var(--pcms-line)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              color: 'var(--pcms-text)',
-            }}
+            className="amx-icon-btn"
           >
-            <Bell size={14} />
+            <Bell size={14.5} />
             {(!notifRead && notifications.length > 0) || stats.unreadMessages > 0 ? (
               <span style={{
                 position: 'absolute',
-                top: 5,
-                right: 5,
-                width: 6,
-                height: 6,
+                top: 6,
+                right: 6,
+                width: 6.5,
+                height: 6.5,
                 borderRadius: '50%',
                 background: '#ef4444',
                 border: '1.5px solid var(--pcms-panel-2)',
@@ -423,29 +395,23 @@ export default function MobileShell() {
             ) : null}
           </motion.button>
 
-          {/* User Profile Avatar with dropdown */}
+          {/* Account Menu Trigger */}
           <div ref={avatarMenuRef} style={{ position: 'relative' }}>
             <motion.button
-              whileTap={{ scale: 0.92 }}
+              whileTap={{ scale: 0.9 }}
               onClick={() => setIsAvatarMenuOpen(v => !v)}
               aria-label="Account menu"
+              className="amx-icon-btn"
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 9,
                 background: 'var(--pcms-text)',
-                border: '1px solid var(--pcms-line)',
                 color: 'var(--pcms-bg)',
+                borderColor: 'var(--pcms-text)',
                 fontSize: 11,
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                fontWeight: 800,
                 fontFamily: 'inherit',
               }}
             >
-              {initials}
+              <User size={14} />
             </motion.button>
 
             <AnimatePresence>
@@ -986,15 +952,15 @@ export default function MobileShell() {
                   </span>
                 </div>
 
-                {/* 4. Compact 2-Column Action Grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 7 }}>
+                {/* 4. Elevated 2-Column Command Grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
                   {SPEED_DIAL_ACTIONS.map((action, idx) => (
                     <motion.button
                       key={action.label}
-                      whileTap={{ scale: 0.96 }}
-                      initial={{ opacity: 0, y: 6 }}
+                      whileTap={{ scale: 0.95 }}
+                      initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.018 }}
+                      transition={{ delay: idx * 0.025, ease: [0.22, 1, 0.36, 1] }}
                       onClick={() => {
                         haptic.light();
                         setIsSpeedDialOpen(false);
@@ -1003,9 +969,9 @@ export default function MobileShell() {
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 9,
-                        padding: '9px 10px',
-                        borderRadius: 11,
+                        gap: 10,
+                        padding: '10px 11px',
+                        borderRadius: 14,
                         background: 'var(--pcms-panel-2)',
                         border: '1px solid var(--pcms-line)',
                         color: 'var(--pcms-text)',
@@ -1016,22 +982,21 @@ export default function MobileShell() {
                     >
                       <div
                         style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: 8,
-                          background: 'var(--pcms-panel)',
-                          border: '1px solid var(--pcms-line)',
-                          color: 'var(--pcms-text)',
+                          width: 32,
+                          height: 32,
+                          borderRadius: 10,
+                          background: `${action.color}1c`,
+                          color: action.color,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0,
                         }}
                       >
-                        <action.icon size={14} />
+                        <action.icon size={15.5} strokeWidth={2} />
                       </div>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--pcms-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--pcms-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {action.label}
                         </div>
                         <div style={{ fontSize: 9.5, color: 'var(--pcms-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

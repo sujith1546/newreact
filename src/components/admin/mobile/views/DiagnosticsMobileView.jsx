@@ -124,52 +124,101 @@ export default function DiagnosticsMobileView() {
 
   const scoreTone = healthScore >= 85 ? 'is-green' : healthScore >= 60 ? 'is-amber' : 'is-red';
   const scoreColor = healthScore >= 85 ? '#10b981' : healthScore >= 60 ? '#d97706' : '#ef4444';
+  const gaugeSize = 72;
+  const gaugeR = gaugeSize / 2 - 6;
+  const gaugeCirc = 2 * Math.PI * gaugeR;
+  const gaugeOffset = gaugeCirc * (1 - Math.max(0, Math.min(100, healthScore)) / 100);
 
   return (
     <div className="am-view">
       <div className="am-scroll">
-        {/* Compact Status Summary */}
-        <div style={{
-          padding: '12px 13px',
-          borderRadius: 12,
-          background: 'var(--pcms-panel)',
-          border: '1px solid var(--pcms-line)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-        }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--pcms-text)', letterSpacing: '-0.015em' }}>
-                Bug Radar
-              </span>
-              <span className={`ac-pill ${unresolved.length === 0 ? 'is-green' : 'is-red'}`} style={{ height: 18, fontSize: 9.5, padding: '0 6px' }}>
-                <span className="ac-dot" />
-                {unresolved.length === 0 ? 'Clean' : `${unresolved.length} open`}
-              </span>
+        {/* Visual Bug Radar Hero Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+          className="amx-hero"
+          style={{ gap: 10, padding: '14px 15px' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
+                <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--pcms-text)', letterSpacing: '-0.02em' }}>
+                  Bug Radar
+                </span>
+                <span className={`ac-pill ${unresolved.length === 0 ? 'is-green' : 'is-red'}`} style={{ height: 18, fontSize: 9.5, padding: '0 6px' }}>
+                  <span className="ac-dot" />
+                  {diagState.isScanning ? 'Scanning' : unresolved.length === 0 ? 'Clean' : `${unresolved.length} open`}
+                </span>
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--pcms-muted)', lineHeight: 1.4 }}>
+                {formatLastScan(diagState.lastScanTime)}
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 8, fontSize: 10.5, fontWeight: 600, color: 'var(--pcms-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                <span><strong style={{ color: '#ef4444' }}>{counts.critical}</strong> critical</span>
+                <span><strong style={{ color: '#d97706' }}>{counts.warning}</strong> warnings</span>
+                <span><strong style={{ color: '#10b981' }}>{counts.resolved}</strong> fixed</span>
+              </div>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--pcms-muted)' }}>
-              {formatLastScan(diagState.lastScanTime)}
-            </div>
-          </div>
 
-          <div className={`ac-pill ${scoreTone}`} style={{
-            height: 'auto',
-            padding: '5px 10px',
-            borderRadius: 9,
-            flexDirection: 'column',
-            gap: 1,
-            flexShrink: 0,
-          }}>
-            <span style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.1, color: scoreColor }}>
-              {healthScore}%
-            </span>
-            <span style={{ fontSize: 8.5, fontWeight: 600, letterSpacing: '0.04em', opacity: 0.85 }}>
-              HEALTH
-            </span>
+            {/* Animated SVG Health Gauge + Radar Sweep */}
+            <div style={{ position: 'relative', width: gaugeSize, height: gaugeSize, flexShrink: 0 }}>
+              <svg width={gaugeSize} height={gaugeSize} viewBox={`0 0 ${gaugeSize} ${gaugeSize}`} aria-label={`Health score ${healthScore}%`}>
+                <circle
+                  cx={gaugeSize / 2}
+                  cy={gaugeSize / 2}
+                  r={gaugeR}
+                  fill="none"
+                  stroke="var(--pcms-line)"
+                  strokeWidth={5.5}
+                />
+                <motion.circle
+                  cx={gaugeSize / 2}
+                  cy={gaugeSize / 2}
+                  r={gaugeR}
+                  fill="none"
+                  stroke={scoreColor}
+                  strokeWidth={5.5}
+                  strokeLinecap="round"
+                  strokeDasharray={gaugeCirc}
+                  initial={{ strokeDashoffset: gaugeCirc }}
+                  animate={{ strokeDashoffset: gaugeOffset }}
+                  transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+                  transform={`rotate(-90 ${gaugeSize / 2} ${gaugeSize / 2})`}
+                />
+                {diagState.isScanning && (
+                  <motion.circle
+                    cx={gaugeSize / 2}
+                    cy={gaugeSize / 2}
+                    r={gaugeR - 6}
+                    fill="none"
+                    stroke="var(--pcms-accent, #6366f1)"
+                    strokeWidth={2}
+                    strokeDasharray="10 14"
+                    animate={{ rotate: 360 }}
+                    transition={{ repeat: Infinity, duration: 1.6, ease: 'linear' }}
+                    style={{ originX: '50%', originY: '50%' }}
+                  />
+                )}
+              </svg>
+              <div style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+                <span className={scoreTone} style={{ fontSize: 16, fontWeight: 800, color: scoreColor, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                  {healthScore}
+                </span>
+                <span style={{ fontSize: 7.5, fontWeight: 700, color: 'var(--pcms-muted)', letterSpacing: '0.06em', marginTop: 2 }}>
+                  HEALTH
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Action Strip */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
